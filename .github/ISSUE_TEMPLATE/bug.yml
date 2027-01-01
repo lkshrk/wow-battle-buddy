@@ -1,0 +1,80 @@
+name: Bug report
+description: Something in BattleBuddy doesn't work as it should
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this! You don't need any GitHub or coding knowledge: just fill in what you can, and skip what you don't know.
+
+  - type: dropdown
+    id: feature
+    attributes:
+      label: Which part of the addon?
+      options:
+        - Pet list, search and filters
+        - Loadout (the three battle pets)
+        - Teams (save, load, import, export)
+        - Targets and encounters
+        - Leveling queue
+        - Battle panel and Autobattle
+        - Health bars and enemy abilities
+        - Settings or /bb commands
+        - Something else / not sure
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Addon version
+      description: Shown when you point at BattleBuddy in the game's AddOns list, and in the name of the downloaded zip. Not sure? Leave it empty.
+      placeholder: "e.g. v0.1.0"
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Describe what went wrong, in your own words.
+      placeholder: "e.g. I clicked a saved team and my pets did not change."
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+      placeholder: "e.g. The three pets of that team in my loadout."
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen again?
+      description: The steps you took, if you remember them. It's fine if it only happens sometimes.
+      placeholder: |
+        1. Open the pet journal
+        2. Open the Teams tab
+        3. Click a team
+
+  - type: textarea
+    id: error
+    attributes:
+      label: Error message
+      description: |
+        Did a red Lua error pop up? Copy it here.
+        Tip: the free addons **BugSack** and **BugGrabber** collect errors for you. Click the little bug icon on your minimap, find the error that mentions BattleBuddy, select it all and copy it.
+        No error message? Leave this empty.
+      render: text
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: A picture often helps a lot. You can drag and drop images or paste them right into this box.
+
+  - type: textarea
+    id: addons
+    attributes:
+      label: Other addons that might be involved
+      description: Only if you think it matters, e.g. Rematch, Pet Battle Scripts, PetTracker or a UI addon.

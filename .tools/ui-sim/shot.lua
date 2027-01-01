@@ -132,6 +132,14 @@ Scenes["edit-target"] = function()
     BattleBuddyTeamDialogs.EditTarget(BattleBuddyDB, 11, "Aki the Chosen").rows[1]:Click()
 end
 
+Scenes["alternatives"] = function()
+    for _, team in ipairs(BattleBuddyTeams.ListTeams(BattleBuddyDB)) do
+        if team.name == "Dragon breaker" then BattleBuddyAlternativesView.Open(BattleBuddyDB, team.teamID, 3) end
+    end
+    local first = K.Rows(BattleBuddyAlternativesView.frame.scrollBox)[1]
+    if first then first:Click() end
+end
+
 local function Windows()
     local found = {}
     local function Take(frame)

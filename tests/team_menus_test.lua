@@ -137,6 +137,12 @@ do
     dialog:SetOption("notes", true)
     dialog:SetOption("preferences", true)
     assert(dialog.text:find("private words", 1, true))
+    local wanted
+    BattleBuddyAlternativesView = { Open = function(...) wanted = { ... }; return true end }
+    local slots = Find(M.TeamEntries(db, noted.teamID, callbacks), "Find Alternatives").children
+    assert(slots[1].label == "Slot 1: Clockwork Gnome" and slots[2].label == "Slot 2" and slots[2].disabled and not slots[1].disabled)
+    slots[1].action()
+    assert(wanted[1] == db and wanted[2] == noted.teamID and wanted[3] == 1)
     T.DeleteTeam(db, noted.teamID, true)
 end
 local imported = T.FindByName(db, "Imported")

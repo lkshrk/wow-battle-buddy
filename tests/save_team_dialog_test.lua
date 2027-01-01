@@ -4,17 +4,23 @@ local create = Frames.Create
 CreateFrame = function(...)
     local f = create(...)
     for _, method in ipairs({ "SetMovable", "SetClampedToScreen", "RegisterForDrag", "StartMoving", "StopMovingOrSizing",
-        "SetTextColor", "SetDesaturated", "SetVertexColor", "SetFocus", "ClearFocus", "EnableKeyboard",
-        "SetPropagateKeyboardInput", "SetScrollChild", "SetVerticalScroll", "EnableMouseWheel", "SetMultiLine",
+        "SetTextColor", "SetDesaturated", "SetVertexColor", "EnableKeyboard",
+        "SetScrollChild", "SetVerticalScroll", "EnableMouseWheel", "SetMultiLine",
         "SetFontObject", "HighlightText" }) do
         f[method] = function() end
     end
     function f:SetEnabled(value) self.enabled = value end
+    function f:SetFocus() self.focused = true end
+    function f:ClearFocus() self.focused = false end
+    function f:SetPropagateKeyboardInput(value) self.propagates = value end
     function f:SetChecked(value) self.checked = value end
     function f:SetupMenu(callback) self.menu = callback end
     function f:SetDefaultText(value) self.text = value end
     function f:OverrideText(value) self.text = value end
-    if select(4, ...) == "ButtonFrameTemplate" then f.CloseButton = CreateFrame("Button", nil, f) end
+    if select(4, ...) == "ButtonFrameTemplate" then
+        f.CloseButton = CreateFrame("Button", nil, f)
+        function f:SetTitle(value) self.titleText = value end
+    end
     return f
 end
 Frames.Create = CreateFrame
@@ -90,8 +96,74 @@ D.ClearTab("Preferences"); D.ClearTab("Targets"); assert(D.Save())
 local saved = T.GetTeam(store, second)
 eq(saved.preferences, nil); eq(saved.targets, nil); eq(saved.winrecord, nil)
 open("save", {teamID = second}); D.SetName("Discard this"); D.Close(); eq(T.GetTeam(store, second).name, "renamed")
-open("save", {teamID = second}); D.SetName("Escape this"); Frames.Fire(D.frame, "OnKeyDown", "ESCAPE")
-assert(not D.frame:IsShown()); eq(T.GetTeam(store, second).name, "renamed")
+open("save", {teamID = second}); Frames.Fire(D.frame, "OnKeyDown", "ESCAPE")
+assert(not D.frame:IsShown(), "nothing to save: Escape closes at once")
+open("save", {teamID = second}); Frames.Fire(D.frame.cancel, "OnClick"); assert(not D.frame:IsShown())
+for _, leave in ipairs({
+    function() Frames.Fire(D.frame.cancel, "OnClick") end,
+    function() Frames.Fire(D.frame.CloseButton, "OnClick") end,
+    function() Frames.Fire(D.frame, "OnKeyDown", "ESCAPE") end,
+    function() Frames.Fire(D.frame.name, "OnEscapePressed") end,
+    function() Frames.Fire(D.frame.preferences.minHP, "OnEscapePressed") end,
+}) do
+    open("save", {teamID = second}); D.SetName("Unsaved")
+    leave()
+    assert(D.frame:IsShown() and D.frame.unsaved:IsShown(), "unsaved edits ask first")
+    Frames.Fire(D.frame, "OnKeyDown", "ESCAPE")
+    assert(D.frame:IsShown() and not D.frame.unsaved:IsShown()); eq(D.draft.name, "Unsaved")
+    leave(); Frames.Fire(D.frame.unsaved.keep, "OnClick")
+    assert(D.frame:IsShown() and not D.frame.unsaved:IsShown()); eq(D.draft.name, "Unsaved")
+    leave(); Frames.Fire(D.frame.unsaved.discard, "OnClick")
+    assert(not D.frame:IsShown()); eq(T.GetTeam(store, second).name, "renamed")
+    open("save", {teamID = second}); assert(not D.frame.unsaved:IsShown()); D.Close()
+end
+eq(D.frame.titleText, "Save Team"); eq(D.frame.unsaved.titleText, "Unsaved Changes")
+local function Edits()
+    return {D.frame.name, D.frame.search, D.frame.scriptEditor, D.frame.scriptShare, D.frame.preferences.minHP, D.frame.wins.wins}
+end
+for index in ipairs(Edits()) do
+    open("save", {teamID = second}); D.SetName("Unsaved")
+    local edit = Edits()[index]; edit:SetFocus(); Frames.Fire(D.frame.cancel, "OnClick")
+    eq(edit.focused, false); D.Close()
+end
+open("save", {teamID = second}); D.SetWins("wins", 1); D.SetWins("wins", 0); assert(not D.IsDirty())
+D.Close(); open(); eq(D.draft.script, nil); D.SetScript("x"); assert(D.IsDirty()); D.SetScript(""); assert(not D.IsDirty()); D.Close()
+local another = assert(T.CreateTeam(store, {name = "Another", pets = {39}})).teamID
+open("save", {teamID = second}); D.SetName("Unsaved")
+assert(D.Open("save", {teamID = another, store = store, tab = "Script"}))
+assert(D.frame.unsaved:IsShown()); eq(D.draft.name, "Unsaved")
+Frames.Fire(D.frame.unsaved.keep, "OnClick"); eq(D.draft.name, "Unsaved")
+Frames.Fire(D.frame.cancel, "OnClick"); Frames.Fire(D.frame.unsaved.discard, "OnClick")
+assert(not D.frame:IsShown(), "Cancel in the prompt also drops the team that was to be opened")
+open("save", {teamID = second}); D.SetName("Unsaved"); D.Open("save", {teamID = another, store = store, tab = "Script"})
+Frames.Fire(D.frame.unsaved.discard, "OnClick")
+assert(D.frame:IsShown() and not D.frame.unsaved:IsShown()); eq(D.draft.name, "Another"); eq(D.tab, "Script"); D.Close()
+open("save", {teamID = second}); D.SetName("Saved first"); D.Open("save", {teamID = another, store = store})
+Frames.Fire(D.frame.unsaved.save, "OnClick"); eq(T.GetTeam(store, second).name, "Saved first"); eq(D.draft.name, "Another"); D.Close()
+open("save", {teamID = second}); D.SetName("Another"); D.Open("saveAs", {store = store})
+Frames.Fire(D.frame.unsaved.save, "OnClick"); assert(D.frame.confirm:IsShown()); eq(D.frame.confirm.titleText, "Overwrite Team")
+Frames.Fire(D.frame.cancel, "OnClick"); assert(D.frame.unsaved:IsShown() and not D.frame.confirm:IsShown(), "one prompt at a time")
+Frames.Fire(D.frame.save, "OnClick"); assert(D.frame.confirm:IsShown() and not D.frame.unsaved:IsShown(), "one prompt at a time")
+D.Close()
+open("save", {teamID = second}); D.SetName("Unsaved"); D.Open("save", {teamID = another, store = store})
+D.Reset(); D.SetName("Saved after reset"); D.Save(); assert(not D.frame:IsShown(), "Reset drops the team that was to be opened")
+open("save", {teamID = second}); D.SetName("Unsaved")
+local opened, why = D.Open("saveAs", {store = store, draft = {name = "Import", pets = {39}}})
+eq(opened, nil); assert(why:find("first", 1, true)); eq(D.draft.name, "Unsaved"); assert(not D.frame.unsaved:IsShown())
+D.Close(); assert(T.EditTeam(store, second, {name = "renamed"})); assert(T.DeleteTeam(store, another, true))
+open("save", {teamID = second}); Frames.Fire(D.frame, "OnKeyDown", "W"); eq(D.frame.propagates, true)
+D.SetName("Unsaved"); Frames.Fire(D.frame, "OnKeyDown", "ESCAPE"); eq(D.frame.propagates, false)
+assert(D.frame.events.PLAYER_REGEN_DISABLED)
+Frames.Fire(D.frame, "OnEvent", "PLAYER_REGEN_DISABLED"); eq(D.frame.propagates, true, "combat keys work behind the prompt")
+InCombatLockdown = function() return true end
+Frames.Fire(D.frame, "OnKeyDown", "ESCAPE"); eq(D.frame.propagates, true)
+InCombatLockdown = function() return false end; D.Close()
+open("save", {teamID = second}); D.SetName(""); Frames.Fire(D.frame.cancel, "OnClick")
+eq(D.frame.unsaved.save.enabled, false); D.Close()
+open("save", {teamID = second}); D.SetName("Kept"); Frames.Fire(D.frame.cancel, "OnClick")
+eq(D.frame.unsaved.save.enabled, true); Frames.Fire(D.frame.unsaved.save, "OnClick")
+assert(not D.frame:IsShown()); eq(T.GetTeam(store, second).name, "Kept")
+assert(T.EditTeam(store, second, {name = "renamed"}))
 open(); D.AddTarget({npcID = 456, name = "Other"}); D.AddTarget({npcID = 456}); eq(#D.draft.targets, 2)
 D.MoveTarget(2, -1); eq(D.draft.targets[1], 456); D.RemoveTarget(1); eq(D.draft.targets[1], 123)
 Frames.Fire(D.frame.add, "OnClick"); assert(D.picking)
@@ -166,8 +238,10 @@ D.ClearTab("Team"); eq(D.draft.script, "")
 D.Reset(); eq(D.draft.script, "standby")
 D.SetScript(" "); eq(D.Save(), importedID); eq(T.GetTeam(store, importedID).script, nil)
 open("save", {teamID = importedID, tab = "script"}); D.SetScript("standby")
-Frames.Fire(D.frame.scriptEditor, "OnEscapePressed"); eq(T.GetTeam(store, importedID).script, nil)
-assert(not D.frame:IsShown())
+Frames.Fire(D.frame.scriptEditor, "OnEscapePressed")
+assert(D.frame:IsShown() and D.frame.unsaved:IsShown()); eq(D.draft.script, "standby")
+Frames.Fire(D.frame.unsaved.discard, "OnClick")
+assert(not D.frame:IsShown()); eq(T.GetTeam(store, importedID).script, nil)
 open("saveAs", {draft = {script = "standby"}, tab = "script"})
 eq(D.draft.pets[1], "BattlePet-1"); eq(D.draft.script, "standby"); eq(D.tab, "Script"); D.Close()
 open("saveAs", {draft = {name = "Loaded", script = "use(1)"}})

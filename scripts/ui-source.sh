@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Usage: scripts/ui-source.sh update          clone or refresh Blizzard's retail UI source and the LuaLS WoW API annotations
-#        scripts/ui-source.sh grep <regex>
-# WOW_UI_SOURCE overrides the target folder (default ~/.local/share/wow, shared between projects).
+# Usage: scripts/ui-source.sh update | grep <regex>   (WOW_UI_SOURCE overrides ~/.local/share/wow)
 set -euo pipefail
 
 ROOT="${WOW_UI_SOURCE:-$HOME/.local/share/wow}"
@@ -30,7 +28,7 @@ case "${1:-}" in
     grep)
         [[ -n "${2:-}" ]] || { echo "usage: $0 grep <regex>" >&2; exit 1; }
         [[ -d "$dir" ]] || { echo "missing $dir, run: $0 update" >&2; exit 1; }
-        grep -rnE --include='*.lua' --include='*.xml' "$2" "$dir/Interface" | sed -n "s#^$dir/##; 1,200p"
+        grep -rnE --include='*.lua' --include='*.xml' -e "$2" "$dir/Interface" | sed -n "s#^$dir/##; 1,200p"
         ;;
     *) echo "usage: $0 update | grep <regex>" >&2; exit 1 ;;
 esac

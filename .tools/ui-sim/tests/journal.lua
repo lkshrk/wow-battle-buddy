@@ -14,6 +14,14 @@ K.Test("the window opens over the Pet Journal", function()
         "the window is off the screen")
 end)
 
+K.Test("the tabs line up with the journal's own tab row", function()
+    local frame = K.Open()
+    local mounts = CollectionsJournal.MountsTab
+    K.Equal(mounts:GetLeft() + 565, frame.tabs:GetLeft(), "the tab bar's left edge")
+    K.Equal(mounts:GetTop(), frame.tabs:GetTop(), "the tab bar's top")
+    K.Equal(mounts:GetHeight(), frame.tabs:GetHeight(), "the tab bar's height")
+end)
+
 K.Test("the columns sit side by side inside the window", function()
     local frame = K.Open()
     K.True(frame.pets:GetRight() <= frame.target:GetLeft(), "the pet list covers the middle column")

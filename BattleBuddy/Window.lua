@@ -467,10 +467,9 @@ local function CreateWindow()
         Refresh()
     end)
     frame.tabs = CreateFrame("Frame", nil, frame)
-    frame.tabs:SetWidth(256)
+    frame.tabs:SetSize(256, 32)
     frame.tabs.minTabWidth, frame.tabs.maxTabWidth = 64, 64
-    frame.tabs:SetPoint("TOPLEFT", CollectionsJournal.MountsTab, "TOPLEFT", 565, 0)
-    frame.tabs:SetPoint("BOTTOMLEFT", CollectionsJournal.MountsTab, "BOTTOMLEFT", 565, 0)
+    frame.tabs:SetPoint("TOPLEFT", CollectionsJournal, "BOTTOMLEFT", 576, 2)
     frame.tabButtons = {}
     for index, name in ipairs(views) do
         local tab = CreateFrame("Button", nil, frame.tabs, "PanelTabButtonTemplate")

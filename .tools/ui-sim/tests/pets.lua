@@ -1,0 +1,98 @@
+local K = BBSim
+
+local function Names()
+    local names = {}
+    for _, row in ipairs(K.Rows(BattleBuddyPetList.frame.scrollBox)) do names[#names + 1] = row.name:GetText() end
+    return table.concat(names, ", ")
+end
+
+local function Row(name)
+    for _, row in ipairs(K.Rows(BattleBuddyPetList.frame.scrollBox)) do
+        if row.name:GetText() == name then return row end
+    end
+    error("the pet list has no row " .. name, 2)
+end
+
+local function Open()
+    local frame = K.Open()
+    K.Later(function()
+        local list = BattleBuddyPetList
+        list.filters = { families = {}, strong = {}, tough = {} }
+        list.frame.search:SetText("")
+        for _, edit in pairs(list.frame.ranges) do edit:SetText("") end
+        list.frame.expanded, list.frame.category = true, "families"
+        list.Refresh()
+    end)
+    return frame, BattleBuddyPetList.frame
+end
+
+K.Test("the pet list shows the journal's pets", function()
+    local frame, list = Open()
+    K.Equal(list:GetParent(), frame.pets, "the list's column")
+    K.Equal(C_PetJournal.GetNumPets(), #BattleBuddyPetList.results, "pets in the list")
+    K.True(#K.Rows(list.scrollBox) >= 8, "only " .. #K.Rows(list.scrollBox) .. " rows are drawn")
+    local row = Row("Anubisath Idol")
+    K.Equal("25", row.level:GetText(), "the level")
+    K.True(row.icon:GetTexture(), "the row has no icon")
+    for _, shown in ipairs(K.Rows(list.scrollBox)) do
+        K.True(shown:GetLeft() >= frame.pets:GetLeft() and shown:GetRight() <= frame.pets:GetRight(), "a row leaves the column")
+    end
+end)
+
+K.Test("searching narrows the list and counts the matches", function()
+    local _, list = Open()
+    K.Type(list.search, "cat")
+    K.Equal("Bombay Cat, Cat", Names(), "pets found")
+    K.Sees(list, "2 pets", "the summary")
+    K.Type(list.search, "")
+    K.Equal(C_PetJournal.GetNumPets(), #BattleBuddyPetList.results, "pets after clearing the search")
+end)
+
+K.Test("the level and family filters narrow the list", function()
+    local _, list = Open()
+    list.level25:Click()
+    K.Pump()
+    K.True(not Names():find("Bombay Cat", 1, true), "a level 1 pet passed the level 25 filter: " .. Names())
+    list.level25:Click()
+    list.families[10]:Click()
+    K.Pump()
+    K.Equal("Clockwork Gnome, Iron Starlette, Mechanical Squirrel", Names(), "mechanical pets")
+    K.Sees(list.tabs.families, "* Pet Type", "the filter tab")
+    list.families[10]:Click()
+    list.tabs.strong:Click()
+    list.families[1]:Click()
+    K.Pump()
+    K.Sees(list.tabs.strong, "* Strong Vs", "the filter tab")
+    K.True(#BattleBuddyPetList.results < C_PetJournal.GetNumPets(), "Strong Vs filtered nothing")
+end)
+
+K.Test("a stat range filters and a bad one turns red", function()
+    local _, list = Open()
+    K.Type(list.ranges.health, ">100000")
+    K.Equal("", Names(), "pets with that much health")
+    K.Type(list.ranges.health, "nonsense")
+    local _, green = list.ranges.health:GetTextColor()
+    K.True(green < 0.5, "a bad range is not marked")
+end)
+
+K.Test("the filter header folds away", function()
+    local _, list = Open()
+    local top = list.scrollBox:GetTop()
+    list.expand:Click()
+    K.Pump()
+    K.True(not list.familyBar:IsShown(), "the family buttons stayed")
+    K.True(list.scrollBox:GetTop() > top, "the list did not grow")
+end)
+
+K.Test("clicking a pet selects it and dragging picks it up", function()
+    Open()
+    K.Later(ClearCursor)
+    Row("Iron Starlette"):Click()
+    K.Pump()
+    K.True(Row("Iron Starlette").selected:IsShown(), "the row is not marked")
+    local row = Row("Cat")
+    row:GetScript("OnDragStart")(row)
+    local kind, id = GetCursorInfo()
+    K.Equal("battlepet", kind, "the cursor")
+    K.Equal(K.Pet("Cat"), id, "the pet on the cursor")
+end)

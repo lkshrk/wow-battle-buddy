@@ -46,6 +46,13 @@ function K.Later(fn)
     cleanups[#cleanups + 1] = fn
 end
 
+--- Replaces owner[key] until the test ends.
+function K.Stub(owner, key, value)
+    local original = owner[key]
+    K.Later(function() owner[key] = original end)
+    owner[key] = value
+end
+
 --- A test that fails on any Lua error and cleans up even when it fails.
 function K.Test(name, fn)
     test(name, function()

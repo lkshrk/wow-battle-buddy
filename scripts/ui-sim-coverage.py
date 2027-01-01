@@ -11,8 +11,9 @@ LEAST = 0.5
 UI_CODE = re.compile(r"\bCreate(FontString|Texture)\(|\bCreateFrame\(\"(Button|CheckButton|EditBox|ScrollFrame|Slider)\"")
 FUNCTION = re.compile(r"^function <.*:(\d+),\d+>", re.M)
 RAN = re.compile(r"^BBRAN (.+\.lua):(\d+)$", re.M)
+# file: (share it must keep, why it cannot reach LEAST)
 EXCEPTIONS = {
-    "BattlePanel.lua": "its battle half needs pets in a battle, which the simulator cannot supply",
+    "BattlePanel.lua": (0.4, "its battle half needs pets in a battle, which the simulator cannot supply"),
 }
 
 
@@ -54,13 +55,23 @@ def problems(share, exceptions):
     found = []
     for name, value in sorted(share.items()):
         if name in exceptions:
+            floor = exceptions[name][0]
             if value >= LEAST:
                 found.append("%s: %d%% covered, remove its exception" % (name, value * 100))
+            elif value < floor:
+                found.append("%s: %d%% covered, below its floor of %d%%" % (name, value * 100, floor * 100))
         elif value < LEAST:
             found.append("%s: the simulator tests use only %d%% of its functions, at least %d%% needed"
                          % (name, value * 100, LEAST * 100))
     found += ["%s: has an exception but is no UI file" % name for name in sorted(exceptions) if name not in share]
     return found
+
+
+def summary(share, exceptions):
+    said = ["ui coverage: %d UI files" % len(share)]
+    said += ["exception %s %d%% (floor %d%%): %s" % (name, share[name] * 100, floor * 100, why)
+             for name, (floor, why) in sorted(exceptions.items())]
+    return "; ".join(said)
 
 
 def main(argv):
@@ -77,7 +88,7 @@ def main(argv):
     found = problems(share, EXCEPTIONS)
     if found:
         sys.exit("ui coverage:\n  " + "\n  ".join(found))
-    print("ui coverage: %d UI files" % len(share))
+    print(summary(share, EXCEPTIONS))
 
 
 if __name__ == "__main__":

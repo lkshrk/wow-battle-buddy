@@ -3,6 +3,7 @@ local K = BBSim
 local function Close()
     BattleBuddySaveTeamDialog.Close()
     BattleBuddyBattlePanel.HidePreview()
+    if BattleBuddyBattleStats.preview then BattleBuddyBattleStats.preview:Hide() end
     BattleBuddyEnemyAbilities.HidePreview()
     BattleBuddyAutoLoad.Cancel()
     K.CloseJournal()
@@ -76,8 +77,13 @@ K.Test("a shots run steps through every view and puts them away", function()
     K.Equal("BattleBuddy shots: done", lines[#lines], "the run's end")
     K.True(not all:find("error", 1, true), all)
     K.Equal(#BattleBuddyDev.Views(), captured, "pictures taken")
-    K.True(not BattleBuddySaveTeamDialog.frame:IsShown(), "the dialog was left open")
-    K.True(not BattleBuddyBattlePanel.preview:IsShown(), "the battle panel was left open")
+    for name, frame in pairs({
+        dialog = BattleBuddySaveTeamDialog.frame, ["battle panel"] = BattleBuddyBattlePanel.preview,
+        ["battle stats"] = BattleBuddyBattleStats.preview, ["enemy abilities"] = BattleBuddyEnemyAbilities.preview,
+        ["auto load prompt"] = BattleBuddyAutoLoad.frame, journal = CollectionsJournal,
+    }) do
+        K.True(not frame:IsShown(), "the " .. name .. " was left open")
+    end
 end)
 
 K.Test("the auto load prompt steps through its teams and cancels", function()
@@ -87,22 +93,13 @@ K.Test("the auto load prompt steps through its teams and cancels", function()
     SlashCmdList.BATTLEBUDDY("dev autoload-prompt")
     K.Pump()
     local prompt = BattleBuddyAutoLoad.frame
-    local before = K.Texts(prompt)
-    local changed, cancel = false, nil
-    for _, frame in ipairs(K.Walk(prompt)) do
-        if frame:IsObjectType("Button") and frame:IsEnabled() then
-            if frame:GetText() == "Cancel" then
-                cancel = frame
-            elseif frame:GetText() and frame:GetText() ~= "Load" then
-                frame:Click()
-                K.Pump()
-                changed = changed or K.Texts(prompt) ~= before
-            end
-        end
+    for _, step in ipairs({ { ">", "Another preview team", "2 / 2" }, { "<", "Preview team", "1 / 2" } }) do
+        K.Button(prompt, step[1]):Click()
+        K.Pump()
+        K.Sees(prompt, step[2], "the prompt")
+        K.Sees(prompt, step[3], "the prompt")
     end
-    K.True(changed, "no button of the prompt changes the team offered: " .. before)
-    K.True(cancel, "the prompt has no Cancel button")
-    cancel:Click()
+    K.Button(prompt, "Cancel"):Click()
     K.Pump()
     K.True(not prompt:IsShown(), "Cancel left the prompt open")
 end)
@@ -142,7 +139,7 @@ K.Test("the Pet Journal panel lists encounters while the window is off", functio
     K.True(panel:IsShown(), "the button did not reopen the panel")
 end)
 
-K.Test("the battle panel preview opens its battle data and binds nothing", function()
+K.Test("the battle panel preview has Autobattle and binding off and opens its battle data", function()
     K.Later(BattleBuddyBattlePanel.HidePreview)
     K.True(BattleBuddyBattlePanel.ShowPreview(), "the preview did not open")
     local preview = BattleBuddyBattlePanel.preview

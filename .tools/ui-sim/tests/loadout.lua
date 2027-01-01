@@ -21,7 +21,11 @@ K.Test("a pet dragged from the list lands in the slot", function()
     K.Open()
     K.FillSlots("Mechanical Squirrel", "Anubisath Idol", "Cat")
     K.Later(ClearCursor)
-    BattleBuddyCompatibility.PickupPet(K.Pet("Iron Starlette"))
+    local row
+    for _, shown in ipairs(K.Rows(BattleBuddyPetList.frame.scrollBox)) do
+        if shown.name:GetText() == "Iron Starlette" then row = shown end
+    end
+    row:GetScript("OnDragStart")(row)
     Slot(2):GetScript("OnReceiveDrag")(Slot(2))
     K.Pump()
     K.Equal(K.Pet("Iron Starlette"), K.Slot(2), "the journal's second slot")
@@ -74,6 +78,7 @@ K.Test("the target header names the target and can be cleared", function()
     A_Admin.FireEvent("PLAYER_TARGET_CHANGED")
     K.Pump()
     K.Sees(frame.target, "Practice Tamer", "the target header")
-    BattleBuddyLoadout.SetTarget(nil)
+    frame.target.clear:Click()
+    K.Pump()
     K.Sees(frame.target, "No Target", "the cleared header")
 end)

@@ -29,11 +29,23 @@ class UiSimCoverageTest(unittest.TestCase):
         self.assertIn("A.lua", found[0])
 
     def test_an_exception_allows_a_low_share_until_it_is_not_needed(self):
-        self.assertEqual(coverage.problems({"A.lua": 0.1}, {"A.lua": "reason"}), [])
-        self.assertIn("remove its exception", coverage.problems({"A.lua": 0.9}, {"A.lua": "reason"})[0])
+        exceptions = {"A.lua": (0.4, "reason")}
+        self.assertEqual(coverage.problems({"A.lua": 0.4}, exceptions), [])
+        self.assertIn("remove its exception", coverage.problems({"A.lua": 0.9}, exceptions)[0])
+
+    def test_an_excepted_file_still_fails_below_its_floor(self):
+        for share in (0.39, 0.0):
+            found = coverage.problems({"A.lua": share}, {"A.lua": (0.4, "reason")})
+            self.assertEqual(len(found), 1, share)
+            self.assertIn("below its floor of 40%", found[0])
 
     def test_an_exception_for_no_ui_file_fails(self):
-        self.assertIn("Gone.lua", coverage.problems({}, {"Gone.lua": "reason"})[0])
+        self.assertIn("Gone.lua", coverage.problems({}, {"Gone.lua": (0.4, "reason")})[0])
+
+    def test_the_summary_names_each_exception(self):
+        said = coverage.summary({"A.lua": 0.42, "B.lua": 0.9}, {"A.lua": (0.4, "needs a battle")})
+        for words in ("2 UI files", "exception A.lua 42% (floor 40%): needs a battle"):
+            self.assertIn(words, said)
 
 
 if __name__ == "__main__":

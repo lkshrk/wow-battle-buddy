@@ -309,5 +309,19 @@ BattleBuddyTeamsPanel = {Refresh = function()
 end}
 local committed = assert(D.Save()); eq(#T.ListTeams(store), count + 1)
 eq(T.GetTeam(store, committed).script, "standby"); assert(refreshed)
+local home = assert(T.CreateGroup(store, {name = "Home"}))
+local starred = assert(T.CreateTeam(store, {name = "Starred", groupID = home.groupID, pets = {39}}))
+assert(T.SetFavorite(store, starred.teamID, true))
+local unloaded
+BattleBuddyTeamsPanel = {Refresh = function() end, UnloadReplaced = function(_, teams) unloaded = teams[1].teamID end}
+local pasted = {name = "Starred", pets = {40}, tags = {{speciesID = 40, abilities = {1, 1, 1}}}}
+open("saveAs", {draft = pasted}); eq(D.Save("overwrite"), starred.teamID)
+starred = T.GetTeam(store, starred.teamID)
+eq(starred.pets[1], 40); eq(starred.favorite, true); eq(starred.homeID, home.groupID); eq(unloaded, starred.teamID)
+unloaded = nil
+open("save", {teamID = starred.teamID}); D.SetName("Starred again"); D.Save(); eq(unloaded, nil)
+pasted.name, pasted.groupID = "Starred again", home.groupID
+open("saveAs", {draft = pasted}); D.Save("overwrite")
+starred = T.GetTeam(store, starred.teamID); eq(starred.groupID, home.groupID); eq(starred.favorite, nil)
 eq(mutations, 0)
 print("save team dialog tests passed")

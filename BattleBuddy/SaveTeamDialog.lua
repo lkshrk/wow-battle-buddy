@@ -315,6 +315,7 @@ function Dialog.Save(choice)
         Confirm("loaded", Teams.GetTeam(Dialog.store, destination)); return nil, "loadout_changed"
     end
     draft.teamID = nil
+    if owner and owner.teamID == destination and Dialog.groupAssumed then draft.groupID = nil end
     draft.notes, draft.script = draft.notes or "", draft.script or ""
     if not draft.script:find("%S") then draft.script = "" end
     draft.scriptDraft = ""
@@ -339,9 +340,13 @@ function Dialog.Save(choice)
     if destination then result, err = Teams.EditTeam(Dialog.store, destination, draft)
     else result, err = Teams.CreateTeam(Dialog.store, draft) end
     if not result then return nil, err end
-    local callback = Dialog.onSaved
+    local callback, store = Dialog.onSaved, Dialog.store
+    local replaced = Dialog.imported and destination and not Dialog.fromLoadout
     local continue = CloseAndContinue()
-    if BattleBuddyTeamsPanel then BattleBuddyTeamsPanel.Refresh() end
+    if BattleBuddyTeamsPanel then
+        if replaced then BattleBuddyTeamsPanel.UnloadReplaced(store, { result }) end
+        BattleBuddyTeamsPanel.Refresh()
+    end
     if callback then callback(result.teamID) end
     if not scriptValid then
         print("|cff00ff98BattleBuddy|r — The script has errors and is kept as a draft. Battles do not use it.")
@@ -374,6 +379,7 @@ function Dialog.Open(mode, opts)
     if Dialog.fromLoadout then draft.pets, draft.tags = Loadout() end
     if mode == "saveAs" and not opts.draft then draft.name = UniqueName(opts.teamID and draft.name or "New Team") end
     draft.teamID = nil
+    Dialog.groupAssumed = not Teams.GetGroup(store, (opts.draft or team or {}).groupID)
     if not Teams.GetGroup(store, draft.groupID) then draft.groupID = "group:none" end
     draft.targets, draft.targetNames = draft.targets or {}, draft.targetNames or {}
     draft.preferences, draft.winrecord = draft.preferences or {}, draft.winrecord or {}
@@ -592,7 +598,7 @@ Build = function()
     f.group:SetupMenu(function(_, menu)
         for _, group in ipairs(Teams.ListGroups(Dialog.store)) do
             menu:CreateRadio(group.name, function() return Dialog.draft.groupID == group.groupID end,
-                function() Dialog.draft.groupID = group.groupID; Refresh() end)
+                function() Dialog.draft.groupID, Dialog.groupAssumed = group.groupID, false; Refresh() end)
         end
     end)
     f.preview = Preview(team, 20, -122)

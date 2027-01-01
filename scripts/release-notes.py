@@ -8,11 +8,10 @@ from pathlib import Path
 
 TAG = re.compile(r"v\d+\.\d+\.\d+")
 TRAILER = re.compile(r"^(Release-Notes|Signed-off-by|Co-authored-by|Reviewed-by|Acked-by|Fixes|Change-Id): ", re.I)
-INTERNAL = re.compile(r"(build|chore|ci|docs|refactor|style|test)(\([^)]*\))?!?: ")
-FIX = re.compile(r"fix(\([^)]*\))?!?: ")
+ENTRY = re.compile(r"(feat|fix)(?:\([^)]*\))?!?: +(\S.*)")
+PR_NUMBER = re.compile(r" \(#\d+\)$")
 SEPARATOR = "\x1e"
 HEADER = "# What's new\n"
-FIXED = "Fixed:"
 
 
 class GitError(Exception):
@@ -38,41 +37,21 @@ def messages(base, head, cwd):
     return [m.strip("\n") + "\n" for m in out.split(SEPARATOR) if m.strip()]
 
 
-def split(message):
-    subject, _, rest = message.strip("\n").partition("\n")
-    lines = rest.split("\n")
-    while lines and not lines[0].strip():
-        lines.pop(0)
-    while lines and not lines[-1].strip():
-        lines.pop()
-    start = len(lines)
-    while start > 0 and lines[start - 1].strip():
-        start -= 1
-    trailers = []
-    if start < len(lines) and all(TRAILER.match(x) for x in lines[start:]):
-        trailers = [x.strip() for x in lines[start:]]
-        lines = lines[:start]
-    while lines and not lines[-1].strip():
-        lines.pop()
-    return subject, lines, trailers
+def skipped(message):
+    paragraphs = re.split(r"\n\s*\n", message.strip())
+    last = [line.strip() for line in paragraphs[-1].split("\n")] if len(paragraphs) > 1 else []
+    return "Release-Notes: skip" in last and all(TRAILER.match(line) for line in last)
 
 
 def render(msgs):
     features, fixes = [], []
-    for m in msgs:
-        subject, body, trailers = split(m)
-        if "Release-Notes: skip" in trailers or INTERNAL.match(subject):
+    for message in msgs:
+        entry = ENTRY.match(message.split("\n", 1)[0])
+        if not entry or skipped(message):
             continue
-        for line in body:
-            if not line.startswith("- "):
-                continue
-            text = line[2:]
-            if text.startswith(FIXED):
-                fixes.append("- " + text[len(FIXED):].lstrip())
-            elif FIX.match(subject):
-                fixes.append(line)
-            else:
-                features.append(line)
+        kind, title = entry.groups()
+        title = PR_NUMBER.sub("", title.rstrip())
+        (fixes if kind == "fix" else features).append("- " + title[0].upper() + title[1:])
     parts = []
     if features:
         parts.append("## Features\n\n" + "\n".join(features) + "\n")

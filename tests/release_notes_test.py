@@ -16,31 +16,36 @@ spec.loader.exec_module(notes)
 
 
 class RenderTest(unittest.TestCase):
-    def test_splits_features_and_fixes(self):
-        out = notes.render(["Find pets\n\n- One.\n- Two.\n", "Teams\n\n- Fixed: Three.\n", "Queue\n\n- Four.\n"])
-        self.assertEqual(out, "# What's new\n\n## Features\n\n- One.\n- Two.\n- Four.\n\n## Bug fixes\n\n- Three.\n")
+    def test_feat_and_fix_titles_are_the_entries(self):
+        out = notes.render(
+            ["feat(queue): add the leveling queue (#7)\n", "fix(teams): keep team names (#9)\n", "feat: search pets\n"]
+        )
+        self.assertEqual(
+            out,
+            "# What's new\n\n## Features\n\n- Add the leveling queue\n- Search pets\n\n## Bug fixes\n\n- Keep team names\n",
+        )
 
-    def test_fix_commits_are_bug_fixes(self):
-        out = notes.render(["fix(teams): keep names (#9)\n\n- Names stay.\n", "fix!: x\n\n- Y.\n"])
-        self.assertEqual(out, "# What's new\n\n## Bug fixes\n\n- Names stay.\n- Y.\n")
+    def test_body_lines_are_ignored(self):
+        body = "\n\n* feat: sub commit\n\n- Detail.\n- Fixed: review finding.\n\n* fix: review fix\n"
+        self.assertEqual(notes.render(["feat: one entry (#3)" + body]), "# What's new\n\n## Features\n\n- One entry\n")
 
-    def test_internal_commit_types_are_left_out(self):
-        types = ("build", "chore", "ci", "docs", "refactor", "style", "test")
-        msgs = ["%s(x): internal\n\n- Hidden %s.\n" % (kind, kind) for kind in types]
-        self.assertEqual(notes.render(msgs), "# What's new\n")
+    def test_breaking_change_marker_still_counts(self):
+        out = notes.render(["feat!: drop old teams\n", "fix(store)!: migrate data\n"])
+        self.assertEqual(out, "# What's new\n\n## Features\n\n- Drop old teams\n\n## Bug fixes\n\n- Migrate data\n")
+
+    def test_other_titles_are_left_out(self):
+        types = ("build", "chore", "ci", "docs", "refactor", "style", "test", "perf", "revert", "feature")
+        titles = ["%s(x): hidden" % kind for kind in types] + ["chore!: hidden", "Build the Teams panel"]
+        titles += ['Revert "feat: hidden"']
+        self.assertEqual(notes.render([title + "\n\n- Hidden.\n" for title in titles]), "# What's new\n")
 
     def test_skip_trailer_drops_the_commit(self):
-        out = notes.render(["feat: tool\n\n- Internal.\n\nRelease-Notes: skip \n", "feat: x\n\n- Three.\n"])
-        self.assertEqual(out, "# What's new\n\n## Features\n\n- Three.\n")
+        out = notes.render(["feat: tool\n\nRelease-Notes: skip \nSigned-off-by: x\n", "feat: kept\n"])
+        self.assertEqual(out, "# What's new\n\n## Features\n\n- Kept\n")
 
-    def test_only_dash_bullets_and_no_trailers_are_printed(self):
-        out = notes.render(["feat: x\n\nProse.\n\n* feat: sub commit\n\n- Three.\n\nSigned-off-by: x\n"])
-        self.assertEqual(out, "# What's new\n\n## Features\n\n- Three.\n")
-
-    def test_mixed_final_paragraph_is_body(self):
-        _, body, trailers = notes.split("x\n\n- Three.\n\nNote: keep this\nmore text\n")
-        self.assertEqual(trailers, [])
-        self.assertEqual(body[-2:], ["Note: keep this", "more text"])
+    def test_skip_line_outside_the_trailers_does_not_drop_the_commit(self):
+        out = notes.render(["feat: kept\n\nRelease-Notes: skip\nis how to hide a commit.\n"])
+        self.assertEqual(out, "# What's new\n\n## Features\n\n- Kept\n")
 
 
 class ScriptTest(unittest.TestCase):
@@ -70,19 +75,19 @@ class ScriptTest(unittest.TestCase):
         kit.git(self.repo, "tag", "v0.9.0")
         kit.commit(self.repo, "feat: also old\n\n- Also old.")
         kit.git(self.repo, "tag", "v0.10.0")
-        kit.commit(self.repo, "feat: new\n\n- New.")
+        kit.commit(self.repo, "feat: new")
         self.assertEqual(self.script().returncode, 0)
-        self.assertEqual(self.changelog(), "# What's new\n\n## Features\n\n- New.\n")
+        self.assertEqual(self.changelog(), "# What's new\n\n## Features\n\n- New\n")
 
     def test_merge_commits_are_left_out(self):
         kit.git(self.repo, "tag", "v0.1.0")
         kit.git(self.repo, "checkout", "-q", "-b", "side")
-        kit.commit(self.repo, "feat: side\n\n- S.")
+        kit.commit(self.repo, "feat: side")
         kit.git(self.repo, "checkout", "-q", "main")
-        kit.commit(self.repo, "feat: main\n\n- M.")
-        kit.git(self.repo, "merge", "-q", "--no-ff", "-m", "Merge side\n\n- Merged.", "side")
+        kit.commit(self.repo, "feat: main")
+        kit.git(self.repo, "merge", "-q", "--no-ff", "-m", "feat: merged", "side")
         self.assertEqual(self.script().returncode, 0)
-        self.assertNotIn("Merged", self.changelog())
+        self.assertEqual(self.changelog(), "# What's new\n\n## Features\n\n- Side\n- Main\n")
 
     def test_check_detects_a_stale_file(self):
         kit.git(self.repo, "tag", "v0.1.0")

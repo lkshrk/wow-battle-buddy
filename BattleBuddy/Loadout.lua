@@ -219,6 +219,17 @@ local function OpenSaveTeam(mode, opts)
     return true
 end
 
+local function SlotMenu(owner, slot)
+    if Read(InCombatLockdown) ~= false then return end
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+        root:CreateTitle("Battle Pet Slot " .. slot)
+        root:CreateButton("Find Alternatives", function()
+            local opened, reason = BattleBuddyAlternativesView.Open(loadedStore, loadedID, slot)
+            if not opened then Report(reason) end
+        end):SetEnabled(loadedID ~= nil)
+    end)
+end
+
 local function TargetKey()
     if Public(Field(target, "state"), "string") == "ambiguous" then return end
     local key = Field(target, "key")
@@ -634,7 +645,10 @@ function Loadout.Mount(frame)
         slot.lock.text:SetWordWrap(true)
         for _, surface in ipairs({ slot, slot.pet }) do
             surface:SetScript("OnReceiveDrag", function() CursorDrop(i) end)
-            surface:SetScript("OnClick", function() CursorDrop(i) end)
+            surface:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+            surface:SetScript("OnClick", function(self, button)
+                if button == "RightButton" then SlotMenu(self, i) else CursorDrop(i) end
+            end)
         end
     end
     Loadout.flyout = CreateFrame("Frame", nil, host.loadout, "BackdropTemplate")

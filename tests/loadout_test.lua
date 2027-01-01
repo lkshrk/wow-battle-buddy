@@ -355,6 +355,30 @@ Frames.Fire(header.load, "OnClick")
 Equal(loads, second.teamID)
 BattleBuddyConfig = nil
 
+local slotMenu
+MenuUtil = { CreateContextMenu = function(owner, generate)
+    slotMenu = { owner = owner }
+    generate(owner, { CreateTitle = function(_, text) slotMenu.title = text end, CreateButton = function(_, text, action)
+        slotMenu.text, slotMenu.action = text, action
+        return { SetEnabled = function(_, value) slotMenu.enabled = value end }
+    end })
+end }
+local found, foundResult
+BattleBuddyAlternativesView = { Open = function(...) found = { ... }; return foundResult, "There is no pet to replace." end }
+BattleBuddyScript.SetLoadedTeam(nil, nil)
+for _, surface in ipairs({ L.slots[2], L.slots[2].pet }) do
+    slotMenu = nil
+    Frames.Fire(surface, "OnClick", "RightButton")
+    Equal(slotMenu.title, "Battle Pet Slot 2"); Equal(slotMenu.text, "Find Alternatives"); Equal(slotMenu.enabled, false)
+end
+BattleBuddyScript.SetLoadedTeam(BattleBuddyDB, second.teamID)
+Frames.Fire(L.slots[2], "OnClick", "RightButton")
+Equal(slotMenu.enabled, true)
+slotMenu.action()
+Equal(found[1], BattleBuddyDB); Equal(found[2], second.teamID); Equal(found[3], 2)
+Frames.AssertText(L.message, "There is no pet to replace.")
+BattleBuddyScript.SetLoadedTeam(nil, nil)
+
 npcID, targetName = 555, "Stranger"
 Target()
 for _, enemy in ipairs(header.enemies) do Frames.AssertShown(enemy, false) end

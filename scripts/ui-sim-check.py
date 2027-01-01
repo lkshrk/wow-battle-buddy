@@ -17,7 +17,7 @@ BROKEN = re.compile(r"^\s*✗ (\S+)", re.M)
 CANARIES = (
     "hook", "method-hook", "widget-hook", "range", "secure-call", "secure-method", "registry", "registry-event",
     "addon-loaded", "addon-already-loaded", "row", "row-height", "scroll-callback", "menu", "menu-radio",
-    "submenu-radio", "menu-tooltip", "dropdown", "event", "script", "timer",
+    "submenu-radio", "menu-tooltip", "menu-click", "dropdown", "event", "script", "hook-script", "timer",
 )
 
 

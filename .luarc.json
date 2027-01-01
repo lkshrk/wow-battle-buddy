@@ -1,0 +1,24 @@
+{
+  "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+  "runtime.version": "Lua 5.1",
+  "diagnostics.globals": [
+    "BattleBuddyDB",
+    "SlashCmdList"
+  ],
+  "diagnostics.disable": [
+    "duplicate-set-field",
+    "cast-local-type",
+    "redundant-parameter",
+    "undefined-field",
+    "deprecated"
+  ],
+  "workspace.ignoreDir": [
+    ".release",
+    ".ctxtmp",
+    "third_party"
+  ],
+  "workspace.checkThirdParty": false,
+  "workspace.library": [
+    "~/.local/share/wow/vscode-wow-api/Annotations"
+  ]
+}

@@ -21,7 +21,31 @@ release/
 Thumbs.db
 
 # Local validation artifacts
-.luarc.json
 .luacheckcache
 dist/
 .release/
+
+# AI / agent files
+CLAUDE.local.md
+GEMINI.md
+.claude/*
+!.claude/skills/
+.codex/
+.cursor/
+.cursorrules
+.windsurf/
+.windsurfrules
+.gemini/
+.continue/
+.aider*
+.opencode/
+.agents/*
+!.agents/skills
+.serena/
+.mcp.json
+.ai-context/
+.superpowers/
+.ctxtmp/
+.worktrees/
+docs/superpowers/
+.github/copilot-instructions.md

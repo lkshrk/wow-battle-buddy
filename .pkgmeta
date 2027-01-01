@@ -27,6 +27,7 @@ ignore:
   - .worktrees
   - AGENTS.md
   - CLAUDE.md
+  - CONTRIBUTING.md
   - docs
   - lefthook.yml
   - README.md

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Usage: scripts/ui-sim.sh setup|test
 #        scripts/ui-sim.sh shots [view ...]
+# The simulator runs under bwrap, except on a GitHub-hosted runner or with BB_UI_SIM_UNSANDBOXED=1.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -12,14 +13,21 @@ WOW_DIR="${WOW_ROOT:-${WOW_DIR:-/mnt/stuff/Games/World of Warcraft}}"
 WOW_DIR="${WOW_DIR%/}"
 WOW_DIR="${WOW_DIR%/_forever_}"
 WOW_DIR="${WOW_DIR%/_retail_}"
-OUT="$ROOT/out"
-STAGE="$ROOT/stage"
+# Each checkout stages and draws in folders of its own.
+KEY="$(printf '%s' "$PWD" | sha256sum | cut -c1-12)"
+OUT="$ROOT/out/$KEY"
+STAGE="$ROOT/stage/$KEY"
 ADDONS="$STAGE/_retail_/Interface/AddOns"
 INTERFACE="$ROOT/home/.cache/wow-ui-sim/blizzard-ui/retail/AddOns"
 LIMIT="${BB_UI_SIM_LIMIT:-$([[ -n "${CI:-}" ]] && echo 240 || echo 90)}"
+unsandboxed=""
+if [[ "${BB_UI_SIM_UNSANDBOXED:-}" == 1 ]] \
+    || [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
+    unsandboxed=1
+fi
 VIEWS=(journal window-queue save-team-dialog autoload-prompt battle-panel battle-stats battle-enemy-abilities)
 
-usage() { sed -n '2,3s/^# //p' "$0" >&2; exit 1; }
+usage() { sed -n '2,4s/^# //p' "$0" >&2; exit 1; }
 die() { echo "ui-sim: $*" >&2; exit 1; }
 
 need() {
@@ -36,7 +44,7 @@ sim() {
     env=(PATH=/usr/bin:/bin WOW_SIM_NO_SOUND=1 WOW_SIM_SOFTWARE_RENDER=1 WOW_SIM_NO_SAVED_VARS=1 "WOW_SIM_MAX_CORES=$(nproc)"
         WOW_SIM_ADDONS_PATH_EXCLUSIVE=1 WOW_SIM_LOAD_OUT_OF_DATE_ADDONS=1)
     [[ "$art" == yes ]] || env+=(WOW_SIM_CASC=0)
-    if [[ -n "${CI:-}" ]]; then
+    if [[ -n "$unsandboxed" ]]; then
         (cd "$ROOT/$NAME" && env -i "${env[@]}" HOME="$ROOT/home" WOW_SIM_ADDONS_PATH="$ADDONS" \
             timeout "$LIMIT" ./wow-sim --allow-ui-version-mismatch "$@")
         return
@@ -124,7 +132,7 @@ draw() {
     for view in "${views[@]}"; do
         [[ "$view" =~ ^[a-z]+(-[a-z]+)*$ ]] || die "not a view name: $view"
     done
-    [[ -z "${CI:-}" ]] || die "shots needs an installed game for its art, so it does not run in CI"
+    [[ -z "$unsandboxed" ]] || die "shots mounts the installed game read-only, which needs the sandbox"
     [[ -d "$WOW_DIR/Data" && -f "$WOW_DIR/.build.info" && -f "$WOW_DIR/.product.db" ]] \
         || die "shots reads the game's art from an installed client; none in $WOW_DIR (set WOW_ROOT)"
     need python3
@@ -146,8 +154,16 @@ command="${1:-}"
 [[ -n "$command" ]] && shift
 [[ "$command" == shots || $# == 0 ]] || usage
 [[ "$command" =~ ^(setup|test|shots)$ ]] || usage
-need git rsync timeout realpath
-[[ -n "${CI:-}" ]] || need bwrap
+need git rsync timeout realpath flock
+[[ -n "$unsandboxed" ]] || need bwrap
+
+# Runs share the simulator's cache, which two of them at once lock each other out of.
+mkdir -p "$ROOT"
+exec 9>"$ROOT/lock"
+if ! flock -n 9; then
+    echo "ui-sim: waiting for another run" >&2
+    flock 9
+fi
 
 case "$command" in
     setup)

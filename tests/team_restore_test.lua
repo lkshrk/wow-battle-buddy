@@ -333,32 +333,36 @@ Equal(Load(Saved({ "BattlePet-only", 90, "ignored" }), "Kept", { solo, "BattlePe
 Slots("BattlePet-only", "BattlePet-grown", solo, "moved into ignored")
 
 -- A load that fails anyway takes no stand-in.
-local function Fails(pets, abilities, expected, what)
+local function Fails(start, pets, abilities, expected, what)
     local store, tags = Store(), {}
     for i, pet in ipairs(pets) do
         tags[i] = pet == "BattlePet-gone" and { speciesID = 90 } or abilities[i] or {}
     end
     local team = assert(T.CreateTeam(store, { name = "Fails", pets = pets, tags = tags }))
-    BattleBuddyDB, loaded, chosen, attached = store, { nil, solo }, {}, "previous"
+    BattleBuddyDB, loaded, chosen, attached = store, { unpack(start, 1, 3) }, {}, "previous"
     Equal((P.Load(team.teamID)), false, what)
     Equal(P.message, expected, what .. " message")
 end
 local absent = "; Missing pets: Species 90 (slot 1)"
-Fails({ "BattlePet-gone", "BattlePet-barred", "ignored" }, {},
-    "This pet is unavailable for battles." .. absent, "revoked saved pet")
+local unavailable = "This pet is unavailable for battles." .. absent
+Fails({ nil, solo }, { "BattlePet-gone", "BattlePet-barred", "ignored" }, {}, unavailable, "revoked saved pet")
 Slots(nil, solo, nil, "revoked saved pet")
 Equal(attached, "previous", "revoked saved pet script")
+Fails({}, { "BattlePet-gone", "BattlePet-converting", "ignored" }, {}, unavailable, "converting saved pet")
+Slots(nil, nil, nil, "converting saved pet")
+Equal(attached, "previous", "converting saved pet script")
 lockedSlot = 3
-Fails({ "BattlePet-gone", "ignored", "BattlePet-best" }, {},
+Fails({}, { "BattlePet-gone", "ignored", "BattlePet-best" }, {},
     "This battle pet slot is locked or unavailable." .. absent, "locked slot")
-Slots(nil, solo, nil, "locked slot")
+Slots(nil, nil, nil, "locked slot")
 Equal(attached, "previous", "locked slot script")
 lockedSlot = nil
-Fails({ "BattlePet-gone", "ignored", "BattlePet-cub" }, { [3] = Tagged(60) },
+Fails({}, { "BattlePet-gone", "ignored", "BattlePet-cub" }, { [3] = Tagged(60) },
     "This ability is not available at the pet's level.; This ability is not available at the pet's level." .. absent,
     "missing saved ability")
-Slots(nil, solo, "BattlePet-cub", "missing saved ability")
-Fails({ 0, "BattlePet-barred", "ignored" }, {}, "This pet is unavailable for battles.; " .. unfillable
+Slots(nil, nil, "BattlePet-cub", "missing saved ability")
+Equal(attached, nil, "missing saved ability script")
+Fails({ nil, solo }, { 0, "BattlePet-barred", "ignored" }, {}, "This pet is unavailable for battles.; " .. unfillable
     .. "leveling pet (slot 1)", "failing load with a leveling slot")
 
 BattleBuddyConfig = { GetSetting = function(key) return key == "loadHealthiestPets" end }

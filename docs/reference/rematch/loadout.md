@@ -241,6 +241,14 @@ Mini cards retain icon/border/favourite/level/status, pet-card click/hover, drag
 | Level requirement | `#FF4040`. |
 | Special backs | leveling `#80BFFF`, random `#80FF80`, ignored `#FF8080`. |
 
+## BattleBuddy differences
+
+- The team strip has a script button in place of the Notes button; notes are in the team menu.
+- Right-clicking the team name opens the regular Team menu with Unload Team. Its Share entries export the saved team, not the slotted pets.
+- Enemy pets come only from `EncounterContent.lua`. Other targets show none, and a level is shown only when known.
+- Random and Edit Target are missing until the Targets panel exists.
+- The ally pager is two stacked 20×20 arrows, because 24×24 ones would overlap the medium Load button.
+
 ## Options affecting this surface
 
 | Option label | Group | Default | Effect |

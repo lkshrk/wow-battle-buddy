@@ -25,6 +25,14 @@ class RenderTest(unittest.TestCase):
             "# What's new\n\n## Features\n\n- Add the leveling queue\n- Search pets\n\n## Bug fixes\n\n- Keep team names\n",
         )
 
+    def test_only_the_first_letter_is_uppercased(self):
+        out = notes.render(["feat: import PBS scripts\n"])
+        self.assertEqual(out, "# What's new\n\n## Features\n\n- Import PBS scripts\n")
+
+    def test_only_the_trailing_pr_number_is_removed(self):
+        out = notes.render(["fix: handle (#3) in names (#9)\n"])
+        self.assertEqual(out, "# What's new\n\n## Bug fixes\n\n- Handle (#3) in names\n")
+
     def test_body_lines_are_ignored(self):
         body = "\n\n* feat: sub commit\n\n- Detail.\n- Fixed: review finding.\n\n* fix: review fix\n"
         self.assertEqual(notes.render(["feat: one entry (#3)" + body]), "# What's new\n\n## Features\n\n- One entry\n")
@@ -42,6 +50,24 @@ class RenderTest(unittest.TestCase):
     def test_skip_trailer_drops_the_commit(self):
         out = notes.render(["feat: tool\n\nRelease-Notes: skip \nSigned-off-by: x\n", "feat: kept\n"])
         self.assertEqual(out, "# What's new\n\n## Features\n\n- Kept\n")
+
+    def test_skip_counts_beside_any_trailer(self):
+        trailers = "Release-Notes: skip\nRefs: XXX-1\nBREAKING CHANGE: saved teams move\n"
+        self.assertEqual(notes.render(["feat: tool\n\n" + trailers]), "# What's new\n")
+
+    def test_skip_counts_above_the_co_author_block_of_a_squash(self):
+        co_author = "Co-authored-by: A <a@example.invalid>\n"
+        for appended in (co_author, "---------\n\n" + co_author, "---------\n\n" + co_author + co_author):
+            with self.subTest(appended=appended):
+                message = "feat: tool (#4)\n\n* feat: tool\n\nRelease-Notes: skip\n\n" + appended
+                self.assertEqual(notes.render([message]), "# What's new\n")
+
+    def test_skip_trailer_of_an_earlier_commit_keeps_the_pull_request(self):
+        earlier = "* feat: tool\n\nRelease-Notes: skip\n\n* feat: the change"
+        for ending in ("\n", "\n\nWhy it changed.\n", "\n\n---------\n\nCo-authored-by: A <a@example.invalid>\n"):
+            with self.subTest(ending=ending):
+                out = notes.render(["feat: kept (#5)\n\n" + earlier + ending])
+                self.assertEqual(out, "# What's new\n\n## Features\n\n- Kept\n")
 
     def test_skip_line_outside_the_trailers_does_not_drop_the_commit(self):
         out = notes.render(["feat: kept\n\nRelease-Notes: skip\nis how to hide a commit.\n"])

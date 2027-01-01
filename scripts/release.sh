@@ -140,6 +140,9 @@ fi
 echo "Current tag : ${CURRENT}"
 echo "New tag     : ${VERSION}"
 echo "Branch      : ${BRANCH}"
+if ! grep -qs '^- ' "$(git rev-parse --show-toplevel)/CHANGELOG.md"; then
+  echo "WARNING     : the release notes have no entries; ${VERSION} would be published with empty notes."
+fi
 echo
 
 read -r -p "Push ${BRANCH} and tag it ${VERSION} once CI passes? [y/N] " CONFIRM

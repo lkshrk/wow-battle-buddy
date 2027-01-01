@@ -138,6 +138,23 @@ class ReleaseScriptTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.tags(self.origin), ["v0.1.0"])
 
+    def test_empty_notes_are_announced_before_the_confirmation(self):
+        result = self.release(confirm="n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertLess(result.stdout.index("release notes have no entries"), result.stdout.index("Aborted."))
+
+    def test_empty_notes_do_not_stop_the_release(self):
+        result = self.release()
+        self.assert_tagged(result, "v1.2.4")
+        self.assertIn("release notes have no entries", result.stdout)
+
+    def test_notes_with_entries_are_not_flagged(self):
+        kit.commit(self.work, "feat: new")
+        self.write_notes()
+        result = self.release()
+        self.assert_tagged(result, "v1.2.4")
+        self.assertNotIn("no entries", result.stdout)
+
     def test_other_branch_is_refused(self):
         kit.git(self.work, "checkout", "-q", "-b", "side")
         self.assert_no_tag(self.release(), "releases are cut from main")

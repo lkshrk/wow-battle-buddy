@@ -7,7 +7,8 @@ import sys
 from pathlib import Path
 
 TAG = re.compile(r"v\d+\.\d+\.\d+")
-TRAILER = re.compile(r"^(Release-Notes|Signed-off-by|Co-authored-by|Reviewed-by|Acked-by|Fixes|Change-Id): ", re.I)
+TRAILER = re.compile(r"(?:[A-Za-z][A-Za-z0-9-]*|BREAKING CHANGE): \S")
+APPENDED = re.compile(r"-{3,}$|Co-authored-by: ", re.I)
 ENTRY = re.compile(r"(feat|fix)(?:\([^)]*\))?!?: +(\S.*)")
 PR_NUMBER = re.compile(r" \(#\d+\)$")
 SEPARATOR = "\x1e"
@@ -38,8 +39,13 @@ def messages(base, head, cwd):
 
 
 def skipped(message):
-    paragraphs = re.split(r"\n\s*\n", message.strip())
-    last = [line.strip() for line in paragraphs[-1].split("\n")] if len(paragraphs) > 1 else []
+    paragraphs = [
+        [line.strip() for line in paragraph.split("\n")] for paragraph in re.split(r"\n\s*\n", message.strip())[1:]
+    ]
+    # A GitHub squash appends its co-author block below the message's own trailers.
+    while paragraphs and all(APPENDED.match(line) for line in paragraphs[-1]):
+        paragraphs.pop()
+    last = paragraphs[-1] if paragraphs else []
     return "Release-Notes: skip" in last and all(TRAILER.match(line) for line in last)
 
 

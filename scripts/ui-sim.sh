@@ -50,7 +50,7 @@ sim() {
         return
     fi
     local box=(--unshare-all --die-with-parent --new-session --clearenv --ro-bind /usr /usr
-        --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc/fonts /etc/fonts
+        --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 --ro-bind /etc/fonts /etc/fonts
         --ro-bind /etc/ld.so.cache /etc/ld.so.cache --proc /proc --dev /dev --tmpfs /tmp --ro-bind "$ROOT/$NAME" /sim
         --bind "$ROOT/home" /home/sim --bind "$OUT" /out --ro-bind "$ADDONS" /addons)
     if [[ "$network" == yes ]]; then

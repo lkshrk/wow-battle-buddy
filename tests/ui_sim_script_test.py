@@ -10,6 +10,13 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 PROGRAM = "wow-ui-sim-v0.1.42-linux-x86_64"
 RUNNER = {"CI": "true", "GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted"}
+LOADER = "ld-linux-x86-64.so.2"
+# The parts of /usr that differ between distributions: a link's target, or None for a file.
+LAYOUTS = {
+    "Debian and Ubuntu": {"lib/x86_64-linux-gnu/" + LOADER: None, "lib64/" + LOADER: "../lib/x86_64-linux-gnu/" + LOADER},
+    "Arch": {"lib/" + LOADER: None, "lib64": "lib"},
+    "Fedora": {"lib64/" + LOADER: None},
+}
 CONTROLLED = ("CI", "GITHUB_ACTIONS", "RUNNER_ENVIRONMENT", "BB_UI_SIM_UNSANDBOXED", "BB_UI_SIM_LIMIT", "WOW_ROOT", "WOW_DIR")
 
 
@@ -73,6 +80,24 @@ class UiSimScriptTest(unittest.TestCase):
         self.assertEqual(self.ran_as(CI="true", GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="self-hosted"), "sandbox")
         self.assertEqual(self.ran_as(**RUNNER), "direct")
         self.assertEqual(self.ran_as(BB_UI_SIM_UNSANDBOXED="1"), "direct")
+
+    def test_the_sandbox_finds_the_loader_on_every_distribution(self):
+        self.checkout("one")
+        self.assertEqual(self.ran_as(), "sandbox")
+        words = self.calls()[0].split()
+        self.assertIn("--ro-bind /usr /usr", " ".join(words))
+        links = [(words[i + 1], words[i + 2]) for i, word in enumerate(words) if word == "--symlink"]
+        for name, layout in LAYOUTS.items():
+            with self.subTest(name):
+                root = self.tmp / name.split()[0]
+                for path, target in {"bin/env": None, "bin/sh": None, **layout}.items():
+                    entry = root / "usr" / path
+                    entry.parent.mkdir(parents=True, exist_ok=True)
+                    entry.symlink_to(target) if target else entry.write_text("")
+                for target, place in links:
+                    (root / place.lstrip("/")).symlink_to(target)
+                for path in ("lib64/" + LOADER, "bin/sh", "usr/bin/env"):
+                    self.assertTrue((root / path).is_file(), "no /%s in the sandbox" % path)
 
     def test_shots_refuses_to_run_without_the_sandbox(self):
         status, output = self.run_script(self.checkout("one"), "shots", BB_UI_SIM_UNSANDBOXED="1")

@@ -306,11 +306,15 @@ function M.Import(store, callbacks, groupID)
             end
             self.message = #preview.teams .. " teams; " .. #preview.conflicts .. " name conflicts; "
                 .. unresolved .. " unresolved pets; " .. #preview.warnings .. " warnings. Confirm to import."
+            if self.conflicts then
+                self.message = self.message .. " Replace also overwrites notes, script, targets and preferences, and resets the win record."
+            end
             return true
         end
         local result, reason = X.ApplyImport(store, self.preview, { groupID = groupID, conflicts = self.conflicts or "copy" })
         if result then
             self.done = true
+            if BattleBuddyTeamsPanel then BattleBuddyTeamsPanel.UnloadReplaced(store, result.teams) end
             if callbacks.refresh then callbacks.refresh() end
         end
         return result, reason

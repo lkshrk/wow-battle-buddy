@@ -365,6 +365,26 @@ Equal(attached, nil, "missing saved ability script")
 Fails({ nil, solo }, { 0, "BattlePet-barred", "ignored" }, {}, "This pet is unavailable for battles.; " .. unfillable
     .. "leveling pet (slot 1)", "failing load with a leveling slot")
 
+do
+    local store = Store()
+    local one = Team(store, "One", { "BattlePet-low", "BattlePet-only", "BattlePet-third" })
+    Team(store, "Two", { "BattlePet-low", "BattlePet-only", "BattlePet-third" })
+    local text = assert(X.ExportBackup(store))
+    local function Import(choice, value)
+        local popup = M.Import(store, { dialog = function() end })
+        assert(popup:Submit(value or text))
+        if choice then popup.conflicts = choice end
+        assert(popup:Submit(popup.text))
+        return popup
+    end
+    Load(store, "One"); Equal(attached, one.teamID)
+    Import("copy"); Equal(attached, one.teamID, "copies leave the loaded team alone")
+    Import("replace"); Equal(attached, nil, "a replaced team is no longer loaded")
+    local warned = M.Import(store, { dialog = function() end })
+    assert(warned:Submit(text))
+    assert(warned.message:find("notes, script, targets", 1, true) and warned.message:find("win record", 1, true), warned.message)
+end
+
 BattleBuddyConfig = { GetSetting = function(key) return key == "loadHealthiestPets" end }
 dofile(root .. "/BattleBuddy/HealthiestPets.lua")
 local healthiest, results = P.afterLoad, {}

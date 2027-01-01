@@ -353,8 +353,11 @@ local function WriteTeam(team, options, descriptors)
     assert(type(team.name) == "string" and Trim(team.name) ~= "" and not team.name:find("[\r\n]"), "Invalid team name")
     local targets, fields = {}, { team.name }
     for _, id in ipairs(team.targets or {}) do
-        assert(id > 0, "Invalid target")
-        targets[#targets + 1] = Base32(id)
+        -- The format only carries NPC IDs, so targets known by name stay behind.
+        if type(id) == "number" then
+            assert(id > 0, "Invalid target")
+            targets[#targets + 1] = Base32(id)
+        end
     end
     fields[2] = table.concat(targets, ",")
     for index = 1, 3 do
@@ -462,29 +465,32 @@ function X.Import(store, text, resolver)
     end)
 end
 
-local function SystemGroup(store, name)
+local function FindGroup(store, name, meta, used)
     for _, group in ipairs(BattleBuddyTeams.ListGroups(store)) do
-        if group.meta and group.name == name then return group end
+        if (group.meta == true) == meta and group.name == name and not (used and used[group.groupID]) then return group end
     end
 end
 
 local function Apply(store, preview, choices)
     local T, result, groups = BattleBuddyTeams, { teams = {}, groups = {} }, {}
-    local replaceable = {}
+    local replaceable, used = {}, {}
     if choices.conflicts == "replace" then
         for _, team in ipairs(T.ListTeams(store)) do replaceable[team.teamID] = true end
     end
     for index, source in ipairs(preview.groups) do
-        local system = SystemGroup(store, source.name)
+        local system = FindGroup(store, source.name, true)
+        local existing = not system and choices.conflicts == "replace" and FindGroup(store, source.name, false, used)
         if system then
             if source.sortMode == "custom" and #system.teams == 0 then store.groupsByID[system.groupID].sortMode = "custom" end
             groups[index] = system.groupID
+        elseif existing then
+            groups[index], used[existing.groupID] = existing.groupID, true
         else
             local group = Copy(source)
             group.teams = {}
             local saved, reason = T.CreateGroup(store, group)
             assert(saved, reason)
-            groups[index] = saved.groupID
+            groups[index], used[saved.groupID] = saved.groupID, true
         end
     end
     for _, entry in ipairs(preview.entries) do
@@ -503,7 +509,8 @@ local function Apply(store, preview, choices)
                 team.notes, team.script = team.notes or "", team.script or ""
                 team.targets, team.preferences = team.targets or {}, team.preferences or {}
                 team.winrecord = { wins = 0, losses = 0, draws = 0 }
-                if team.groupID then team.favorite = false end
+                if entry.group then team.favorite = false
+                elseif owner.favorite then team.groupID, team.homeID = nil, choices.groupID or owner.homeID end
                 saved, reason = T.EditTeam(store, owner.teamID, team)
             else saved, reason = T.CreateTeam(store, team) end
             assert(saved, reason)

@@ -156,4 +156,39 @@ assert(not X.ApplyImport(db, scripted, { groupID = "group:999" }))
 Equal(Dump(db), before)
 assert(not X.ApplyImport(db, scripted, { conflicts = "oops" }))
 Equal(Dump(db), before)
+do
+    local store = assert(T.Initialize(BattleBuddyStore.New()))
+    local dungeon = assert(T.CreateGroup(store, { name = "Dungeon", showTab = true }))
+    assert(T.CreateTeam(store, { name = "Kept", groupID = dungeon.groupID, pets = { 1 }, tags = { { speciesID = 1 } } }))
+    local backup = assert(X.ExportBackup(store))
+    for _ = 1, 2 do
+        assert(X.ApplyImport(store, assert(X.Import(store, backup)), { conflicts = "replace" }))
+    end
+    local named = 0
+    for _, entry in ipairs(T.ListGroups(store)) do if entry.name == "Dungeon" then named = named + 1 end end
+    Equal(named, 1)
+    Equal(T.FindByName(store, "Kept").groupID, dungeon.groupID)
+
+    local other = assert(T.CreateGroup(store, { name = "Other" }))
+    local star = assert(T.CreateTeam(store, { name = "Star", pets = { 1 }, tags = { { speciesID = 1 } } }))
+    local bare = assert(T.CreateTeam(store, { name = "Plain", pets = { 1 }, tags = { { speciesID = 1 } } }))
+    local text = assert(X.ExportTeam(store, star.teamID)) .. "\n" .. assert(X.ExportTeam(store, bare.teamID))
+    assert(T.SetFavorite(store, star.teamID, true))
+    assert(X.ApplyImport(store, assert(X.Import(store, text)), { conflicts = "replace", groupID = other.groupID }))
+    Equal(T.GetTeam(store, star.teamID).favorite, true)
+    Equal(T.GetTeam(store, star.teamID).homeID, other.groupID)
+    Equal(T.GetTeam(store, bare.teamID).groupID, other.groupID)
+
+    assert(T.EditTeam(store, star.teamID, { winrecord = { wins = 3, losses = 1, draws = 0 } }))
+    assert(X.ApplyImport(store, assert(X.Import(store, text)), { conflicts = "replace" }))
+    Equal(T.GetTeam(store, star.teamID).winrecord, nil)
+
+    assert(T.CreateTeam(store, { name = "Secret foe", pets = { 1 }, tags = { { speciesID = 1 } },
+        targets = { { name = "Aki" }, { npcID = 7 } } }))
+    local whole = assert(X.ExportBackup(store))
+    local reread = assert(X.Import(assert(T.Initialize(BattleBuddyStore.New())), whole))
+    for _, entry in ipairs(reread.teams) do
+        if entry.name == "Secret foe" then Equal(#entry.targets, 1); Equal(entry.targets[1], 7) end
+    end
+end
 print("team_strings_test: ok")

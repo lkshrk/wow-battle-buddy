@@ -185,7 +185,7 @@ local function Apply(team, store, teamID)
     if #unfilled > 0 then
         notes[#notes + 1] = "BattleBuddy does not fill these slots yet: " .. table.concat(unfilled, ", ")
     end
-    if not teamID and team.script then notes[#notes + 1] = "Save this team to use its script" end
+    if not teamID and team.script then notes[#notes + 1] = "Paste it again and press Continue to save its script" end
     if #failures > 0 then
         for _, note in ipairs(notes) do failures[#failures + 1] = note end
         if changedSlots > 0 then
@@ -224,6 +224,16 @@ function P.LoadUnsaved(team)
     local reason = LockReason()
     if reason then return Report(reason) end
     return Apply(team)
+end
+
+function P.UnloadReplaced(store, teams)
+    for _, team in ipairs(teams) do
+        if loadedStore == store and loadedID == team.teamID then
+            BattleBuddyScript.SetLoadedTeam(nil, nil)
+            loadedStore, loadedID = nil, nil
+            return
+        end
+    end
 end
 
 function P.Toggle(groupID)

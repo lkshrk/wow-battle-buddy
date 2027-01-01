@@ -136,7 +136,7 @@ do
     assert(P.LoadUnsaved(draft))
     Equal(#sets, 3); Equal(#abilities, 3); Equal(#T.ListTeams(store), count)
     Equal(observed[1], 2); Equal(observed[2], nil); Equal(observed[3], nil)
-    assert(P.message:find("slot 2", 1, true) and P.message:find("script", 1, true), P.message)
+    assert(P.message:find("slot 2", 1, true) and P.message:find("Paste it again and press Continue to save its script", 1, true), P.message)
     combat = true
     local ok, reason = P.LoadUnsaved(draft)
     assert(not ok and reason:find("combat", 1, true)); Equal(#sets, 3)

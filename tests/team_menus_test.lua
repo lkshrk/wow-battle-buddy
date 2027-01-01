@@ -132,7 +132,11 @@ do
         export()
         assert(dialog.message:find("Noted", 1, true) and dialog.message:find("draft", 1, true), dialog.message)
     end
-    assert(T.EditTeam(db, noted.teamID, { scriptDraft = "" }))
+    assert(T.EditTeam(db, noted.teamID, { scriptDraft = "", targets = { { name = "Aki" } } }))
+    Find(Find(M.TeamEntries(db, noted.teamID, callbacks), "Share").children, "Export Team").action()
+    assert(dialog.message:find("known only by name", 1, true) and dialog.message:find("Noted", 1, true), dialog.message)
+    assert(not dialog.message:find("draft", 1, true))
+    assert(T.EditTeam(db, noted.teamID, { targets = {} }))
     Find(share, "Export Team").action()
     dialog:SetOption("notes", false)
     assert(not dialog.text:find("private words", 1, true) and dialog.text:find("P:", 1, true))

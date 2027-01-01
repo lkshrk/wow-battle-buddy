@@ -440,7 +440,8 @@ function Loadout.Refresh()
     host.team.favorite:SetShown(team ~= nil and team.favorite == true)
     local script = BattleBuddyScript and BattleBuddyScript.ActiveScript()
     host.team.script.hasScript = type(script) == "string" and script:match("%S") ~= nil
-    host.team.script.icon:SetDesaturated(not host.team.script.hasScript)
+    host.team.script.hasDraft = team ~= nil and team.scriptDraft ~= nil
+    host.team.script.icon:SetDesaturated(not host.team.script.hasScript and not host.team.script.hasDraft)
     for index, slot in ipairs(Loadout.slots) do
         local pet = Pet(index)
         slot.petID = pet.id
@@ -590,6 +591,7 @@ function Loadout.Mount(frame)
     end)
     Tooltip(host.team.script, function()
         return not loadedID and "No saved team is loaded"
+            or host.team.script.hasDraft and "This script is a draft with errors. Click to edit it."
             or host.team.script.hasScript and "Edit this team's script" or "Add a script to this team"
     end)
     Loadout.message = Label(host.loadout, "GameFontHighlightSmall", "BOTTOM", 0, 0)

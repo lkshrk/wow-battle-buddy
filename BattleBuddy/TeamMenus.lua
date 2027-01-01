@@ -195,12 +195,22 @@ local function Export(callbacks, title, generate, message)
     return Present(model, callbacks)
 end
 
-local function DraftWarning(teams)
-    local names = {}
-    for _, team in ipairs(teams) do if team.scriptDraft then names[#names + 1] = team.name end end
-    if #names == 0 then return end
+local function Names(names)
     local more = #names > 3 and " and " .. #names - 3 .. " more" or ""
-    return "Script drafts with errors are left out: " .. table.concat(names, ", ", 1, math.min(#names, 3)) .. more .. "."
+    return table.concat(names, ", ", 1, math.min(#names, 3)) .. more .. "."
+end
+
+local function ExportWarning(teams)
+    local drafts, unnumbered, lines = {}, {}, {}
+    for _, team in ipairs(teams) do
+        if team.scriptDraft then drafts[#drafts + 1] = team.name end
+        for _, target in ipairs(team.targets or {}) do
+            if type(target) == "string" then unnumbered[#unnumbered + 1] = team.name; break end
+        end
+    end
+    if #drafts > 0 then lines[1] = "Script drafts with errors are left out: " .. Names(drafts) end
+    if #unnumbered > 0 then lines[#lines + 1] = "Targets known only by name are left out: " .. Names(unnumbered) end
+    if #lines > 0 then return table.concat(lines, " ") end
 end
 
 local function PlainText(team, options)
@@ -402,7 +412,7 @@ function M.TeamEntries(store, id, callbacks)
     entries[#entries + 1] = Entry("Share", nil, nil, {
         Entry("Plain Text", function() Export(callbacks, "Plain Text",
             function(options) return PlainText(team, options) end, "Readable text to share. It cannot be imported again.") end),
-        Entry("Export Team", function() Export(callbacks, "Export Team", function(options) return X.ExportTeam(store, id, options) end, DraftWarning({ team })) end),
+        Entry("Export Team", function() Export(callbacks, "Export Team", function(options) return X.ExportTeam(store, id, options) end, ExportWarning({ team })) end),
         Unavailable("Send Team"), Entry("Cancel"),
     })
     entries[#entries + 1] = Entry("Duplicate Team", Action(callbacks, function() return T.DuplicateTeam(store, id) end))
@@ -471,7 +481,7 @@ function M.GroupEntries(store, id, callbacks)
                 return T.DeleteGroup(store, id, true, deleteTeams)
             end), "Delete this group? Teams move to Ungrouped unless you also choose to delete them.", "Delete", false)
         end, group.meta and "System groups cannot be deleted" or nil),
-        Entry("Export Group", function() Export(callbacks, "Export Group", function(options) return X.ExportGroup(store, id, options) end, DraftWarning(T.ListTeams(store, id))) end),
+        Entry("Export Group", function() Export(callbacks, "Export Group", function(options) return X.ExportGroup(store, id, options) end, ExportWarning(T.ListTeams(store, id))) end),
         Entry("Import Teams", function() M.Import(store, callbacks, id) end),
         Entry("Delete Teams", function()
             Dialog(callbacks, "Delete Teams", nil, Action(callbacks, function()
@@ -492,7 +502,7 @@ function M.TeamsEntries(store, callbacks)
         Entry("Create New Group", function() NewGroup(store, callbacks) end),
         Entry("Team Herder", function() BattleBuddyTeamDialogs.Herder(store) end),
         Entry("Import Teams", function() M.Import(store, callbacks) end),
-        Entry("Backup All Teams", function() Export(callbacks, "Backup All Teams", function(options) return X.ExportBackup(store, options) end, DraftWarning(T.ListTeams(store))) end),
+        Entry("Backup All Teams", function() Export(callbacks, "Backup All Teams", function(options) return X.ExportBackup(store, options) end, ExportWarning(T.ListTeams(store))) end),
         Entry("Help", function()
             Dialog(callbacks, "Teams", nil, function() return true end,
                 "Click a team to load it. Drag teams between groups or onto another team to reorder. Right-click teams and groups for more actions.", "Okay")

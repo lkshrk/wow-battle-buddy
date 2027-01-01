@@ -135,6 +135,9 @@ function Dialog.ValidateScript()
     local _, errors = BattleBuddyScript.Parse(Dialog.draft.script or "")
     local messages = {}
     for _, err in ipairs(errors) do messages[#messages + 1] = "Line " .. err.line .. ": " .. err.message end
+    if #messages > 0 and Dialog.hasDraft and Dialog.activeScript then
+        messages[#messages + 1] = "The last working script stays active. Save it empty to drop the draft."
+    end
     Dialog.scriptMessage = #messages > 0 and table.concat(messages, "\n") or "Script is valid."
     Refresh()
     return #messages == 0, Dialog.scriptMessage
@@ -315,6 +318,7 @@ function Dialog.Save(choice)
     draft.notes, draft.script = draft.notes or "", draft.script or ""
     if not draft.script:find("%S") then draft.script = "" end
     draft.scriptDraft = ""
+    if draft.script == "" and Dialog.hasDraft then draft.script = Dialog.activeScript or "" end
     if not scriptValid then
         local active = Dialog.activeScript
         if not active and not Dialog.imported and destination and destination == loadedID and Dialog.store == loadedStore then
@@ -375,7 +379,7 @@ function Dialog.Open(mode, opts)
     draft.preferences, draft.winrecord = draft.preferences or {}, draft.winrecord or {}
     draft.winrecord.battles = nil
     Dialog.activeScript = not opts.draft and team and team.script or nil
-    local hasDraft = draft.scriptDraft ~= nil
+    Dialog.hasDraft = draft.scriptDraft ~= nil
     draft.script, draft.scriptDraft = draft.scriptDraft or draft.script, nil
     Dialog.draft, Dialog.onSaved = draft, opts.onSaved
     Dialog.tab, Dialog.selected, Dialog.picking, Dialog.query, Dialog.collapsed = "Team", nil, false, "", {}
@@ -386,7 +390,7 @@ function Dialog.Open(mode, opts)
     Dialog.original = Copy(draft)
     Dialog.frame.confirm:Hide(); Dialog.frame.unsaved:Hide()
     if opts.tab then Dialog.SelectTab(opts.tab) end
-    if hasDraft then Dialog.ValidateScript() else Refresh() end
+    if Dialog.hasDraft then Dialog.ValidateScript() else Refresh() end
     Dialog.frame:Show()
     Sound("IG_MAINMENU_OPEN")
     return Dialog.frame

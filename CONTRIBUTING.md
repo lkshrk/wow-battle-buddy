@@ -33,7 +33,7 @@ export WOW_ROOT="/path/to/World of Warcraft"
 scripts/sync.sh --dry-run
 ```
 
-The dry run does not print the destination. Before you sync, state the full path, `…/_retail_/Interface/AddOns/BattleBuddy`, and confirm it is the one you mean:
+The dry run prints the destination only when `BattleBuddy/` does not exist there yet (rsync's `created directory` line). Either way, before you sync, state the full path, `…/_retail_/Interface/AddOns/BattleBuddy`, and confirm it is the one you mean:
 
 ```sh
 scripts/sync.sh

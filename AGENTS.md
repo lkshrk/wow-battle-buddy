@@ -35,10 +35,10 @@ Target retail WoW 12.1. Before changing a WoW API call, look it up in the live F
 ```sh
 scripts/ui-source.sh update   # clone or refresh the source and the API annotations
 scripts/ui-source.sh grep 'C_PetJournal\.GetNumPets'
-grep -rn 'C_PetJournal\.GetNumPets' "${WOW_UI_SOURCE:-$HOME/.local/share/wow}/vscode-wow-api/Annotations"
+grep -rn -B20 'function C_PetJournal\.GetNumPets(' "${WOW_UI_SOURCE:-$HOME/.local/share/wow}/vscode-wow-api/Annotations"
 ```
 
-`ui-source.sh grep` searches the FrameXML source only. For a function's signature (parameters and return types), also search the annotations, as the last line does.
+`ui-source.sh grep` searches the FrameXML source only. For a function's signature, also search the annotations, as the last line does: the `---@param` and `---@return` lines directly above the `function` line give the parameter and return types. The `(` after the name keeps longer names out.
 
 `ui-source.sh` uses `~/.local/share/wow` (`WOW_UI_SOURCE` overrides it): the source in `wow-ui-source`, and in `vscode-wow-api` the annotations that `.luarc.json` gives the Lua language server. Notes under `docs/reference/` still name `wow-api`, `wow-check` and `wow-errors`; those tools are gone, so use `scripts/ui-source.sh`, `scripts/check.sh` and `scripts/errors.sh`.
 
@@ -97,7 +97,7 @@ When authorized, preview first:
 scripts/sync.sh --dry-run
 ```
 
-The dry run lists the changes but never prints where they would go. Before syncing, state the full destination, `<game folder>/_retail_/Interface/AddOns/BattleBuddy`, worked out from the environment and the script. Then sync only to that path and ask the user to `/reload`:
+The dry run prints the destination only when `BattleBuddy/` does not exist there yet (rsync's `created directory` line); otherwise it lists the changes without saying where. Either way, before syncing, state the full destination, `<game folder>/_retail_/Interface/AddOns/BattleBuddy`, worked out from the environment and the script. Then sync only to that path and ask the user to `/reload`:
 
 ```sh
 scripts/sync.sh
@@ -163,7 +163,7 @@ scripts/release.sh patch                      # owner only, on main
 
 Agents never push release tags, approve deployments or delete tags.
 
-A tag that will never be published has to go before the next release, or its changes drop out of the notes. Only the owner deletes it, and only after rejecting or abandoning its release run: a tag still waiting for approval is not abandoned. The owner then runs `git push origin :refs/tags/<tag>` and `git tag -d <tag>`, and regenerates `CHANGELOG.md`.
+A tag that will never be published has to go before the next release, or its changes drop out of the notes. Only the owner deletes it, and only after rejecting or abandoning its release run: a tag still waiting for approval is not abandoned. The owner then runs `git push origin :refs/tags/<tag>` and `git tag -d <tag>`, and regenerates `CHANGELOG.md`. If that was the only release tag, `release-notes.py` exits 2 (`no release tag found`), so `CHANGELOG.md` is edited by hand.
 
 ## Repository hygiene
 

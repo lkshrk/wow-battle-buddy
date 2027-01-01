@@ -121,6 +121,12 @@ local function RefreshTarget()
     edit.content:SetHeight(math.max(1, #rows * 24))
 end
 
+local function TargetTeamIDs()
+    local ids = {}
+    for index, team in ipairs(T.ListByTarget(edit.store, edit.target)) do ids[index] = team.teamID end
+    return ids
+end
+
 local function MoveTeam(offset)
     local index = IndexOf(edit.teams, edit.selected)
     if not index or not edit.teams[index + offset] then return end
@@ -160,7 +166,8 @@ local function BuildTarget()
     edit.content:SetSize(290, 1)
     scroll:SetScrollChild(edit.content)
     Buttons(edit, function()
-        if not T.SetTargetTeams(edit.store, { key = edit.target, name = edit.name }, edit.teams) then
+        if table.concat(TargetTeamIDs(), ",") ~= edit.opened
+            or not T.SetTargetTeams(edit.store, { key = edit.target, name = edit.savedName }, edit.teams) then
             edit.message:SetText("The saved teams changed meanwhile. Close this window and open it again.")
             return
         end
@@ -171,9 +178,12 @@ end
 function D.EditTarget(store, target, name, refresh)
     if Combat() then return end
     if not edit then BuildTarget() end
-    edit.store, edit.target, edit.name, edit.refresh = store, target, name, refresh
-    edit.teams, edit.selected, edit.picking = {}, nil, false
-    for index, team in ipairs(T.ListByTarget(store, target)) do edit.teams[index] = team.teamID end
+    edit.store, edit.target, edit.savedName, edit.refresh = store, target, nil, refresh
+    edit.teams, edit.selected, edit.picking = TargetTeamIDs(), nil, false
+    edit.opened = table.concat(edit.teams, ",")
+    for _, id in ipairs(edit.teams) do
+        edit.savedName = edit.savedName or (T.GetTeam(store, id).targetNames or {})[target]
+    end
     edit.message:SetText("Teams for " .. name .. ". The first one is preferred.")
     RefreshTarget()
     edit:Show()
@@ -276,7 +286,7 @@ function D.Herder(store)
     if not herder then
         herder = Window(panel.frame, "Team Herder", 286, 140)
         herder:SetScript("OnHide", function(self)
-            panel.herd = nil
+            panel.herd, panel.herding = nil, nil
             self:Hide()
         end)
         herder.message:SetText("Choose a group, then click teams to move them there.")
@@ -288,7 +298,7 @@ function D.Herder(store)
     end
     herder:ClearAllPoints()
     herder:SetPoint("TOPRIGHT", panel.frame, "TOPLEFT", -4, 0)
-    panel.herd = nil
+    panel.herd, panel.herding = nil, true
     herder.group:SetupMenu(function(_, menu)
         menu:SetScrollMode(400)
         for _, group in ipairs(T.ListGroups(store)) do

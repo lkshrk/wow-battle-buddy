@@ -81,6 +81,22 @@ Click(edit.accept)
 assert(edit:IsShown() and edit.message.text:find("changed", 1, true), "A team deleted meanwhile must not be written")
 Click(edit.cancel)
 
+local named = assert(T.CreateTeam(db, { name = "Named", targets = { { npcID = 9, name = "Aki" } } })).teamID
+local nameless = assert(T.CreateTeam(db, { name = "Nameless", targets = { 9, 10 } })).teamID
+edit = D.EditTarget(db, 9, "NPC 9", Refreshed)
+Click(edit.accept)
+Equal(T.GetTeam(db, named).targetNames[9], "Aki"); Equal(T.GetTeam(db, nameless).targetNames[9], "Aki")
+edit = D.EditTarget(db, 10, "NPC 10", Refreshed)
+Click(edit.accept)
+Equal((T.GetTeam(db, nameless).targetNames or {})[10], nil)
+edit = D.EditTarget(db, 9, "Aki", Refreshed)
+local late = assert(T.CreateTeam(db, { name = "Late", targets = { { npcID = 9, name = "Aki" } } })).teamID
+Click(edit.accept)
+assert(edit:IsShown() and edit.message.text:find("changed", 1, true), "A team added meanwhile must keep its target")
+Equal(T.GetTeam(db, late).targets[1], 9)
+Click(edit.cancel)
+for _, id in ipairs({ named, nameless, late }) do T.DeleteTeam(db, id, true) end
+
 local prefs = D.Preferences(db, group.groupID, Refreshed)
 prefs.values.minXP.text, prefs.values.maxXP.text = "20", "5"
 Click(prefs.accept)
@@ -102,14 +118,14 @@ Equal(D.Preferences(db, "group:none"), nil)
 
 BattleBuddyTeamsPanel = { frame = create("Frame", nil, UIParent), Refresh = Refreshed }
 local herder = D.Herder(db)
-Equal(BattleBuddyTeamsPanel.herd, nil)
+Equal(BattleBuddyTeamsPanel.herd, nil); Equal(BattleBuddyTeamsPanel.herding, true)
 local radios = {}
 herder.group.menu(nil, { CreateRadio = function(_, name, selected, choose) radios[name] = { selected = selected, choose = choose } end,
     SetScrollMode = function() end })
 radios.Group.choose()
 Equal(BattleBuddyTeamsPanel.herd, group.groupID); assert(radios.Group.selected() and not radios["Ungrouped Teams"].selected())
 Click(herder.accept); Frames.Fire(herder, "OnHide")
-Equal(BattleBuddyTeamsPanel.herd, nil); assert(not herder:IsShown())
+Equal(BattleBuddyTeamsPanel.herd, nil); Equal(BattleBuddyTeamsPanel.herding, nil); assert(not herder:IsShown())
 combat = true
 Equal(D.Herder(db), nil); Equal(D.Preferences(db, group.groupID), nil); Equal(D.EditTarget(db, 7, "Trainer"), nil)
 print("team_dialogs_test: ok")

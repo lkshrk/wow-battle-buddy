@@ -430,8 +430,9 @@ function P.BindRow(row, data)
                 if self.data.kind == "group" then BattleBuddyTeamMenus.Group(self, Store(), self.data.groupID, Callbacks())
                 elseif self.data.kind == "team" then BattleBuddyTeamMenus.Team(self, Store(), self.data.teamID, Callbacks()) end
             elseif self.data.kind == "group" then P.Toggle(self.data.groupID)
-            elseif self.data.kind == "team" and P.herd then
-                if self.data.groupID ~= P.herd then P.Move(self.data.teamID, P.herd) end
+            elseif self.data.kind == "team" and P.herding then
+                if not P.herd then Report("Choose a group in Team Herder first.")
+                elseif self.data.groupID ~= P.herd then P.Move(self.data.teamID, P.herd) end
             elseif self.data.kind == "team" then P.Load(self.data.teamID) end
         end)
         row:SetScript("OnDragStart", function(self)
@@ -536,6 +537,7 @@ function P.Refresh()
         loadedStore, loadedID = nil, nil
         BattleBuddyScript.SetLoadedTeam(nil, nil)
     end
+    if P.herd and not T.GetGroup(store, P.herd) then P.herd = nil end
     if BattleBuddyLoadout and BattleBuddyLoadout.Refresh then BattleBuddyLoadout.Refresh() end
     frame.scrollBox:SetDataProvider(CreateDataProvider(P.Rows(store, query)), true)
     local groups = store and store.groupsByID and T.ListGroups(store) or {}

@@ -66,7 +66,7 @@ do
     load.action()
     assert(shown.npcID == 77 and shown.name == "Trainer")
     load.children[3].action()
-    assert(shown.npcID == nil and shown.name == "Nameless One")
+    assert(shown.npcID == nil and shown.key == "name:nameless one" and shown.name == "Nameless One")
     edit.action()
     assert(calls.EditTarget[1] == db and calls.EditTarget[2] == 77 and calls.EditTarget[3] == "Trainer")
     edit.children[2].action()

@@ -1,4 +1,4 @@
--- luacheck: globals BattleBuddyCompatibility BattleBuddyTeams BattleBuddyAlternatives BattleBuddyDB BattleBuddyLoadout BattleBuddyScript BattleBuddyTeamMenus BattleBuddySaveTeamDialog BattleBuddyWindow C_PetJournal C_PetBattles InCombatLockdown CreateFrame CreateDataProvider CreateScrollBoxListLinearView ScrollUtil Menu GameTooltip UIErrorsFrame GetCursorPosition hooksecurefunc
+-- luacheck: globals BattleBuddyCompatibility BattleBuddyTeams BattleBuddyAlternatives BattleBuddyDB BattleBuddyLoadout BattleBuddyScript BattleBuddyTeamMenus BattleBuddySaveTeamDialog BattleBuddyWindow BattleBuddyTeamTabs C_PetJournal C_PetBattles InCombatLockdown CreateFrame CreateDataProvider CreateScrollBoxListLinearView ScrollUtil Menu GameTooltip UIErrorsFrame GetCursorPosition hooksecurefunc
 BattleBuddyTeamsPanel = {}
 
 local P, T, C = BattleBuddyTeamsPanel, BattleBuddyTeams, BattleBuddyCompatibility
@@ -313,6 +313,30 @@ local function Drop(row)
     else drag = nil; P.Refresh() end
 end
 
+P.Drop = Drop
+
+function P.DraggedTeam() return drag ~= nil and drag.teamID ~= nil end
+function P.DragOver(frame) if drag then drag.over = frame end end
+function P.DragOut(frame) if drag and drag.over == frame then drag.over = nil end end
+
+function P.GroupMenu(owner, groupID)
+    BattleBuddyTeamMenus.Group(owner, Store(), groupID, Callbacks())
+end
+
+function P.ShowGroup(groupID)
+    local store = Store()
+    local group = store and T.GetGroup(store, groupID)
+    if not group or Combat() then return end
+    local searching = query ~= ""
+    P.frame.search:SetText("")
+    query = ""
+    T.SetGroupExpanded(store, groupID, searching or not group.isExpanded)
+    P.Refresh()
+    P.frame.scrollBox:ScrollToElementDataByPredicate(function(data)
+        return data.kind == "group" and data.groupID == groupID
+    end)
+end
+
 local function Label(parent, font)
     local text = parent:CreateFontString(nil, "OVERLAY", font or "GameFontNormal")
     text:SetJustifyH("LEFT")
@@ -385,6 +409,9 @@ function P.BindRow(row, data)
         row.notes:SetTexture("Interface\\Icons\\INV_Misc_Note_01")
         row.target = Icon(row, 14, 14, "BOTTOMRIGHT", -26, 4)
         row.target:SetTexture("Interface\\Icons\\Ability_Hunter_SniperShot")
+        row.preferences = row:CreateTexture(nil, "ARTWORK")
+        row.preferences:SetSize(14, 14)
+        row.preferences:SetAtlas("bags-greenarrow")
         row.wins = Label(row, "GameFontHighlightSmall")
         row.wins:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -44, 4)
         row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -403,6 +430,8 @@ function P.BindRow(row, data)
                 if self.data.kind == "group" then BattleBuddyTeamMenus.Group(self, Store(), self.data.groupID, Callbacks())
                 elseif self.data.kind == "team" then BattleBuddyTeamMenus.Team(self, Store(), self.data.teamID, Callbacks()) end
             elseif self.data.kind == "group" then P.Toggle(self.data.groupID)
+            elseif self.data.kind == "team" and P.herd then
+                if self.data.groupID ~= P.herd then P.Move(self.data.teamID, P.herd) end
             elseif self.data.kind == "team" then P.Load(self.data.teamID) end
         end)
         row:SetScript("OnDragStart", function(self)
@@ -447,7 +476,11 @@ function P.BindRow(row, data)
     row.background:SetColorTexture(selected and 0.3 or 0.03, selected and 0.24 or 0.025, 0.015, 0.9)
     row.name:ClearAllPoints()
     row.name:SetPoint("TOPLEFT", row, "TOPLEFT", isTeam and 97 or 27, isTeam and -4 or -5)
-    row.name:SetPoint("RIGHT", row, "RIGHT", isTeam and -62 or -26, 0)
+    local preferences = (data.team or data.group or {}).preferences ~= nil
+    row.name:SetPoint("RIGHT", row, "RIGHT", (isTeam and -62 or -26) - (preferences and 16 or 0), 0)
+    row.preferences:SetShown(preferences)
+    row.preferences:ClearAllPoints()
+    row.preferences:SetPoint("TOPRIGHT", row, "TOPRIGHT", isTeam and -62 or -26, isTeam and -5 or -6)
     row.name:SetTextColor(1, 0.82, 0)
     row.subtitle:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -1)
     row.subtitle:SetPoint("RIGHT", row, "RIGHT", -62, 0)
@@ -507,6 +540,7 @@ function P.Refresh()
     frame.scrollBox:SetDataProvider(CreateDataProvider(P.Rows(store, query)), true)
     local groups = store and store.groupsByID and T.ListGroups(store) or {}
     frame.scrollBox.data = #groups > 0 and { kind = "empty", groupID = groups[#groups].groupID } or nil
+    if BattleBuddyTeamTabs then BattleBuddyTeamTabs.Refresh(store and store.groupsByID and store) end
     frame.search.placeholder:SetShown(query == "")
     frame.all:SetEnabled(query == "" and not drag)
     local any = false

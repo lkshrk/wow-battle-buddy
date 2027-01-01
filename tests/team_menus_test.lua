@@ -45,7 +45,51 @@ assert(Find(entries, "Delete Group").disabled)
 assert(Find(entries, "Delete Teams").disabled)
 entries = M.TeamsEntries(db, callbacks)
 for _, label in ipairs({ "Create New Group", "Team Herder", "Import Teams", "Backup All Teams", "Help", "Okay" }) do Find(entries, label) end
-assert(Find(entries, "Team Herder").disabled == "Not available yet")
+do
+    local calls, shown = {}, nil
+    BattleBuddyLoadout = { SetTarget = function(value) shown = value end }
+    BattleBuddyEncounterContent = { Records = { { selectors = { { npcID = 55 } }, display = { fallbackLabel = "Known Trainer" } } } }
+    BattleBuddyTeamDialogs = {}
+    for _, name in ipairs({ "Herder", "Preferences", "EditTarget" }) do
+        BattleBuddyTeamDialogs[name] = function(...) calls[name] = { ... } end
+    end
+    Find(entries, "Team Herder").action()
+    assert(calls.Herder[1] == db)
+    local aimed = assert(T.CreateTeam(db, { name = "Aimed", targets = { { npcID = 77, name = "Trainer" }, 55, { name = "Nameless One" }, 99 } }))
+    local menu = M.TeamEntries(db, aimed.teamID, callbacks)
+    local load, edit = Find(menu, "Load Target"), Find(menu, "Edit Target")
+    for _, parent in ipairs({ load, edit }) do
+        local labels = {}
+        for index, child in ipairs(parent.children) do labels[index] = child.label end
+        assert(table.concat(labels, ",") == "Trainer,Known Trainer,Nameless One,NPC 99,Cancel", table.concat(labels, ","))
+    end
+    load.action()
+    assert(shown.npcID == 77 and shown.name == "Trainer")
+    load.children[3].action()
+    assert(shown.npcID == nil and shown.name == "Nameless One")
+    edit.action()
+    assert(calls.EditTarget[1] == db and calls.EditTarget[2] == 77 and calls.EditTarget[3] == "Trainer")
+    edit.children[2].action()
+    assert(calls.EditTarget[2] == 55 and calls.EditTarget[3] == "Known Trainer")
+    T.DeleteTeam(db, aimed.teamID, true)
+    for _, entry in ipairs(M.TeamEntries(db, assert(T.CreateTeam(db, { name = "Aimless" })).teamID, callbacks)) do
+        assert(entry.label ~= "Load Target" and entry.label ~= "Edit Target")
+    end
+    T.DeleteTeam(db, T.FindByName(db, "Aimless").teamID, true)
+
+    Find(Find(M.GroupEntries(db, group.groupID, callbacks), "Edit Group").children, "Leveling Preferences").action()
+    assert(calls.Preferences[1] == db and calls.Preferences[2] == group.groupID)
+    assert(Find(M.GroupEntries(db, "group:none", callbacks), "Show Tab").disabled)
+    Find(M.GroupEntries(db, group.groupID, callbacks), "Show Tab").action()
+    assert(T.GetGroup(db, group.groupID).showTab)
+    Find(M.GroupEntries(db, group.groupID, callbacks), "Hide Tab").action()
+    assert(not T.GetGroup(db, group.groupID).showTab)
+    local extra = {}
+    for index = 1, 16 do extra[index] = assert(T.CreateGroup(db, { name = "Tab " .. index, showTab = true })).groupID end
+    assert(Find(M.GroupEntries(db, group.groupID, callbacks), "Show Tab").disabled:find("16", 1, true))
+    assert(not Find(M.GroupEntries(db, extra[16], callbacks), "Hide Tab").disabled)
+    for _, id in ipairs(extra) do T.DeleteGroup(db, id, true) end
+end
 Find(entries, "Import Teams").action()
 local importing = dialog
 assert(importing:Submit("Imported:::::\nSecond:::::"))
@@ -120,6 +164,7 @@ local function Description()
         rendered[label] = button
         return button
     end
+    function description:SetScrollMode(value) self.scroll = value end
     function description:SetEnabled(value) self.enabled = value end
     function description:SetTooltip(value) self.tooltip = value end
     return description
@@ -128,6 +173,8 @@ MenuUtil = { CreateContextMenu = function(owner, generate) generate(owner, Descr
 M.Team({}, db, imported.teamID, callbacks)
 assert(rendered["Edit Team"].action and rendered["Edit Team"].enabled ~= false)
 assert(rendered["Export Team"].action)
+assert(rendered["Duplicate Team"].action() == nil, "A menu stays open when its action returns a value")
+T.DeleteTeam(db, T.FindByName(db, "Imported (2)").teamID, true)
 Find(M.TeamsEntries(db, callbacks), "Import Teams").action()
 assert(not dialog:Submit("not a team string"))
 assert(not dialog.preview)

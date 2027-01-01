@@ -108,6 +108,30 @@ local Scenes = {
     end,
 }
 
+local function Groups(count)
+    for index = 1, count do
+        BattleBuddyTeams.CreateGroup(BattleBuddyDB, { name = "Group " .. index, showTab = true, icon = 656555 + index,
+            preferences = index == 1 and { minXP = 5 } or nil })
+    end
+    BattleBuddyTeamsPanel.Refresh()
+end
+Scenes["team-tabs"] = function() Groups(4) end
+Scenes["team-tabs-full"] = function() Groups(16) end
+Scenes["team-herder"] = function() BattleBuddyTeamDialogs.Herder(BattleBuddyDB) end
+Scenes["group-preferences"] = function()
+    Groups(1)
+    for _, group in ipairs(BattleBuddyTeams.ListGroups(BattleBuddyDB)) do
+        if group.name == "Group 1" then BattleBuddyTeamDialogs.Preferences(BattleBuddyDB, group.groupID).types[3]:Click() end
+    end
+end
+Scenes["edit-target"] = function()
+    local teams = BattleBuddyTeams.ListTeams(BattleBuddyDB)
+    for index = 1, 2 do BattleBuddyTeams.AttachTarget(BattleBuddyDB, teams[index].teamID, { npcID = 11, name = "Aki the Chosen" }) end
+    BattleBuddyTeams.EditTeam(BattleBuddyDB, teams[1].teamID, { preferences = { minXP = 5 } })
+    BattleBuddyTeamsPanel.Refresh()
+    BattleBuddyTeamDialogs.EditTarget(BattleBuddyDB, 11, "Aki the Chosen").rows[1]:Click()
+end
+
 local function Windows()
     local found = {}
     local function Take(frame)
@@ -115,7 +139,9 @@ local function Windows()
     end
     Take(CollectionsJournal)
     Take(BattleBuddySaveTeamDialog.frame)
-    Take(TextDialog())
+    for _, child in ipairs({ UIParent:GetChildren() }) do
+        if child.TitleText and child.accept then Take(child) end
+    end
     Take(BattleBuddyAutoLoad.frame)
     Take(BattleBuddyBattlePanel.preview)
     Take(BattleBuddyBattleStats.preview)

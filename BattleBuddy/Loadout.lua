@@ -3,7 +3,8 @@ BattleBuddyLoadout = {}
 local Loadout = BattleBuddyLoadout
 local Compatibility = BattleBuddyCompatibility
 local Public, Field = Compatibility.PublicValueOfType, Compatibility.ReadField
-local host, loadedStore, loadedID, target, registeredDev
+local QUESTION_MARK = "Interface\\Icons\\INV_Misc_QuestionMark"
+local host, loadedStore, loadedID, target, allyID, registeredDev
 local leveling = {}
 local inWorld = false
 local families = { "Humanoid", "Dragon", "Flying", "Undead", "Critter", "Magical", "Elemental", "Beast", "Water", "Mechanical" }
@@ -209,8 +210,130 @@ local function CursorDrop(slot)
     end
 end
 
+local function OpenSaveTeam(mode, opts)
+    if Read(InCombatLockdown) ~= false then return Report("Teams cannot be changed in combat.") end
+    if not BattleBuddySaveTeamDialog.Open(mode, opts) then return Report("Save Team could not be opened.") end
+    return true
+end
+
+local function TargetKey()
+    if Public(Field(target, "state"), "string") == "ambiguous" then return end
+    local key = Field(target, "key")
+    return Number(key) or Public(key, "string") or Number(Field(target, "npcID"))
+end
+
+local function TargetName() return Public(Field(target, "name"), "string") end
+
+local function TargetTeams()
+    local key, name = TargetKey(), TargetName()
+    if not key or not BattleBuddyDB or not BattleBuddyDB.targetsByID then return {} end
+    local teams = BattleBuddyTeams.ListByTarget(BattleBuddyDB, key)
+    if #teams == 0 and name then teams = BattleBuddyTeams.ListByTarget(BattleBuddyDB, { name = name }) end
+    return teams
+end
+
+local function SelectedAlly(teams)
+    for index, team in ipairs(teams) do
+        if team.teamID == allyID then return index end
+    end
+    if BattleBuddyConfig and BattleBuddyConfig.GetSetting("preferUninjuredTeams") then
+        for index, team in ipairs(teams) do
+            if BattleBuddyHealthiestPets.IsUninjured(team) then return index end
+        end
+    end
+    return teams[1] and 1
+end
+
+local function SpeciesPet(species)
+    local name, icon = Read(C_PetJournal and C_PetJournal.GetPetInfoBySpeciesID, species)
+    return { name = Public(name, "string"), icon = Number(icon) or Public(icon, "string") }
+end
+
+local function KnownEnemies()
+    local given, enemies = Public(Field(target, "enemies"), "table"), {}
+    if given then
+        for index = 1, 3 do
+            local pet = Field(given, index)
+            local icon = Field(pet, "icon")
+            enemies[index] = { name = Public(Field(pet, "name"), "string"), icon = Number(icon) or Public(icon, "string"),
+                level = Number(Field(pet, "level")) }
+        end
+        return enemies
+    end
+    local npcID = TargetKey() and Number(Field(target, "npcID"))
+    for _, record in ipairs(npcID and BattleBuddyEncounterContent.Records or {}) do
+        for _, selector in ipairs(record.selectors) do
+            if selector.npcID == npcID then
+                for index, pet in ipairs(record.content.enemyPets or {}) do enemies[index] = SpeciesPet(pet.speciesID) end
+                return enemies
+            end
+        end
+    end
+    return enemies
+end
+
+local function TeamPet(team, index)
+    local id, tag = team.pets[index], team.tags[index] or {}
+    if type(id) == "string" and id:match("^BattlePet%-.+") then
+        local species, custom, level, _, _, _, _, name, icon = Read(C_PetJournal and C_PetJournal.GetPetInfoByPetID, id)
+        if Number(species) then
+            return { owned = true, name = Public(custom, "string") or Public(name, "string"), level = Number(level),
+                icon = Number(icon) or Public(icon, "string"),
+                dead = Number((Read(C_PetJournal.GetPetStats, id))) == 0 }
+        end
+    end
+    local species = tag.speciesID or type(id) == "number" and id > 0 and id
+    if species then return SpeciesPet(species) end
+    if id == 0 then return { name = "Leveling pet" } end
+    if id == "ignored" then return { name = "Ignored slot" } end
+    if type(id) == "string" and id:match("^random:") then return { name = "Random pet" } end
+    return { name = (id == nil or id == "empty") and "Empty slot" or nil }
+end
+
+function Loadout.SaveTarget()
+    if not target then return end
+    local key, name = TargetKey(), TargetName()
+    local base = name or key and ("NPC " .. key) or "New Team"
+    local draft = { name = base, groupID = "group:none", pets = {}, tags = {},
+        targets = { key }, targetNames = key and { [key] = base } or {} }
+    local count = 1
+    while BattleBuddyTeams.FindByName(BattleBuddyDB, draft.name) do
+        count = count + 1
+        draft.name = base .. " (" .. count .. ")"
+    end
+    for slot = 1, 3 do
+        local pet = Pet(slot)
+        draft.pets[slot], draft.tags[slot] = pet.id or "empty", {}
+        if pet.species then
+            local choices = {}
+            for tier = 1, 3 do
+                local chosen = pet.selected[tier]
+                choices[tier] = chosen and (chosen == Number(Field(pet.abilities, tier)) and 1
+                    or chosen == Number(Field(pet.abilities, tier + 3)) and 2) or 0
+            end
+            draft.tags[slot] = { speciesID = pet.species, abilities = choices }
+        end
+    end
+    return OpenSaveTeam("saveAs", { store = BattleBuddyDB, draft = draft })
+end
+
+local function LoadAlly()
+    if Read(InCombatLockdown) ~= false then return Report("Teams cannot be changed in combat.") end
+    local teams = TargetTeams()
+    local index = SelectedAlly(teams)
+    if index then return BattleBuddyTeamsPanel.Load(teams[index].teamID) end
+end
+
+local function CycleAlly(offset)
+    local teams = TargetTeams()
+    local index = SelectedAlly(teams)
+    if not index or not teams[index + offset] then return end
+    allyID = teams[index + offset].teamID
+    Loadout.Refresh()
+end
+
 function Loadout.SetTarget(value)
-    target = Public(value, "table")
+    target, allyID = Public(value, "table"), nil
     Loadout.Refresh()
 end
 
@@ -218,30 +341,74 @@ local function ObserveTarget()
     if Read(UnitExists, "target") ~= true or Read(UnitIsPlayer, "target") ~= false then return end
     local guid = Public(Read(UnitGUID, "target"), "string")
     if guid and not guid:match("^Creature%-") and not guid:match("^Vehicle%-") then return end
-    local id = guid and tonumber(guid:match("^%a+%-[^-]+%-[^-]+%-[^-]+%-[^-]+%-(%d+)%-"))
-    target = { name = Public(Read(UnitName, "target"), "string"), npcID = id }
+    target, allyID = BattleBuddyTargetDetection.ForUnit("target"), nil
+    if host and type(SetPortraitTexture) == "function" then
+        target.portrait = pcall(SetPortraitTexture, host.target.portrait, "target")
+    end
+end
+
+local function PaintCell(cell, pet)
+    cell:SetShown(pet ~= nil)
+    if not pet then return end
+    cell.petName = pet.name
+    cell.icon:SetTexture(pet.icon or QUESTION_MARK)
+    cell.level:SetText(pet.level and tostring(pet.level) or "")
+    cell.dead:SetShown(pet.dead == true)
+end
+
+local function RefreshTarget()
+    local header = host.target
+    header.name:SetText(target and (TargetName() or "Unknown target") or "No Target")
+    header.portrait:SetShown(target ~= nil)
+    if not target then header.portrait:SetTexture(nil)
+    elseif target.portrait ~= true then header.portrait:SetTexture(Number(Field(target, "icon")) or QUESTION_MARK) end
+    local enemies, shown = target and KnownEnemies() or {}, 0
+    for index, cell in ipairs(header.enemies) do
+        local pet = enemies[index]
+        if not pet or not pet.icon then pet = nil else shown = index end
+        PaintCell(cell, pet)
+    end
+    local teams = target and TargetTeams() or {}
+    local selected = SelectedAlly(teams)
+    header.allies:SetShown(selected ~= nil)
+    header.load:SetShown(selected ~= nil)
+    header.smallSave:SetShown(selected ~= nil)
+    header.save:SetShown(target ~= nil and not selected)
+    header.previous:SetShown(#teams > 1)
+    header.next:SetShown(#teams > 1)
+    header.clear:SetShown(target ~= nil)
+    local compact = selected and shown > 0
+    header.clear:ClearAllPoints()
+    header.clear:SetPoint("TOPRIGHT", header, "TOPRIGHT", compact and -99 or -4, -3)
+    local width = compact and 150 or selected and 214 or 240
+    header.name:SetWidth(width)
+    header.underline:SetWidth(width + 8)
+    if not selected then return end
+    header.load:SetSize(68, compact and 24 or 34)
+    header.load:ClearAllPoints()
+    if compact then header.load:SetPoint("TOPRIGHT", header, "TOPRIGHT", -3, -3)
+    else header.load:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", -8, 6) end
+    header.smallSave:ClearAllPoints()
+    header.smallSave:SetPoint("TOPRIGHT", header, "TOPRIGHT", compact and -73 or -24, -3)
+    header.allies:ClearAllPoints()
+    header.allies:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", compact and 75 + shown * 29 or 70, 3)
+    header.previous:SetEnabled(selected > 1)
+    header.next:SetEnabled(selected < #teams)
+    header.allies.teamName = teams[selected].name
+    for index, cell in ipairs(header.allies.cells) do
+        local pet = TeamPet(teams[selected], index)
+        PaintCell(cell, pet)
+        cell.icon:SetDesaturated(not pet.owned)
+    end
 end
 
 function Loadout.Refresh()
     if not host or Read(InCombatLockdown) ~= false then return end
     Loadout.flyout:Hide()
-    local header = host.target
-    header.name:SetText(target and (Public(Field(target, "name"), "string") or "Unknown target") or "No Target")
-    header.portrait:SetShown(target ~= nil)
-    header.portrait:SetTexture(target and (Number(Field(target, "icon")) or "Interface\\Icons\\INV_Misc_QuestionMark") or nil)
-    header.clear:SetShown(target ~= nil)
-    header.save:SetShown(target ~= nil)
-    local enemies = target and Field(target, "enemies")
-    for index, enemy in ipairs(header.enemies) do
-        local data = Field(enemies, index)
-        local icon = Number(Field(data, "icon")) or Public(Field(data, "icon"), "string")
-        local level = Number(Field(data, "level"))
-        enemy:SetShown(icon ~= nil)
-        enemy.icon:SetTexture(icon)
-        enemy.level:SetText(level and tostring(level) or "")
-    end
+    RefreshTarget()
     local team = loadedStore and BattleBuddyTeams.GetTeam(loadedStore, loadedID)
     host.team.name:SetText(team and team.name or "Battle Pet Slots")
+    host.team.favorite:SetShown(team ~= nil and team.favorite == true)
     local script = BattleBuddyScript and BattleBuddyScript.ActiveScript()
     host.team.script.hasScript = type(script) == "string" and script:match("%S") ~= nil
     host.team.script.icon:SetDesaturated(not host.team.script.hasScript)
@@ -295,6 +462,30 @@ function Loadout.Refresh()
     end
 end
 
+local function PetCell(parent, x, y)
+    local cell = CreateFrame("Frame", nil, parent)
+    cell:SetSize(28, 40)
+    cell:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", x, y)
+    cell:EnableMouse(true)
+    cell.icon = Texture(cell, 28, 28, "TOP", 0, 0)
+    cell.dead = Texture(cell, 28, 28, "TOP", 0, 0, "OVERLAY")
+    cell.dead:SetTexture("Interface\\RaidFrame\\ReadyCheck-NotReady")
+    cell.level = Label(cell, "GameFontHighlightSmall", "BOTTOM", 0, 0)
+    return cell
+end
+
+local function Pager(header, direction, y, offset)
+    local button = Button(header, 20, 20, "BOTTOMLEFT", 0, 0)
+    button:ClearAllPoints()
+    button:SetPoint("BOTTOMLEFT", header.allies, "BOTTOMRIGHT", 2, y)
+    button:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. direction .. "Page-Up")
+    button:SetDisabledTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. direction .. "Page-Disabled")
+    button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+    button:SetScript("OnClick", function() CycleAlly(offset) end)
+    Tooltip(button, direction == "Prev" and "Previous team" or "Next team")
+    return button
+end
+
 function Loadout.Mount(frame)
     if host or Read(InCombatLockdown) ~= false then return end
     host = frame
@@ -312,27 +503,65 @@ function Loadout.Mount(frame)
     Tooltip(header.clear, "Clear target")
     header.save = Button(header, 68, 34, "BOTTOMRIGHT", -8, 6, "UIPanelButtonTemplate")
     header.save:SetText("Save")
-    header.save:SetScript("OnClick", function() Report("Save Team is not available yet.") end)
-    Tooltip(header.save, "Save Team is not available yet.")
+    header.save:SetScript("OnClick", Loadout.SaveTarget)
+    Tooltip(header.save, "Save the pets in the slots as a team for this target")
+    header.load = Button(header, 68, 34, "BOTTOMRIGHT", -8, 6, "UIPanelButtonTemplate")
+    header.load:SetText("Load")
+    header.load:SetScript("OnClick", LoadAlly)
+    Tooltip(header.load, function() return "Load " .. (header.allies.teamName or "this team") end)
+    header.smallSave = Button(header, 24, 24, "TOPRIGHT", -24, -3)
+    header.smallSave:SetNormalTexture("Interface\\Buttons\\UI-GuildButton-PublicNote-Up")
+    header.smallSave:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+    header.smallSave:SetScript("OnClick", Loadout.SaveTarget)
+    Tooltip(header.smallSave, "Save the pets in the slots as another team for this target")
     header.enemies = {}
     for i = 1, 3 do
-        local enemy = CreateFrame("Frame", nil, header)
-        enemy:SetSize(28, 40)
-        enemy:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 52 + (i - 1) * 29, 5)
-        enemy.icon = Texture(enemy, 28, 28, "TOP", 0, 0)
-        enemy.level = Label(enemy, "GameFontHighlightSmall", "BOTTOM", 0, 0)
+        local enemy = PetCell(header, 52 + (i - 1) * 29, 5)
+        Tooltip(enemy, function() return enemy.petName or "Unknown pet" end)
         header.enemies[i] = enemy
     end
+    header.allies = CreateFrame("Frame", nil, header)
+    header.allies:SetSize(90, 44)
+    header.allies.cells = {}
+    for i = 1, 3 do
+        local ally = PetCell(header.allies, (i - 1) * 29, 2)
+        Tooltip(ally, function() return (header.allies.teamName or "") .. "\n" .. (ally.petName or "Unknown pet") end)
+        header.allies.cells[i] = ally
+    end
+    header.previous = Pager(header, "Prev", 22, -1)
+    header.next = Pager(header, "Next", 1, 1)
     host.team.back = Texture(host.team, 280, 26, "CENTER", 0, 0, "BACKGROUND")
     host.team.back:SetTexture("Interface\\PetBattles\\_PetJournalHorizTile")
     host.team.name = Label(host.team, "GameFontNormal", "LEFT", 8, 0)
     host.team.name:SetWidth(238)
+    host.team.button = Button(host.team, 250, 26, "LEFT", 0, 0)
+    host.team.button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+    host.team.button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    host.team.button:SetScript("OnClick", function(self, button)
+        if not loadedID then return end
+        if Read(InCombatLockdown) ~= false then return Report("Teams cannot be changed in combat.") end
+        if button ~= "RightButton" then BattleBuddyTeamsPanel.Load(loadedID); return end
+        BattleBuddyTeamMenus.Team(self, loadedStore, loadedID, { refresh = BattleBuddyTeamsPanel.Refresh,
+            load = BattleBuddyTeamsPanel.Load, loadedTeamID = loadedID, unload = function()
+                BattleBuddyScript.SetLoadedTeam(nil, nil)
+                return true
+            end })
+    end)
+    Tooltip(host.team.button, function()
+        return loadedID and host.team.name:GetText() .. "\nClick to load again, right-click for the team menu"
+            or "No saved team is loaded"
+    end)
+    host.team.favorite = Texture(host.team.button, 20, 20, "TOPLEFT", 0, 0, "OVERLAY")
+    host.team.favorite:SetAtlas("PetJournal-FavoritesIcon")
     host.team.script = Button(host.team, 24, 24, "RIGHT", -2, 0)
     host.team.script.icon = Texture(host.team.script, 20, 20, "CENTER", 0, 0)
     host.team.script.icon:SetTexture("Interface\\Icons\\INV_Scroll_03")
+    host.team.script:SetScript("OnClick", function()
+        if loadedID then OpenSaveTeam("save", { store = loadedStore, teamID = loadedID, tab = "script" }) end
+    end)
     Tooltip(host.team.script, function()
-        return host.team.script.hasScript and "This team has a script. Editing is not available here yet."
-            or "This team has no script."
+        return not loadedID and "No saved team is loaded"
+            or host.team.script.hasScript and "Edit this team's script" or "Add a script to this team"
     end)
     Loadout.message = Label(host.loadout, "GameFontHighlightSmall", "BOTTOM", 0, 0)
     Loadout.message:SetWidth(276)

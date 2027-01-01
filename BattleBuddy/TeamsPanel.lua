@@ -96,8 +96,9 @@ function P.Load(teamID)
         local id, tag = team.pets[index], team.tags[index] or {}
         if id and id ~= "empty" and id ~= "ignored" then
             local pet = Pet(team, index)
-            if not pet.id then
-                pet.id = find(id, used)
+            local specific = type(id) == "number" and id > 0 or type(id) == "string" and id:match("^BattlePet%-.+")
+            if not pet.id and specific then
+                pet.id = find(pet.species, used)
                 if pet.id then used[pet.id] = true end
             end
             if pet.id then

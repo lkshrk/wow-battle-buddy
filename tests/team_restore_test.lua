@@ -12,6 +12,10 @@ local owned = {
     { "BattlePet-common", 10, 25, 2, 1500 },
     { "BattlePet-only", 20, 25, 3, 900 },
     { "BattlePet-third", 30, 1, 1, 100 },
+    { "BattlePet-revoked", 40, 25, 4, 1500, revoked = true },
+    { "BattlePet-converting", 40, 25, 4, 1500, locked = true },
+    { "BattlePet-usable", 40, 25, 3, 900 },
+    { "BattlePet-barred", 50, 25, 4, 1500, revoked = true },
 }
 local function Owned(id)
     for _, pet in ipairs(owned) do if pet[1] == id then return pet end end
@@ -33,6 +37,8 @@ C_PetJournal = {
         return pet[5], 1500, 200, 200, pet[4]
     end,
     GetPetAbilityListTable = function() return {} end,
+    PetIsRevoked = function(id) return Owned(id).revoked == true end,
+    PetIsLockedForConvert = function(id) return Owned(id).locked == true end,
     GetPetInfoByPetID = function(id)
         local pet = Owned(id)
         if pet then return pet[2], nil, pet[3], nil, nil, nil, nil, "Species " .. pet[2], 1 end
@@ -153,4 +159,30 @@ assert(T.CreateTeam(short, { name = "Short", pets = { 20, 20, 99 },
 Equal(Load(short, "Short"), "Missing pets: Species 20 (slot 2), Species 99 (slot 3)")
 Equal(loaded[1], "BattlePet-only")
 Equal(loaded[2], nil)
+local barred = Store()
+assert(T.CreateTeam(barred, { name = "Barred", pets = { 40, 40, 50 },
+    tags = { { speciesID = 40 }, { speciesID = 40 }, { speciesID = 50 } } }))
+Equal(Load(barred, "Barred"), "Missing pets: Species 40 (slot 2), Species 50 (slot 3)", "unusable pets")
+Equal(loaded[1], "BattlePet-usable", "revoked and converting pets are passed over")
+draft = nil
+popup = M.Import(Store(), { dialog = function() end })
+assert(popup:Submit(assert(X.ExportTeam(barred, T.FindByName(barred, "Barred").teamID))))
+Equal(draft.pets[1], "BattlePet-usable", "import passes over unusable pets")
+Equal(draft.pets[2], 40)
+Equal(draft.pets[3], 50)
+
+local caged = Store()
+assert(T.CreateTeam(caged, { name = "Caged", pets = { "BattlePet-gone", "BattlePet-best", "BattlePet-sold" },
+    tags = { { speciesID = 10 }, { speciesID = 10 }, { speciesID = 99 } } }))
+Equal(Load(caged, "Caged"), "Missing pets: Species 99 (slot 3)", "a caged pet with another of its species")
+Equal(loaded[1], "BattlePet-hurt")
+Equal(loaded[2], "BattlePet-best")
+Equal(T.FindByName(caged, "Caged").pets[1], "BattlePet-gone", "loading must not rewrite the team")
+
+local special = Store()
+assert(T.CreateTeam(special, { name = "Special", pets = { 0, "random:3", "BattlePet-gone" },
+    tags = { { speciesID = 10 }, { speciesID = 20 }, {} } }))
+Equal(Load(special, "Special"), "Missing pets: Species 10 (slot 1), Species 20 (slot 2), BattlePet-gone (slot 3)",
+    "leveling, random and untagged slots take no substitute")
+Equal(next(loaded), nil)
 print("team_restore_test: ok")

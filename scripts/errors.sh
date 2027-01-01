@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 
 WOW_DIR="${WOW_ROOT:-${WOW_DIR:-/mnt/stuff/Games/World of Warcraft}}"
 WOW_DIR="${WOW_DIR%/}"
+WOW_DIR="${WOW_DIR%/_forever_}"
 WOW_DIR="${WOW_DIR%/_retail_}"
 
 pattern=BattleBuddy

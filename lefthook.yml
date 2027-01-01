@@ -27,7 +27,8 @@ pre-commit:
       run: 'for f in {staged_files}; do yq "." "$f" >/dev/null || exit 1; done'
     actionlint:
       glob: ".github/workflows/*.yml"
-      run: actionlint {staged_files}
+      # actionlint silently skips run: blocks when shellcheck is missing.
+      run: 'command -v shellcheck >/dev/null || { echo "shellcheck is not installed" >&2; exit 1; }; actionlint {staged_files}'
 
 pre-push:
   commands:

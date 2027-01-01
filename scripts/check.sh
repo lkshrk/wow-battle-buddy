@@ -14,16 +14,16 @@ if [[ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" != "true" ]]; then
 fi
 
 failed=0
-mapfile -t files < <(git ls-files --cached --others --exclude-standard -- '*.lua' ':!:third_party/**')
-if [[ ${#files[@]} -eq 0 ]]; then
+count=0
+while IFS= read -r f; do
+    "$LUAC" -p "$f" || failed=1
+    count=$((count + 1))
+done < <(git ls-files --cached --others --exclude-standard -- '*.lua' ':!:third_party/**')
+if [[ $count -eq 0 ]]; then
     echo "check.sh: no Lua files to compile; is this the addon checkout?" >&2
     exit 1
 fi
-
-for f in "${files[@]}"; do
-    "$LUAC" -p "$f" || failed=1
-done
-echo "compile: ${#files[@]} files"
+echo "compile: $count files"
 
 lua5.1 .tools/check-toc.lua BattleBuddy || failed=1
 

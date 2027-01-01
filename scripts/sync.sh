@@ -5,14 +5,15 @@ cd "$(dirname "$0")/.."
 
 WOW_DIR="${WOW_ROOT:-${WOW_DIR:-/mnt/stuff/Games/World of Warcraft}}"
 WOW_DIR="${WOW_DIR%/}"
+WOW_DIR="${WOW_DIR%/_forever_}"
 WOW_DIR="${WOW_DIR%/_retail_}"
 
 usage() { echo "usage: $0 [--dry-run]" >&2; exit 1; }
 
-dry=()
+dry=""
 for arg in "$@"; do
     case "$arg" in
-        --dry-run) dry=(--dry-run) ;;
+        --dry-run) dry=1 ;;
         *) usage ;;
     esac
 done
@@ -42,13 +43,20 @@ addons="$WOW_DIR/_retail_/Interface/AddOns"
 [[ -d "$addons" ]] || { echo "missing $addons" >&2; exit 1; }
 dest="$addons/BattleBuddy"
 
-(( ${#dry[@]} )) || mkdir -p "$dest"
-rsync -a --delete --delete-excluded "${dry[@]}" --itemize-changes --exclude='.*' --exclude='*.zip' BattleBuddy/ "$dest/"
+# rsync --delete and sed would rewrite whatever a link or checkout holds.
+if [[ -L "$dest" || -e "$dest/.git" || "$dest" -ef BattleBuddy ]]; then
+    echo "sync.sh: $dest is a symlink, a git checkout or the source itself; nothing written" >&2
+    exit 1
+fi
 
-if (( ${#dry[@]} )); then
+[[ -n "$dry" ]] || mkdir -p "$dest"
+rsync -a --delete --delete-excluded ${dry:+--dry-run} --itemize-changes --exclude='.*' --exclude='*.zip' BattleBuddy/ "$dest/"
+
+if [[ -n "$dry" ]]; then
     echo "dry run, nothing written (version would be $version)"
 else
     # The packager fills this token on release; a local copy gets the git version instead.
-    sed -i "s/@project-version@/$version/g" "$dest/BattleBuddy.toc"
+    sed -i.bak "s/@project-version@/$version/g" "$dest/BattleBuddy.toc"
+    rm "$dest/BattleBuddy.toc.bak"
     echo "synced $version, /reload to load the changes"
 fi

@@ -30,7 +30,7 @@ case "${1:-}" in
     grep)
         [[ -n "${2:-}" ]] || { echo "usage: $0 grep <regex>" >&2; exit 1; }
         [[ -d "$dir" ]] || { echo "missing $dir, run: $0 update" >&2; exit 1; }
-        grep -rnE --include='*.lua' --include='*.xml' "$2" "$dir/Interface" | sed "s#^$dir/##" | head -200
+        grep -rnE --include='*.lua' --include='*.xml' "$2" "$dir/Interface" | sed -n "s#^$dir/##; 1,200p"
         ;;
     *) echo "usage: $0 update | grep <regex>" >&2; exit 1 ;;
 esac

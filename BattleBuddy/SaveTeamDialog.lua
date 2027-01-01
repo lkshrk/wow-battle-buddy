@@ -5,7 +5,7 @@ local Teams, Compatibility = BattleBuddyTeams, BattleBuddyCompatibility
 local loadedStore, loadedID, registered
 local Refresh, Build
 local tabs = { "Team", "Targets", "Preferences", "Wins", "Script" }
-local families = { "Humanoid", "Dragonkin", "Flying", "Undead", "Critter", "Magic", "Elemental", "Beast", "Aquatic", "Mechanical" }
+local families = { "Humanoid", "Dragon", "Flying", "Undead", "Critter", "Magical", "Elemental", "Beast", "Water", "Mechanical" }
 
 local function Copy(value)
     if type(value) ~= "table" then return value end

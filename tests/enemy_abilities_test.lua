@@ -27,7 +27,7 @@ local battle, selection, active, combat = true, false, 1, false
 InCombatLockdown = function() return combat end
 Enum = { BattlePetOwner = { Enemy = 2 } }
 local cooldowns = { { 3, 0, 1 }, { 0, 4, 0 }, { 0, 0, 0 } }
-local ids, icons = {}, {}
+local ids, icons, maximums = {}, {}, { secret, 3, 0 }
 local reads, tooltipCalls = 0, 0
 local lockdown = 0
 C_PetBattles = {
@@ -36,7 +36,7 @@ C_PetBattles = {
     GetActivePet = function() return active end,
     GetAbilityInfo = function(owner, pet, slot)
         assert(owner == 2)
-        return ids[slot] or pet * 10 + slot, "Ability", icons[slot] or 134400, slot == 2 and 3 or secret
+        return ids[slot] or pet * 10 + slot, "Ability", icons[slot] or 134400, maximums[slot]
     end,
     GetAbilityState = function(owner, pet, slot)
         reads = reads + 1
@@ -74,15 +74,17 @@ end
 Frames.AssertText(frame.icons[1].cooldown, "3")
 Frames.AssertText(frame.icons[2].cooldown, "")
 Frames.AssertText(frame.icons[2].maxCooldown, "3")
-Frames.AssertText(frame.icons[1].maxCooldown, "")
+Frames.AssertText(frame.icons[1].maxCooldown, "?")
+Frames.AssertText(frame.icons[3].maxCooldown, "")
 lockdown = 5
 Event("PET_BATTLE_ACTION_SELECTED")
 Frames.AssertText(frame.icons[1].cooldown, "5")
 lockdown = secret
 Event("PET_BATTLE_ACTION_SELECTED")
-Frames.AssertText(frame.icons[1].cooldown, "")
+for _, icon in ipairs(frame.icons) do Frames.AssertText(icon.cooldown, "?") end
 lockdown = 0
 Event("PET_BATTLE_ACTION_SELECTED")
+Frames.AssertText(frame.icons[2].cooldown, "")
 Frames.Fire(frame.icons[1], "OnEnter")
 assert(tooltipCalls == 1)
 Frames.Fire(frame.icons[1], "OnLeave")
@@ -106,11 +108,11 @@ Frames.AssertText(frame.icons[1].cooldown, "2")
 for _, value in ipairs({ secret, restricted, -1, 1.5, math.huge, "3", false }) do
     cooldowns[1][1] = value
     Event("PET_BATTLE_PET_ROUND_PLAYBACK_COMPLETE")
-    Frames.AssertText(frame.icons[1].cooldown, "")
+    Frames.AssertText(frame.icons[1].cooldown, "?")
 end
 cooldowns[1][1] = nil
 Event("PET_BATTLE_PET_CHANGED")
-Frames.AssertText(frame.icons[1].cooldown, "")
+Frames.AssertText(frame.icons[1].cooldown, "?")
 for _, value in ipairs({ secret, restricted, 0, 4, "1" }) do
     active = value
     Event("PET_BATTLE_PET_CHANGED")
@@ -152,10 +154,10 @@ assert(reads == count)
 local stateAPI = C_PetBattles.GetAbilityState
 C_PetBattles.GetAbilityState = function() error("unavailable") end
 Event("PET_BATTLE_PET_CHANGED")
-Frames.AssertText(frame.icons[1].cooldown, "")
+Frames.AssertText(frame.icons[1].cooldown, "?")
 C_PetBattles.GetAbilityState = nil
 Event("PET_BATTLE_PET_CHANGED")
-Frames.AssertText(frame.icons[1].cooldown, "")
+Frames.AssertText(frame.icons[1].cooldown, "?")
 C_PetBattles.GetAbilityState = stateAPI
 Event("PET_BATTLE_CLOSE")
 Frames.AssertShown(frame, false)

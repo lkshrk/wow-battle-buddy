@@ -100,6 +100,7 @@ local function Replace()
     end
     frame:Hide()
     BattleBuddyTeamsPanel.Refresh()
+    BattleBuddyTeamsPanel.ReloadIfLoaded(BattleBuddyDB, frame.teamID)
 end
 
 local function Build()

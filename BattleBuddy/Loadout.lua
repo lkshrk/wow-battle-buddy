@@ -219,14 +219,26 @@ local function OpenSaveTeam(mode, opts)
     return true
 end
 
+local function SlotProblem(slot)
+    local team = loadedStore and BattleBuddyTeams.GetTeam(loadedStore, loadedID)
+    if not team then return "No saved team is loaded" end
+    local species = ((team.tags or {})[slot] or {}).speciesID
+    if species and species ~= Pet(slot).species then
+        return "This slot holds a different pet than the loaded team. Load the team again first."
+    end
+end
+
 local function SlotMenu(owner, slot)
     if Read(InCombatLockdown) ~= false then return end
     MenuUtil.CreateContextMenu(owner, function(_, root)
         root:CreateTitle("Battle Pet Slot " .. slot)
-        root:CreateButton("Find Alternatives", function()
+        local problem = SlotProblem(slot)
+        local button = root:CreateButton("Find Alternatives", function()
             local opened, reason = BattleBuddyAlternativesView.Open(loadedStore, loadedID, slot)
             if not opened then Report(reason) end
-        end):SetEnabled(loadedID ~= nil)
+        end)
+        button:SetEnabled(not problem)
+        if problem then button:SetTooltip(function(tooltip) tooltip:AddLine(problem) end) end
     end)
 end
 

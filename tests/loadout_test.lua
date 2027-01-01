@@ -360,18 +360,31 @@ MenuUtil = { CreateContextMenu = function(owner, generate)
     slotMenu = { owner = owner }
     generate(owner, { CreateTitle = function(_, text) slotMenu.title = text end, CreateButton = function(_, text, action)
         slotMenu.text, slotMenu.action = text, action
-        return { SetEnabled = function(_, value) slotMenu.enabled = value end }
+        return { SetEnabled = function(_, value) slotMenu.enabled = value end,
+            SetTooltip = function(_, fill) fill({ AddLine = function(_, line) slotMenu.reason = line end }) end }
     end })
 end }
-local found, foundResult
-BattleBuddyAlternativesView = { Open = function(...) found = { ... }; return foundResult, "There is no pet to replace." end }
+local found
+BattleBuddyAlternativesView = { Open = function(...) found = { ... }; return nil, "There is no pet to replace." end }
 BattleBuddyScript.SetLoadedTeam(nil, nil)
 for _, surface in ipairs({ L.slots[2], L.slots[2].pet }) do
     slotMenu = nil
     Frames.Fire(surface, "OnClick", "RightButton")
     Equal(slotMenu.title, "Battle Pet Slot 2"); Equal(slotMenu.text, "Find Alternatives"); Equal(slotMenu.enabled, false)
+    Equal(slotMenu.reason, "No saved team is loaded")
 end
+local held = C_PetJournal.GetPetInfoByPetID(L.slots[2].petID)
+assert(BattleBuddyTeams.EditTeam(BattleBuddyDB, second.teamID, { pets = { 77, L.slots[2].petID }, tags = { {}, { speciesID = held + 1 } } }))
 BattleBuddyScript.SetLoadedTeam(BattleBuddyDB, second.teamID)
+Frames.Fire(L.slots[2], "OnClick", "RightButton")
+Equal(slotMenu.enabled, false); assert(slotMenu.reason:find("different pet", 1, true), slotMenu.reason)
+assert(BattleBuddyTeams.EditTeam(BattleBuddyDB, second.teamID, { tags = { {}, { speciesID = held } } }))
+slotMenu = nil
+local lockdown = InCombatLockdown
+InCombatLockdown = function() return true end
+Frames.Fire(L.slots[2], "OnClick", "RightButton")
+Equal(slotMenu, nil)
+InCombatLockdown = lockdown
 Frames.Fire(L.slots[2], "OnClick", "RightButton")
 Equal(slotMenu.enabled, true)
 slotMenu.action()

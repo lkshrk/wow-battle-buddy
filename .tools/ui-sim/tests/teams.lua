@@ -541,3 +541,55 @@ K.Test("Find Alternatives replaces one slot only after Replace", function()
     K.Equal(team.pets[3], saved.pets[3], "the third pet")
     K.True(not view:IsShown(), "the window stayed open")
 end)
+
+local function Replacement(team, slot)
+    BattleBuddyAlternativesView.Open(BattleBuddyDB, team.teamID, slot)
+    K.Pump()
+    local view = BattleBuddyAlternativesView.frame
+    local row = K.Rows(view.scrollBox)[1]
+    row:Click()
+    return view, row.data.pet.petID
+end
+
+K.Test("Replace also changes the slot when the team is loaded", function()
+    Open()
+    local team = K.Team("Fielded", { "Cat", "Iron Starlette", "Clockwork Gnome" })
+    K.FillSlots("Cat", "Bombay Cat", "Mechanical Squirrel")
+    K.TeamRow("Fielded"):Click()
+    K.Pump()
+    K.Equal(K.Pet("Iron Starlette"), K.Slot(2), "the loaded pet")
+    local view, chosen = Replacement(team, 2)
+    view.accept:Click()
+    K.Pump()
+    K.Equal(chosen, K.Slot(2), "the second slot")
+    K.Equal(K.Pet("Cat"), K.Slot(1), "the first slot")
+end)
+
+K.Test("Replace leaves the slots alone when another team is loaded", function()
+    Open()
+    local team = K.Team("Benched", { "Cat", "Iron Starlette", "Clockwork Gnome" })
+    K.FillSlots("Cat", "Bombay Cat", "Mechanical Squirrel")
+    local view = Replacement(team, 2)
+    view.accept:Click()
+    K.Pump()
+    K.Equal(K.Pet("Bombay Cat"), K.Slot(2), "the second slot")
+end)
+
+K.Test("Replace refuses a team that changed meanwhile and waits for the end of combat", function()
+    Open()
+    local team = K.Team("Moving", { "Cat", "Iron Starlette", "Clockwork Gnome" })
+    local view = Replacement(team, 2)
+    local original = InCombatLockdown
+    K.Later(function() InCombatLockdown = original end)
+    InCombatLockdown = function() return true end
+    view.accept:Click()
+    InCombatLockdown = original
+    K.Equal(team.pets[2], BattleBuddyTeams.GetTeam(BattleBuddyDB, team.teamID).pets[2], "the pet in combat")
+    local pets = BattleBuddyTeams.GetTeam(BattleBuddyDB, team.teamID).pets
+    pets[2] = K.Pet("Bombay Cat")
+    K.True(BattleBuddyTeams.EditTeam(BattleBuddyDB, team.teamID, { pets = pets }), "the team was not edited")
+    view.accept:Click()
+    K.Equal(K.Pet("Bombay Cat"), BattleBuddyTeams.GetTeam(BattleBuddyDB, team.teamID).pets[2], "the edited pet")
+    K.Sees(view, "changed meanwhile", "the window")
+    view:Hide()
+end)

@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 LUAC="${LUAC:-luac5.1}"
-for tool in git lua5.1 "$LUAC" luacheck; do
+for tool in git lua5.1 "$LUAC" luacheck python3 jq; do
     command -v "$tool" >/dev/null || { echo "check.sh: $tool is not installed" >&2; exit 1; }
 done
 

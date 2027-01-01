@@ -1,22 +1,30 @@
 #!/usr/bin/env bash
-# Usage: scripts/test.sh   (runs every tests/*_test.lua)
+# Usage: scripts/test.sh   (runs every tests/*_test.lua and tests/*_test.py)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-command -v lua5.1 >/dev/null || { echo "test.sh: lua5.1 is not installed" >&2; exit 1; }
+for tool in lua5.1 python3 git jq; do
+    command -v "$tool" >/dev/null || { echo "test.sh: $tool is not installed" >&2; exit 1; }
+done
 
 shopt -s nullglob
-tests=(tests/*_test.lua)
-(( ${#tests[@]} )) || { echo "test.sh: no tests/*_test.lua found" >&2; exit 1; }
+lua=(tests/*_test.lua)
+python=(tests/*_test.py)
+(( ${#lua[@]} )) || { echo "test.sh: no tests/*_test.lua found" >&2; exit 1; }
+(( ${#python[@]} )) || { echo "test.sh: no tests/*_test.py found" >&2; exit 1; }
 
 failed=0
-for t in "${tests[@]}"; do
-    if lua5.1 "$t" . >/dev/null; then
-        echo "ok   $t"
+run() {
+    local name="$1"
+    shift
+    if "$@" >/dev/null; then
+        echo "ok   $name"
     else
-        echo "FAIL $t"
+        echo "FAIL $name"
         failed=$((failed + 1))
     fi
-done
-echo "tests: ${#tests[@]} files, $failed failed"
+}
+for t in "${lua[@]}"; do run "$t" lua5.1 "$t" .; done
+for t in "${python[@]}"; do run "$t" python3 -IB "$t"; done
+echo "tests: $(( ${#lua[@]} + ${#python[@]} )) files, $failed failed"
 (( failed == 0 ))

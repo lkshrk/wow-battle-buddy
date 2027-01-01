@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# release.sh — tag a new BattleBuddy release and push branch+tag for CI-gated release.
-# Usage: ./scripts/release.sh major|minor|patch|v1.2.3
-# The release workflow publishes the pushed tag only after CI passes its commit.
+# release.sh - tag a new BattleBuddy release and push its tag once CI has passed main.
+# Usage: ./scripts/release.sh major|minor|patch|vX.Y.Z
+# The branch goes first: when CI fails there is no tag, so the version can be used again.
 set -euo pipefail
 
 usage() {
@@ -16,8 +16,8 @@ BRANCH=""
 
 ensure_release_branch_current() {
   BRANCH=$(git symbolic-ref --short HEAD 2>/dev/null || echo "")
-  if [[ -z "$BRANCH" ]]; then
-    echo "Error: must be on a branch, not detached HEAD." >&2
+  if [[ "$BRANCH" != "main" ]]; then
+    echo "Error: releases are cut from main; only CI runs of main can be published." >&2
     exit 1
   fi
 
@@ -56,7 +56,7 @@ commit_remaining_changes() {
     [Yy]|[Yy][Ee][Ss])
       read -r -p "Commit message [chore: prepare release]: " RELEASE_COMMIT_MESSAGE
       RELEASE_COMMIT_MESSAGE="${RELEASE_COMMIT_MESSAGE:-chore: prepare release}"
-      git add -A
+      git add -u
       git commit -m "$RELEASE_COMMIT_MESSAGE"
       ;;
     *)
@@ -66,6 +66,29 @@ commit_remaining_changes() {
   esac
 }
 
+wait_for_ci() {
+  local sha run="" conclusion="" id="" waited=0 poll="${BATTLEBUDDY_CI_POLL:-20}"
+  sha="$1"
+  echo "Waiting for CI on ${sha:0:8}."
+  while [[ "$waited" -le 1800 ]]; do
+    run=$(gh run list --workflow check.yml --event push --branch "$BRANCH" --commit "$sha" --limit 1 \
+      --json status,conclusion,databaseId --jq '.[] | "\(.status) \(.conclusion) \(.databaseId)"' || true)
+    if [[ "$run" == completed* ]]; then
+      read -r _ conclusion id <<< "$run"
+      [[ "$conclusion" == success ]] && return 0
+      echo "Error: CI ended with ${conclusion}; nothing was tagged." >&2
+      echo "See gh run view ${id} --log-failed. Fix it, or run gh run rerun ${id} --failed, then run this script again." >&2
+      return 1
+    fi
+    sleep "$poll"
+    waited=$((waited + (poll > 0 ? poll : 1)))
+  done
+  echo "Error: CI did not finish within 30 minutes; nothing was tagged. Run this script again once it has passed." >&2
+  return 1
+}
+
+command -v gh >/dev/null || { echo "Error: gh is needed to wait for CI." >&2; exit 1; }
+
 ensure_release_branch_current
 commit_remaining_changes
 
@@ -73,8 +96,7 @@ commit_remaining_changes
 verify_release_branch_still_current
 
 CURRENT=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || echo "v0.0.0")
-CURRENT_CLEAN="${CURRENT#v}"
-IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT_CLEAN"
+IFS='.' read -r MAJOR MINOR PATCH <<< "${CURRENT#v}"
 
 VERSION=""
 case "$INPUT" in
@@ -95,6 +117,11 @@ esac
 
 [[ -z "$VERSION" ]] && VERSION="v${MAJOR}.${MINOR}.${PATCH}"
 
+if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Error: '$VERSION' is not vX.Y.Z; CI would not release it." >&2
+  exit 1
+fi
+
 if git rev-parse -q --verify "refs/tags/${VERSION}" >/dev/null; then
   echo "Error: local tag ${VERSION} already exists." >&2
   exit 1
@@ -110,17 +137,20 @@ echo "New tag     : ${VERSION}"
 echo "Branch      : ${BRANCH}"
 echo
 
-read -r -p "Tag ${BRANCH} at ${VERSION} and push branch+tag? [y/N] " CONFIRM
+read -r -p "Push ${BRANCH} and tag it ${VERSION} once CI passes? [y/N] " CONFIRM
 case "${CONFIRM}" in
   [Yy]|[Yy][Ee][Ss]) ;;
   *) echo "Aborted."; exit 0 ;;
 esac
 
-git tag -a "${VERSION}" -m "Release ${VERSION}"
-git push origin "${BRANCH}" "${VERSION}"
+RELEASE_SHA=$(git rev-parse HEAD)
+git push origin "${BRANCH}"
+wait_for_ci "$RELEASE_SHA"
+git tag -a "${VERSION}" -m "Release ${VERSION}" "$RELEASE_SHA"
+git push origin "refs/tags/${VERSION}"
 
 REPO=$(git remote get-url origin | sed -E 's#.*github\.com[:/](.*)$#\1#; s#\.git$##')
 echo
-echo "✓ Pushed ${VERSION}."
-echo "  The release workflow will publish it automatically once CI passes on this tagged commit."
-echo "  https://github.com/${REPO}/actions"
+echo "OK: pushed ${VERSION}."
+echo "  CI now builds and checks the zip, then waits for your approval to publish it:"
+echo "  https://github.com/${REPO}/actions/workflows/check.yml"

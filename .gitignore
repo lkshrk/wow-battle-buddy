@@ -22,6 +22,7 @@ Thumbs.db
 
 # Local validation artifacts
 .luacheckcache
+__pycache__/
 dist/
 .release/
 

@@ -1,0 +1,48 @@
+name: Feature request or idea
+description: Suggest an improvement to your pet battles
+title: "[Idea] "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Got an idea? Great! Describe it in your own words, no technical details needed.
+
+  - type: dropdown
+    id: feature
+    attributes:
+      label: What is it about?
+      options:
+        - Pet list, search and filters
+        - Loadout (the three battle pets)
+        - Teams (save, load, import, export)
+        - Targets and encounters
+        - Leveling queue
+        - Battle panel and Autobattle
+        - Health bars and enemy abilities
+        - Settings or /bb commands
+        - Something else
+    validations:
+      required: true
+
+  - type: textarea
+    id: annoyance
+    attributes:
+      label: What bothers you today?
+      description: The tedious thing you keep doing, or what you're missing.
+      placeholder: "e.g. I keep looking up which of my pets can replace one I don't own."
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: How should it work?
+      description: How you imagine it in game. Rough is fine, the details can be worked out together.
+      placeholder: "e.g. A button on the team that shows my closest pets."
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots, a sketch, or another addon that does something similar. You can drag and drop images here.

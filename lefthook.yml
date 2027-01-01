@@ -14,7 +14,7 @@ pre-commit:
       glob: "*.lua"
       run: luacheck --no-color -q {staged_files}
     test:
-      glob: "{*.lua,*.toc}"
+      glob: "{*.lua,*.toc,*.py,*.sh}"
       run: scripts/test.sh
     toc:
       glob: "{*.toc,*.lua}"

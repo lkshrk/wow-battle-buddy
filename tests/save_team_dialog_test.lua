@@ -320,6 +320,14 @@ starred = T.GetTeam(store, starred.teamID)
 eq(starred.pets[1], 40); eq(starred.favorite, true); eq(starred.homeID, home.groupID); eq(unloaded, starred.teamID)
 unloaded = nil
 open("save", {teamID = starred.teamID}); D.SetName("Starred again"); D.Save(); eq(unloaded, nil)
+local fielded = {name = "Starred again", pets = {}, tags = {}}
+for slot = 1, 3 do fielded.pets[slot], fielded.tags[slot] = "BattlePet-" .. slot, {speciesID = 1, abilities = {2, 1, 2}} end
+open("saveAs", {draft = fielded}); eq(D.Save("overwrite"), starred.teamID); eq(unloaded, nil)
+fielded.tags[2].abilities = {1, 1, 2}
+open("saveAs", {draft = fielded}); D.Save("overwrite"); eq(unloaded, starred.teamID)
+open("saveAs", {draft = pasted}); D.SetName("Starred again")
+D.draft.groupID, D.groupAssumed = home.groupID, false
+D.Reset(); D.SetName("Starred again"); D.Save("overwrite"); eq(T.GetTeam(store, starred.teamID).favorite, true)
 pasted.name, pasted.groupID = "Starred again", home.groupID
 open("saveAs", {draft = pasted}); D.Save("overwrite")
 starred = T.GetTeam(store, starred.teamID); eq(starred.groupID, home.groupID); eq(starred.favorite, nil)

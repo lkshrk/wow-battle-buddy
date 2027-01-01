@@ -323,7 +323,7 @@ function Loadout.SaveTarget()
     if not target then return end
     local key, name = TargetKey(), TargetName()
     local base = name or key and ("NPC " .. key) or "New Team"
-    local draft = { name = base, groupID = "group:none", pets = {}, tags = {},
+    local draft = { name = base, pets = {}, tags = {},
         targets = { key }, targetNames = key and { [key] = base } or {} }
     local count = 1
     while BattleBuddyTeams.FindByName(BattleBuddyDB, draft.name) do

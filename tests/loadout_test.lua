@@ -322,6 +322,7 @@ Equal(loads, first.teamID)
 openResult = {}
 Frames.Fire(header.smallSave, "OnClick")
 Equal(opened.opts.draft.name, "Squirt (2)")
+Equal(opened.opts.draft.groupID, nil)
 
 local second = assert(BattleBuddyTeams.CreateTeam(BattleBuddyDB, { name = "Other", pets = { 77 },
     targets = { { npcID = 79179, name = "Squirt" } } }))

@@ -233,10 +233,33 @@ Frames.AssertText(PetBattleFrame.ActiveAlly.HealthText, "native health")
 health[1] = 0
 Event("PET_BATTLE_PET_CHANGED")
 Frames.AssertText(display.sides[1].health.text, "0%")
-for _, round in ipairs({ 0, 3, secret }) do
-    Event("PET_BATTLE_PET_ROUND_PLAYBACK_COMPLETE", round)
-    Frames.AssertText(display.round, "?")
+local function Round(payload, expected)
+    Event("PET_BATTLE_PET_ROUND_PLAYBACK_COMPLETE", payload)
+    Frames.AssertText(display.round, expected)
 end
+Round(0, "1")
+Round(0, "1")
+Event("PET_BATTLE_PET_CHANGED", 2)
+Frames.AssertText(display.round, "1")
+Round(3, "4")
+for _, bad in ipairs({ secret, restricted, false, "3", -1, 1.5, math.huge, 0/0 }) do
+    Round(bad, "?")
+    Event("PET_BATTLE_HEALTH_CHANGED")
+    Frames.AssertText(display.round, "?")
+    Round(4, "5")
+end
+Round(nil, "?")
+Round(4, "5")
+Event("PET_BATTLE_OPENING_START")
+Frames.AssertText(display.round, "?")
+Round(0, "1")
+Event("PET_BATTLE_OPENING_DONE")
+Frames.AssertText(display.round, "1")
+combat = true
+Event("PET_BATTLE_PET_ROUND_PLAYBACK_COMPLETE", 1)
+combat = false
+Event("PET_BATTLE_HEALTH_CHANGED")
+Frames.AssertText(display.round, "2")
 for _, event in ipairs({ "PET_BATTLE_AURA_APPLIED", "PET_BATTLE_AURA_CHANGED",
     "PET_BATTLE_AURA_CANCELED", "PET_BATTLE_OPENING_DONE" }) do Event(event) end
 for _, key in ipairs({ "battleRound", "battleStats", "battleHealth" }) do
@@ -267,6 +290,13 @@ Frames.AssertShown(PetBattleFrame.TopVersusText, true)
 Frames.AssertShown(PetBattleFrame.ActiveAlly.HealthText, true)
 Event("PET_BATTLE_HEALTH_CHANGED")
 Equal(reads, before)
+C_PetBattles.IsInBattle = function() return true end
+Event("PET_BATTLE_HEALTH_CHANGED")
+Frames.AssertShown(display.round, true)
+Frames.AssertText(display.round, "?")
+Round(6, "7")
+Event("PET_BATTLE_CLOSE")
+C_PetBattles.IsInBattle = nil
 assert(not Stats.events.scripts.OnUpdate)
 Equal(actions, 0)
 

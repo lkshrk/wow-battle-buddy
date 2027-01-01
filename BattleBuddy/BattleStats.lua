@@ -2,6 +2,7 @@ BattleBuddyBattleStats = {}
 
 local Stats = BattleBuddyBattleStats
 local inBattle, registeredDev = false, false
+local currentRound
 local columns = { "health", "power", "speed" }
 local crops = { health = "32:64:32:64", power = "0:32:0:32", speed = "0:32:32:64" }
 
@@ -224,19 +225,26 @@ local function RegisterDev()
         function() return Stats.preview ~= nil and Stats.preview:IsShown() end)
 end
 
-local function OnEvent(_, event)
+local function OnEvent(_, event, value)
     if event == "ADDON_LOADED" then RegisterDev(); return end
     if event == "PET_BATTLE_CLOSE" then
-        inBattle = false
+        inBattle, currentRound = false, nil
         if not InCombat() and Stats.display then Restore(Stats.display) end
         return
     end
+    if event == "PET_BATTLE_OPENING_START" then currentRound = nil end
     if event == "PET_BATTLE_OPENING_START" or event == "PET_BATTLE_OPENING_DONE" then
         inBattle = true
     elseif not inBattle then
         inBattle = Read("IsInBattle") == true
     end
-    if not inBattle or InCombat() then return end
+    if not inBattle then return end
+    if event == "PET_BATTLE_PET_ROUND_PLAYBACK_COMPLETE" then
+        -- The payload is the round just played, and pet selection is round 0.
+        local played = Number(value)
+        currentRound = played and played + 1
+    end
+    if InCombat() then return end
     HidePreview()
     local parent = PetBattleFrame
     if not parent or not parent.TopVersusText or not parent.ActiveAlly or not parent.ActiveEnemy
@@ -244,8 +252,7 @@ local function OnEvent(_, event)
     if not Stats.display then Stats.display = CreateDisplay(parent) end
     local owners = Enum and Enum.BattlePetOwner
     local pets = owners and { Stats.ReadPet(owners.Ally), Stats.ReadPet(owners.Enemy) } or { {}, {} }
-    -- Playback counters do not establish the absolute current round.
-    Render(Stats.display, pets, nil)
+    Render(Stats.display, pets, currentRound)
 end
 
 Stats.events = CreateFrame("Frame")

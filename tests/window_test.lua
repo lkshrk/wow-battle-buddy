@@ -538,4 +538,18 @@ views["window-queue"].hide()
 AssertEqual(Window.IsActive(), false)
 BattleBuddyDev = nil
 dofile(sourceRoot .. "/BattleBuddy/Window.lua")
+local summonState, summonedPet = { "Summon", false, "Select a pet you own." }, nil
+BattleBuddyPetList = { selectedPetID = "BattlePet-a",
+    SummonState = function() return unpack(summonState, 1, 3) end,
+    Summon = function(id) summonedPet = id end }
+Window.RefreshSummon()
+local summon = Window.frame.bottom.summon
+Frames.AssertText(summon, "Summon")
+AssertEqual(summon:IsEnabled(), false)
+summonState = { "Dismiss", true }
+Frames.Fire(Window.events, "OnEvent", "COMPANION_UPDATE")
+Frames.AssertText(summon, "Dismiss")
+AssertEqual(summon:IsEnabled(), true)
+Frames.Fire(summon, "OnClick")
+AssertEqual(summonedPet, "BattlePet-a")
 print("window_test.lua: passed")

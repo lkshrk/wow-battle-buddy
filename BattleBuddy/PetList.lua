@@ -11,6 +11,33 @@ local function InCombat()
     return InCombatLockdown and InCombatLockdown() or false
 end
 
+local function Journal(name, ...)
+    local callback = BattleBuddyCompatibility.ReadField(C_PetJournal, name)
+    if type(callback) ~= "function" then return end
+    local ok, value = pcall(callback, ...)
+    if ok then return (BattleBuddyCompatibility.PublicValue(value)) end
+end
+
+function List.SummonState(petID)
+    petID = petID or List.selectedPetID
+    if type(petID) ~= "string" then return "Summon", false, "Select a pet you own." end
+    local summoned = Journal("GetSummonedPetGUID") == petID
+    local label, reason = summoned and "Dismiss" or "Summon", nil
+    if InCombat() then reason = "Pets cannot be summoned from here in combat."
+    elseif Journal("PetNeedsFanfare", petID) ~= false then reason = "Unwrap this pet in Blizzard's Pet Journal first."
+    elseif Journal("PetIsRevoked", petID) ~= false
+        or not summoned and Journal("PetIsSummonable", petID) ~= true then
+        reason = "This pet cannot be summoned right now."
+    end
+    return label, reason == nil, reason
+end
+
+function List.Summon(petID)
+    local _, allowed, reason = List.SummonState(petID)
+    if not allowed then return false, reason end
+    return (pcall(C_PetJournal.SummonPetByGUID, petID))
+end
+
 local function Restricted(value)
     local _, state = BattleBuddyCompatibility.PublicValue(value)
     return state ~= "usable"
@@ -90,7 +117,11 @@ function List.BindRow(row, pet)
         row:SetScript("OnClick", function(self)
             if InCombat() then return end
             List.selectedPetID = self.pet.petID or self.pet.speciesID
-            List.ApplyFilters(true)
+            List.frame.scrollBox:ForEachFrame(Selection)
+            if List.onSelectionChanged then List.onSelectionChanged() end
+        end)
+        row:SetScript("OnDoubleClick", function(self, button)
+            if button == "LeftButton" and self.pet.owned == true and self.pet.petID then List.Summon(self.pet.petID) end
         end)
     end
     row.pet = pet

@@ -297,6 +297,11 @@ Equal(sets, beforeUnknownSets)
 openResult = nil
 Frames.Fire(header.save, "OnClick")
 Frames.AssertText(L.message, "Save Team could not be opened.")
+local open = BattleBuddySaveTeamDialog.Open
+BattleBuddySaveTeamDialog.Open = function() return nil, "Save or discard the team you are editing first." end
+Frames.Fire(header.save, "OnClick")
+Frames.AssertText(L.message, "Save or discard the team you are editing first.")
+BattleBuddySaveTeamDialog.Open = open
 
 local first = assert(BattleBuddyTeams.CreateTeam(BattleBuddyDB, { name = "Squirt", pets = { "BattlePet-1", 77, 0 },
     targets = { { npcID = 79179, name = "Squirt" } } }))
@@ -329,6 +334,15 @@ Frames.Fire(header.load, "OnClick")
 Equal(loads, second.teamID)
 L.Refresh()
 Equal(header.next.enabled, false)
+BattleBuddyScript.SetLoadedTeam(BattleBuddyDB, second.teamID)
+Target(); loads = nil
+Equal(header.next.enabled, false)
+Frames.Fire(header.load, "OnClick")
+Equal(loads, second.teamID)
+BattleBuddyScript.SetLoadedTeam(nil, nil)
+Target()
+Equal(header.previous.enabled, false)
+Frames.Fire(header.next, "OnClick")
 health = 0
 L.Refresh()
 Frames.Fire(header.previous, "OnClick")

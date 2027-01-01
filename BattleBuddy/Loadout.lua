@@ -212,7 +212,10 @@ end
 
 local function OpenSaveTeam(mode, opts)
     if Read(InCombatLockdown) ~= false then return Report("Teams cannot be changed in combat.") end
-    if not BattleBuddySaveTeamDialog.Open(mode, opts) then return Report("Save Team could not be opened.") end
+    local opened, reason = BattleBuddySaveTeamDialog.Open(mode, opts)
+    if not opened then
+        return Report(type(reason) == "string" and reason:find(" ") and reason or "Save Team could not be opened.")
+    end
     return true
 end
 
@@ -235,6 +238,9 @@ end
 local function SelectedAlly(teams)
     for index, team in ipairs(teams) do
         if team.teamID == allyID then return index end
+    end
+    for index, team in ipairs(teams) do
+        if loadedStore == BattleBuddyDB and team.teamID == loadedID then return index end
     end
     if BattleBuddyConfig and BattleBuddyConfig.GetSetting("preferUninjuredTeams") then
         for index, team in ipairs(teams) do

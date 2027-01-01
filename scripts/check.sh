@@ -15,10 +15,12 @@ fi
 
 failed=0
 count=0
-while IFS= read -r f; do
+while IFS= read -r -d '' f; do
+    # git still lists files deleted or renamed but not staged; a dangling symlink must still fail.
+    [[ -e "$f" || -L "$f" ]] || continue
     "$LUAC" -p "$f" || failed=1
     count=$((count + 1))
-done < <(git ls-files --cached --others --exclude-standard -- '*.lua' ':!:third_party/**')
+done < <(git ls-files -z --cached --others --exclude-standard -- '*.lua' ':!:third_party/**')
 if [[ $count -eq 0 ]]; then
     echo "check.sh: no Lua files to compile; is this the addon checkout?" >&2
     exit 1

@@ -33,4 +33,6 @@ pre-commit:
 pre-push:
   commands:
     check:
-      run: scripts/check.sh
+      # The fixed file list stops lefthook skipping a push that only deletes or renames files.
+      files: echo lefthook.yml
+      run: scripts/check.sh {files}

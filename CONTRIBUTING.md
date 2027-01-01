@@ -26,11 +26,16 @@ Run `scripts/check.sh` before committing. The [UI simulator](AGENTS.md#ui-simula
 
 ## Try it in game
 
-Set `WOW_ROOT` to your World of Warcraft folder. The sync replaces `Interface/AddOns/BattleBuddy` under `_retail_`, including a release installed there, so preview first:
+Set `WOW_ROOT` to your World of Warcraft folder. The sync replaces `<your World of Warcraft folder>/_retail_/Interface/AddOns/BattleBuddy`, including a release installed there, so preview first:
 
 ```sh
 export WOW_ROOT="/path/to/World of Warcraft"
 scripts/sync.sh --dry-run
+```
+
+The dry run does not print the destination. Before you sync, state the full path, `…/_retail_/Interface/AddOns/BattleBuddy`, and confirm it is the one you mean:
+
+```sh
 scripts/sync.sh
 ```
 
@@ -38,7 +43,7 @@ Then `/reload` in game. With the !BugGrabber addon installed, `scripts/errors.sh
 
 ## Pull requests
 
-- Use a [Conventional Commits](https://www.conventionalcommits.org/) title. Each `feat` or `fix` becomes a release note, so word it for players; other types are left out. See [Pull requests](AGENTS.md#pull-requests) for `Release-Notes: skip`.
+- Use [Conventional Commits](https://www.conventionalcommits.org/) for commit subjects and the pull request title. By default a squash merge takes its title from the commit subject when the pull request has one commit, and from the pull request title otherwise. Each `feat` or `fix` title becomes a release note, so word it for players; other types are left out. See [Pull requests](AGENTS.md#pull-requests) for `Release-Notes: skip`.
 - The `check` and `package` checks must pass.
 - Copy no code or assets from Rematch, Akolus, BPBUIT or PetTracker.
 - Commit no game data, SavedVariables, caches, logs or packaged zips.

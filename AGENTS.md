@@ -35,9 +35,12 @@ Target retail WoW 12.1. Before changing a WoW API call, look it up in the live F
 ```sh
 scripts/ui-source.sh update   # clone or refresh the source and the API annotations
 scripts/ui-source.sh grep 'C_PetJournal\.GetNumPets'
+grep -rn 'C_PetJournal\.GetNumPets' "${WOW_UI_SOURCE:-$HOME/.local/share/wow}/vscode-wow-api/Annotations"
 ```
 
-Both use `~/.local/share/wow` (`WOW_UI_SOURCE` overrides it): the source in `wow-ui-source`, and in `vscode-wow-api` the annotations that `.luarc.json` gives the Lua language server. Notes under `docs/reference/` still name `wow-api`, `wow-check` and `wow-errors`; those tools are gone, so use `scripts/ui-source.sh`, `scripts/check.sh` and `scripts/errors.sh`.
+`ui-source.sh grep` searches the FrameXML source only. For a function's signature (parameters and return types), also search the annotations, as the last line does.
+
+`ui-source.sh` uses `~/.local/share/wow` (`WOW_UI_SOURCE` overrides it): the source in `wow-ui-source`, and in `vscode-wow-api` the annotations that `.luarc.json` gives the Lua language server. Notes under `docs/reference/` still name `wow-api`, `wow-check` and `wow-errors`; those tools are gone, so use `scripts/ui-source.sh`, `scripts/check.sh` and `scripts/errors.sh`.
 
 - Prefer current namespaced APIs when available. Do not add removed legacy APIs or combat-log parsing.
 - Treat combat data as potentially secret. Do not compare, index with, or perform arithmetic on secret values.
@@ -51,10 +54,10 @@ The checks need `bash`, `git`, `lua5.1`, `luac5.1`, `luacheck`, `python3`, `jq` 
 Before edits, inspect existing errors:
 
 ```sh
-scripts/errors.sh [pattern] [--all-sessions]
+scripts/errors.sh
 ```
 
-It prints what the !BugGrabber addon saved from the game, by default the errors naming BattleBuddy in the latest session. It reads the game folder (`WOW_ROOT` or `WOW_DIR`) and writes nothing.
+It prints what the !BugGrabber addon saved from the game, by default the errors naming BattleBuddy in the latest session. An argument replaces `BattleBuddy` as the text to look for, and `--all-sessions` includes earlier sessions. It reads the game folder (`WOW_ROOT` or `WOW_DIR`) and writes nothing.
 
 Validate touched code before committing:
 
@@ -62,6 +65,8 @@ Validate touched code before committing:
 scripts/check.sh   # compile, TOC file list, tests, luacheck
 scripts/test.sh    # only tests/*_test.lua and tests/*_test.py
 ```
+
+`check.sh` has no Lua language server check, so it finds no type or API signature mistakes.
 
 Off Linux, `test.sh` leaves out the tests of `scripts/ui-sim.sh` and names them. CI also runs these:
 
@@ -84,22 +89,29 @@ Keep `--no-auto-install`, or lefthook may install the hooks on the way. Pre-comm
 
 ## Sync into the game
 
-A sync is separately gated. `scripts/sync.sh` mirrors `BattleBuddy/` into `_retail_/Interface/AddOns/BattleBuddy` of the game folder: it deletes whatever is there and not in the source. When authorized, preview first, then sync and ask the user to `/reload`:
+A sync is separately gated. `scripts/sync.sh` mirrors `BattleBuddy/` into `_retail_/Interface/AddOns/BattleBuddy` of the game folder: it deletes whatever is there and not in the source. The game folder is `WOW_ROOT`, else `WOW_DIR`, else the default in the script; a trailing `_retail_` or `_forever_` on it is dropped.
+
+When authorized, preview first:
 
 ```sh
 scripts/sync.sh --dry-run
+```
+
+The dry run lists the changes but never prints where they would go. Before syncing, state the full destination, `<game folder>/_retail_/Interface/AddOns/BattleBuddy`, worked out from the environment and the script. Then sync only to that path and ask the user to `/reload`:
+
+```sh
 scripts/sync.sh
 ```
 
 Do not sync an empty path or overwrite a released addon without explicit approval.
 
-`WOW_ROOT` overrides `WOW_DIR`, which overrides the default in the script. To try the script itself, set `WOW_ROOT` to a temporary directory. Setting only `WOW_DIR` is not enough: a `WOW_ROOT` already in the environment wins, and the sync lands in the real game folder.
+To try the script itself, set `WOW_ROOT` to a temporary directory. Setting only `WOW_DIR` is not enough: a `WOW_ROOT` already in the environment wins, and the sync lands in the real game folder. An empty `WOW_ROOT` counts as unset, so the commands stop if `mktemp` fails:
 
 ```sh
-tmp="$(mktemp -d)"
-mkdir -p "$tmp/_retail_/Interface/AddOns"
-WOW_ROOT="$tmp" scripts/sync.sh
-rm -rf "$tmp"
+tmp="$(mktemp -d)" &&
+  mkdir -p "$tmp/_retail_/Interface/AddOns" &&
+  WOW_ROOT="${tmp:?}" scripts/sync.sh &&
+  rm -rf "${tmp:?}"
 ```
 
 ## UI simulator
@@ -109,14 +121,14 @@ rm -rf "$tmp"
 ```sh
 scripts/ui-sim.sh setup            # once: download the simulator and the interface code
 scripts/ui-sim.sh test             # run .tools/ui-sim/tests
-scripts/ui-sim.sh shots [view ...] # draw views to PNG and list layout problems
+scripts/ui-sim.sh shots            # draw views to PNG and list layout problems
 ```
 
 Everything is cached in `~/.cache/battlebuddy/ui-sim` (`BB_UI_SIM_DIR` overrides it). Runs that share the cache wait for each other.
 
 `test` runs without game art, so a missing texture or atlas goes unnoticed. It fails on a Lua error, a failed test, a test file that ran nothing, a missing canary or too little coverage.
 
-`shots` also needs an installed game for the art (`WOW_ROOT`; mounted read-only) and a Vulkan or GL driver. Without names it draws `journal`, `window-queue`, `save-team-dialog`, `autoload-prompt`, `battle-panel`, `battle-stats` and `battle-enemy-abilities`; other `/bb dev` view names work too. It prints the folder with the pictures. It lists layout problems without failing on them, so read the list.
+`shots` takes view names as arguments. It also needs an installed game for the art (`WOW_ROOT`; mounted read-only) and a Vulkan or GL driver. Without names it draws `journal`, `window-queue`, `save-team-dialog`, `autoload-prompt`, `battle-panel`, `battle-stats` and `battle-enemy-abilities`; other `/bb dev` view names work too. It prints the folder with the pictures. It lists layout problems without failing on them, so read the list.
 
 ### Error guard and canaries
 
@@ -126,13 +138,7 @@ A new callback route needs a wrapper in `guard.lua` (unless the simulator report
 
 ### Coverage
 
-Every UI file (one that creates font strings, textures, buttons, edit boxes, scroll frames or sliders) needs at least 50% of its functions to run in the simulator tests. The one exception is `BattlePanel.lua`, with a floor of 40%, because its battle half needs pets in a battle. `EXCEPTIONS` in `scripts/ui-sim-coverage.py` holds it, and the check fails once the file reaches 50% until the entry is removed. Give a new UI file a test, not an exception. To see each file's share, pass the `test.log` of the last run:
-
-```sh
-python3 -I scripts/ui-sim-coverage.py <test.log> --list
-```
-
-`test.log` is in `out/<checkout id>/` under the cache folder.
+Every UI file (one that creates font strings, textures, buttons, edit boxes, scroll frames or sliders) needs at least 50% of its functions to run in the simulator tests. The one exception is `BattlePanel.lua`, with a floor of 40%, because its battle half needs pets in a battle. `EXCEPTIONS` in `scripts/ui-sim-coverage.py` holds it, and the check fails once the file reaches 50% until the entry is removed. Give a new UI file a test, not an exception. To see each file's share, run `python3 -I scripts/ui-sim-coverage.py` with the path of the last run's `test.log` and `--list`. That log is in `out/<checkout id>/` under the cache folder.
 
 ## Pull requests
 
@@ -150,22 +156,17 @@ Squash-merge. By default the squash title is the commit subject for a one-commit
 ```sh
 python3 -I scripts/release-notes.py           # rewrite CHANGELOG.md, after the first release
 python3 -I scripts/release-notes.py --check   # fail if it is stale
-scripts/release.sh major|minor|patch|vX.Y.Z   # owner only, on main
+scripts/release.sh patch                      # owner only, on main
 ```
 
-`release.sh` needs `gh` and `python3`. It updates `main`, offers to commit the remaining changes to tracked files, refuses a stale `CHANGELOG.md`, asks for confirmation, pushes `main`, waits for CI on that commit and only then tags it and pushes the tag. The tag run builds and checks the zip, then waits for the owner to approve the `release` environment; `scripts/publish.sh` then publishes the GitHub release with that zip and its checksum. Nothing is uploaded to CurseForge, Wago or WoWInterface.
+`release.sh` takes `major`, `minor`, `patch` or an explicit `vX.Y.Z`, and needs `gh` and `python3`. It updates `main`, offers to commit the remaining changes to tracked files, refuses a stale `CHANGELOG.md`, asks for confirmation, pushes `main`, waits for CI on that commit and only then tags it and pushes the tag. The tag run builds and checks the zip, then waits for the owner to approve the `release` environment; `scripts/publish.sh` then publishes the GitHub release with that zip and its checksum. Nothing is uploaded to CurseForge, Wago or WoWInterface.
 
-Agents never push release tags or approve deployments.
+Agents never push release tags, approve deployments or delete tags.
 
-If a tag never gets published, delete it before the next release, or its changes drop out of the notes:
-
-```sh
-git push origin :refs/tags/vX.Y.Z
-git tag -d vX.Y.Z
-```
+A tag that will never be published has to go before the next release, or its changes drop out of the notes. Only the owner deletes it, and only after rejecting or abandoning its release run: a tag still waiting for approval is not abandoned. The owner then runs `git push origin :refs/tags/<tag>` and `git tag -d <tag>`, and regenerates `CHANGELOG.md`.
 
 ## Repository hygiene
 
-- Do not commit game data, SavedVariables, caches, logs, packaged archives, or generated output.
+- Do not commit game data, SavedVariables, caches, logs, packaged archives, or generated output. The one exception is `CHANGELOG.md`, which is committed although `scripts/release-notes.py` generates it.
 - Keep package and source identity aligned: `BattleBuddy/`, `BattleBuddy.toc`, `BattleBuddy.lua`, and `package-as: BattleBuddy`.
 - Commit only after `scripts/check.sh` passes. Push only when requested.

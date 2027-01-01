@@ -78,7 +78,7 @@ scripts/check.sh   # compile, TOC file list, tests, luacheck
 
 It needs `bash`, `git`, `lua5.1`, `luac5.1`, `luacheck`, `python3`, `jq` and `rsync`. CI runs it on every push to `main` and every pull request, together with shellcheck, actionlint, gitleaks and the tests in a simulated retail client (`scripts/ui-sim.sh`, Linux only), then builds and checks the addon zip with the BigWigs packager (`.pkgmeta`).
 
-Syncing into a game folder (`scripts/sync.sh`) and releasing are separate steps. `scripts/release.sh` tags a commit of `main` once CI passes on it; after the owner approves, CI publishes the checked zip as a GitHub release. Nothing is uploaded to CurseForge, Wago or WoWInterface.
+A game sync (`scripts/sync.sh`) and publishing are separately gated. `scripts/release.sh` tags a commit of `main` once CI passes on it; after the owner approves, CI publishes the checked zip as a GitHub release. Nothing is uploaded to CurseForge, Wago or WoWInterface.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and pull requests and the [agent guide](AGENTS.md) for the rules and the details.
 

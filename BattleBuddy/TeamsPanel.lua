@@ -1,4 +1,4 @@
--- luacheck: globals BattleBuddyCompatibility BattleBuddyTeams BattleBuddyDB BattleBuddyLoadout BattleBuddyScript BattleBuddyTeamMenus BattleBuddySaveTeamDialog BattleBuddyWindow C_PetJournal C_PetBattles InCombatLockdown CreateFrame CreateDataProvider CreateScrollBoxListLinearView ScrollUtil Menu GameTooltip UIErrorsFrame GetCursorPosition hooksecurefunc
+-- luacheck: globals BattleBuddyCompatibility BattleBuddyTeams BattleBuddyAlternatives BattleBuddyDB BattleBuddyLoadout BattleBuddyScript BattleBuddyTeamMenus BattleBuddySaveTeamDialog BattleBuddyWindow C_PetJournal C_PetBattles InCombatLockdown CreateFrame CreateDataProvider CreateScrollBoxListLinearView ScrollUtil Menu GameTooltip UIErrorsFrame GetCursorPosition hooksecurefunc
 BattleBuddyTeamsPanel = {}
 
 local P, T, C = BattleBuddyTeamsPanel, BattleBuddyTeams, BattleBuddyCompatibility
@@ -90,10 +90,16 @@ function P.Load(teamID)
     local team = store and T.GetTeam(store, teamID)
     if not team then return Report("This team no longer exists.") end
     local missing, failures, changedSlots = {}, {}, 0
+    local find, used = BattleBuddyAlternatives.Resolver(), {}
+    for _, id in ipairs(team.pets) do used[id] = true end
     for index = 1, 3 do
         local id, tag = team.pets[index], team.tags[index] or {}
         if id and id ~= "empty" and id ~= "ignored" then
             local pet = Pet(team, index)
+            if not pet.id then
+                pet.id = find(id, used)
+                if pet.id then used[pet.id] = true end
+            end
             if pet.id then
                 local ok, reason = BattleBuddyLoadout.DropPet(index, pet.id)
                 if ok then

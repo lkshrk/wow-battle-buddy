@@ -2,7 +2,7 @@ local root = (... or ".")
 InCombatLockdown = function() return false end
 issecretvalue = function() return false end
 canaccessvalue = function() return true end
-for _, file in ipairs({ "Compatibility", "Store", "Persistence", "Teams", "Script/Parser", "Script/Share", "TeamStrings", "TeamMenus" }) do
+for _, file in ipairs({ "Compatibility", "Store", "Persistence", "Teams", "Script/Parser", "Script/Share", "TeamStrings", "Alternatives", "TeamMenus" }) do
     dofile(root .. "/BattleBuddy/" .. file .. ".lua")
 end
 local T, M, S = BattleBuddyTeams, BattleBuddyTeamMenus, BattleBuddyScript

@@ -162,6 +162,27 @@ function Alternatives.Collect()
     return pets
 end
 
+local function Stronger(a, b)
+    for _, key in ipairs({ "level", "quality", "health" }) do
+        local left, right = a[key] or 0, b[key] or 0
+        if left ~= right then return left > right end
+    end
+    return false
+end
+
+function Alternatives.Resolver()
+    local pets
+    return function(speciesID, used)
+        if type(speciesID) ~= "number" or speciesID <= 0 then return end
+        pets = pets or Alternatives.Collect()
+        local best
+        for _, pet in ipairs(pets) do
+            if pet.speciesID == speciesID and not used[pet.petID] and (not best or Stronger(pet, best)) then best = pet end
+        end
+        return best and best.petID
+    end
+end
+
 function Alternatives.Apply(team, slotIndex, petID, confirmed)
     if Compatibility.PublicValue(confirmed) ~= true then return nil, "confirmation_required" end
     slotIndex = Number(slotIndex)

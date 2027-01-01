@@ -26,6 +26,7 @@ Frames.Create = function(...)
     function frame:SetFontObject(font) self.fontObject = font end
     function frame:SetChecked(value) self.checked = value end
     function frame:GetChecked() return self.checked end
+    function frame:ForEachFrame() end
     function frame:SetDataProvider(provider, retain)
         self.provider, self.retain = provider, retain
     end
@@ -280,4 +281,55 @@ local lateView
 BattleBuddyDev = { RegisterView = function(name) lateView = name; return true end }
 Frames.Fire(BattleBuddyPetList.events, "OnEvent", "ADDON_LOADED", "BattleBuddy")
 eq(lateView, "window-pets")
+
+ColorManager.GetColorDataForItemQuality = function() return { r = 1, g = 1, b = 1 } end
+local summonable, revoked, fanfare, summonedID = true, false, false, "BattlePet-a"
+C_PetJournal.PetIsSummonable = function() return summonable end
+C_PetJournal.PetIsRevoked = function() return revoked end
+C_PetJournal.PetNeedsFanfare = function() return fanfare end
+C_PetJournal.GetSummonedPetGUID = function() return summonedID end
+C_PetJournal.SummonPetByGUID = function(id)
+    summons = summons + 1
+    summonedID = summonedID ~= id and id or nil
+end
+IsShiftKeyDown = function() return false end
+local selections = 0
+List.onSelectionChanged = function() selections = selections + 1 end
+local other = CreateFrame("Button", nil, frame.scrollBox)
+List.BindRow(row, pets[1])
+List.BindRow(other, pets[2])
+function frame.scrollBox:ForEachFrame(callback) callback(row); callback(other) end
+local provider = frame.scrollBox.provider
+Frames.Fire(other, "OnClick", "LeftButton")
+eq(selections, 1)
+eq(row.selected:IsShown(), false)
+eq(other.selected:IsShown(), true)
+eq(frame.scrollBox.provider, provider)
+eq(summons, 0)
+local label, allowed = List.SummonState()
+eq(label, "Summon"); eq(allowed, true)
+eq(List.Summon(List.selectedPetID), true)
+eq(summons, 1); eq(summonedID, "BattlePet-b")
+label, allowed = List.SummonState()
+eq(label, "Dismiss"); eq(allowed, true)
+Frames.Fire(other, "OnDoubleClick", "LeftButton")
+eq(summons, 2); eq(summonedID, nil)
+Frames.Fire(other, "OnDoubleClick", "RightButton")
+eq(summons, 2)
+local function Refused(reason)
+    local _, enabled, why = List.SummonState()
+    eq(enabled, false)
+    eq(why, reason)
+    Frames.Fire(other, "OnDoubleClick", "LeftButton")
+    eq(summons, 2)
+end
+summonable = false; Refused("This pet cannot be summoned right now."); summonable = true
+revoked = true; Refused("This pet cannot be summoned right now."); revoked = false
+fanfare = true; Refused("Unwrap this pet in Blizzard's Pet Journal first."); fanfare = false
+combat = true; Refused("Pets cannot be summoned from here in combat."); combat = false
+List.BindRow(other, pets[3])
+Frames.Fire(other, "OnClick", "LeftButton")
+Refused("Select a pet you own.")
+List.selectedPetID = nil
+eq(select(2, List.SummonState()), false)
 print("pet_list_test.lua: passed")

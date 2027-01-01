@@ -6,7 +6,7 @@ local hidden
 issecretvalue = function(value) return rawequal(value, secret) or hidden ~= nil and rawequal(value, hidden) end
 canaccessvalue = function(value) return not issecretvalue(value) end
 date = os.date
-for _, file in ipairs({ "Config", "Compatibility", "Store", "Queue" }) do
+for _, file in ipairs({ "Config", "Compatibility", "Store", "Teams", "Queue" }) do
     dofile(root .. "/BattleBuddy/" .. file .. ".lua")
 end
 local Q = BattleBuddyQueue
@@ -465,17 +465,21 @@ function tests.living_and_full_health_preferences()
     Equal(Preferred({ maxHealth = secret }, {}, full), false)
 end
 
-function tests.merges_default_team_then_group()
+function tests.merges_default_group_then_team()
     local store = BattleBuddyStore.New()
     store.teamsByID["team:1"] = { teamID = "team:1", pets = {}, groupID = "group:1",
         preferences = { minXP = 2, maxXP = 12, allowMM = false } }
-    store.groupsByID["group:1"] = { groupID = "group:1", teams = { "team:1" }, preferences = { minXP = 3 } }
-    assert(Q.SetDefaultPreferences(store, { minXP = 1, maxXP = 11, minHP = 100, allowMM = true }))
+    store.groupsByID["group:1"] = { groupID = "group:1", teams = { "team:1" }, preferences = { minXP = 3, maxHP = 900 } }
+    assert(Q.SetDefaultPreferences(store, { minXP = 1, maxXP = 11, maxHP = 800, minHP = 100, allowMM = true }))
     local merged = Q.EffectivePreferences(store, "team:1")
     Equal(merged.minHP, 100, "default")
     Equal(merged.maxXP, 12, "team over default")
     Equal(merged.allowMM, false, "team false over default true")
-    Equal(merged.minXP, 3, "group over team")
+    Equal(merged.minXP, 2, "team over group")
+    Equal(merged.maxHP, 900, "group over default")
+    local teams = BattleBuddyTeams.EffectivePreferences(store, "team:1",
+        { minXP = 1, maxXP = 11, maxHP = 800, minHP = 100, allowMM = true })
+    for key, value in pairs(teams) do Equal(merged[key], value, "same as Teams: " .. key) end
     Equal(Q.EffectivePreferences(store).minXP, 1, "no team")
     Equal(Q.EffectivePreferences(store, "team:9").minXP, 1, "unknown team")
     merged.minHP = 1

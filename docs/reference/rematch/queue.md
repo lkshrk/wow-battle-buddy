@@ -66,7 +66,7 @@ The small top-left gear is a compound control:
 Normal visual is a blue gear sprite in own art `textures/badges-borderless`; paused state replaces it with the same gear plus red X. Queue preference state is stored globally as paused/unpaused and applies across the effective default/team/group preference merge.
 
 ### Effective preference merge
-Default preferences apply first. Loaded team's preferences then overwrite matching fields, then loaded group's preferences overwrite both. Pausing ignores all configured criteria but still requires a viable owned/summonable pet. Preferences are not selection filters: entries failing them remain in the queue, dimmed, and are only used after preferred candidates are exhausted.
+Default preferences apply first. Loaded group's preferences then overwrite matching fields, then loaded team's preferences overwrite both. BattleBuddy differs on purpose here: Rematch's queue lets the group overwrite the team. Pausing ignores all configured criteria but still requires a viable owned/summonable pet. Preferences are not selection filters: entries failing them remain in the queue, dimmed, and are only used after preferred candidates are exhausted.
 
 | Criterion | pass rule |
 |---|---|

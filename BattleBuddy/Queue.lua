@@ -262,8 +262,8 @@ function Queue.EffectivePreferences(store, teamID)
     local team = teamID and store.teamsByID[teamID]
     local group = team and team.groupID and store.groupsByID[team.groupID]
     Overlay(result, State(store).preferences)
-    Overlay(result, team and team.preferences)
     Overlay(result, group and group.preferences)
+    Overlay(result, team and team.preferences)
     return result
 end
 

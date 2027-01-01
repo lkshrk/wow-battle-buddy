@@ -179,7 +179,7 @@ See [battle compatibility](battle.md#retail-121-compatibility-boundary) and [pro
 | Color Targets By Expansion | Lists | on | expansion colour for target names |
 | Hide Team Badges | Badges | off | hides target-associated-team badge |
 | Hide Truncated Tooltips | Tooltips | off | hides hover full-name tooltip |
-| On Target | Interaction | None | target-change mode |
+| On Target | Interaction | None (BattleBuddy: Auto Load, on purpose) | target-change mode |
 | On Soft Target | Interaction | None | soft-interact mode |
 | On Mouseover | Interaction | None | mouseover mode |
 | Always Interact | Interaction | off | permit recurring same-target interaction |

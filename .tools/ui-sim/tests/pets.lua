@@ -96,3 +96,31 @@ K.Test("clicking a pet selects it and dragging picks it up", function()
     K.Equal("battlepet", kind, "the cursor")
     K.Equal(K.Pet("Cat"), id, "the pet on the cursor")
 end)
+
+K.Test("the Summon button and a double click call and dismiss a pet", function()
+    local frame = Open()
+    local summon, calls = frame.bottom.summon, {}
+    local current
+    K.Later(function() BattleBuddyPetList.selectedPetID = nil; BattleBuddyWindow.RefreshSummon() end)
+    K.Stub(C_PetJournal, "PetIsSummonable", function() return true end)
+    K.Stub(C_PetJournal, "GetSummonedPetGUID", function() return current end)
+    K.Stub(C_PetJournal, "SummonPetByGUID", function(id)
+        calls[#calls + 1] = id
+        current = current ~= id and id or nil
+        A_Admin.FireEvent("COMPANION_UPDATE", "CRITTER")
+    end)
+    BattleBuddyPetList.selectedPetID = nil
+    BattleBuddyWindow.RefreshSummon()
+    K.True(not summon:IsEnabled(), "Summon works without a selected pet")
+    Row("Iron Starlette"):Click()
+    K.Pump()
+    K.True(summon:IsEnabled(), "Summon stayed disabled")
+    summon:Click()
+    K.Pump()
+    K.Equal(K.Pet("Iron Starlette"), calls[1], "the summoned pet")
+    K.Equal("Dismiss", summon:GetText(), "the button")
+    K.True(Row("Iron Starlette").summoned:IsShown(), "the row is not marked as summoned")
+    local row = Row("Cat")
+    row:GetScript("OnDoubleClick")(row, "LeftButton")
+    K.Equal(K.Pet("Cat"), calls[2], "the double-clicked pet")
+end)

@@ -31,6 +31,11 @@ local function Read(name, ...)
     if ok then return Public(a), Public(b), Public(c), Public(d) end
 end
 
+local function CooldownText(rounds)
+    if not rounds then return "?" end
+    return rounds > 0 and tostring(rounds) or ""
+end
+
 local function Setting(name, minimum, maximum)
     return Integer(BattleBuddyConfig.GetSetting(name), minimum, maximum) or BattleBuddyConfig.Defaults[name]
 end
@@ -165,12 +170,12 @@ function Abilities.Refresh()
         texture = Integer(texture, 1, 2147483647) or 134400
         icon.texture:SetTexture(texture)
         maximum = Integer(maximum, 0, 2147483647)
-        icon.maxCooldown:SetText(maximum and maximum > 0 and tostring(maximum) or "")
+        icon.maxCooldown:SetText(CooldownText(maximum))
         local _, cooldown, lockdown = Read("GetAbilityState", owner, pet, slot)
         cooldown = Integer(cooldown, 0, 2147483647)
         lockdown = Integer(lockdown, 0, 2147483647)
         local remaining = cooldown and lockdown and math.max(cooldown, lockdown)
-        icon.cooldown:SetText(remaining and remaining > 0 and tostring(remaining) or "")
+        icon.cooldown:SetText(CooldownText(remaining))
         icon:SetShown(icon.ability ~= nil)
         visible = visible or icon.ability ~= nil
     end

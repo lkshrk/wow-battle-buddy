@@ -133,6 +133,7 @@ function A.OnObservation(changed)
     local key = target and Key(target)
     if not key or #teams == 0 then lastKey = nil; A.Cancel(); return end
     if A.prompt and (A.prompt.key ~= key or changed) then A.Cancel() end
+    if changed and mode == "autoload" then lastKey = key; return end
     if key == lastKey and not Setting("alwaysInteract") and not changed then return end
     local preferred = teams[1]
     if Setting("preferUninjuredTeams") then
@@ -143,7 +144,7 @@ function A.OnObservation(changed)
     for _, team in ipairs(teams) do
         if loadedStore == BattleBuddyDB and loadedID == team.teamID then
             if not (Setting("alwaysInteract") and Setting("evenIfTeamLoaded"))
-                or preferred.teamID == loadedID then A.Cancel(); return end
+                or preferred.teamID == loadedID then lastKey = key; A.Cancel(); return end
         end
     end
     local interacted
@@ -155,6 +156,7 @@ function A.OnObservation(changed)
         interacted = OpenWindow()
     elseif mode == "autoload" then
         A.Cancel()
+        lastKey = key
         interacted = BattleBuddyTeamsPanel.Load(preferred.teamID)
         if interacted and Setting("showWindowAfterLoading")
             and (not Setting("onlyWhenAnyPetsInjured") or BattleBuddyHealthiestPets.AnyInjured()) then

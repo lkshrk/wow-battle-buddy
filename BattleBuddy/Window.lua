@@ -171,9 +171,19 @@ local function ChooseHeal()
     return selectedHeal and heals[selectedHeal]
 end
 
+function Window.RefreshSummon()
+    local summon = Window.frame and Window.frame.bottom.summon
+    if not summon or not BattleBuddyPetList then return end
+    local label, allowed, reason = BattleBuddyPetList.SummonState()
+    summon:SetText(label)
+    summon:SetEnabled(allowed)
+    Tooltip(summon, reason or label .. " the selected pet")
+end
+
 local function Refresh()
     local frame = Window.frame
     if not frame then return end
+    Window.RefreshSummon()
     local _, total = SafeCall(C_PetJournal and C_PetJournal.GetNumPets)
     frame.toolbar.total:SetText("Total Pets |cffffffff" .. tostring(total or 0))
     frame.toolbar.achievement.text:SetText(tostring(SafeCall(GetCategoryAchievementPoints, 15117, true) or 0))
@@ -448,6 +458,11 @@ local function CreateWindow()
     bottom.summon = Button(bottom, "Summon", 156)
     bottom.summon:SetPoint("LEFT", bottom, "LEFT", 0, 0)
     bottom.summon:SetEnabled(false)
+    bottom.summon:SetMotionScriptsWhileDisabled(true)
+    bottom.summon:SetScript("OnClick", function()
+        if BattleBuddyPetList then BattleBuddyPetList.Summon(BattleBuddyPetList.selectedPetID) end
+    end)
+    if BattleBuddyPetList then BattleBuddyPetList.onSelectionChanged = Window.RefreshSummon end
     bottom.toggle = Checkbox(bottom)
     bottom.toggle:SetPoint("LEFT", bottom.summon, "RIGHT", 0, 0)
     bottom.toggle:SetScript("OnClick", function(self) SetJournalWindow(self:GetChecked()) end)

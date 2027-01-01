@@ -175,6 +175,7 @@ eq(select(2, D.Save()), "name_conflict"); eq(T.GetTeam(store, loaded.teamID).scr
 local copyID = assert(D.Save("copy")); assert(copyID ~= loaded.teamID)
 eq(T.GetTeam(store, copyID).script, "use(1)")
 dofile(root .. "/BattleBuddy/TeamStrings.lua")
+dofile(root .. "/BattleBuddy/Alternatives.lua")
 dofile(root .. "/BattleBuddy/TeamMenus.lua")
 local fixtures = dofile(root .. "/tests/fixtures/team_strings/corpus.lua")
 count = #T.ListTeams(store)

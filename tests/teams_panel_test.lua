@@ -56,6 +56,7 @@ BattleBuddyLoadout = {
 dofile(root .. "/BattleBuddy/Compatibility.lua")
 dofile(root .. "/BattleBuddy/Store.lua")
 dofile(root .. "/BattleBuddy/Teams.lua")
+dofile(root .. "/BattleBuddy/Alternatives.lua")
 BattleBuddyScript = { SetLoadedTeam = function(_, id) loads = loads + 1; return true end }
 local T = BattleBuddyTeams
 local store = T.Initialize()

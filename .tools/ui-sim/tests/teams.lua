@@ -268,4 +268,17 @@ K.Test("exported teams come back through the import button", function()
     K.True(Named("Round trip") and Named("Second"), "the teams did not come back")
     local species = C_PetJournal.GetPetInfoByPetID(K.Pet("Iron Starlette"))
     K.Equal(species, Named("Round trip").tags[2].speciesID, "the second pet's species")
+
+    local names = {}
+    for i, group in ipairs(BattleBuddyTeams.ListGroups(BattleBuddyDB)) do names[i] = group.name end
+    K.Equal("Favorite Teams, Ungrouped Teams", table.concat(names, ", "), "the groups after the restore")
+    K.FillSlots("Mechanical Squirrel")
+    BattleBuddyTeamsPanel.message = nil
+    K.TeamRow("Round trip"):Click()
+    K.Pump()
+    K.Equal("", BattleBuddyTeamsPanel.message, "the panel's message after loading")
+    for slot = 1, 3 do
+        local wanted = Named("Round trip").tags[slot].speciesID
+        K.Equal(wanted, (C_PetJournal.GetPetInfoByPetID(K.Slot(slot))), "the species in slot " .. slot)
+    end
 end)

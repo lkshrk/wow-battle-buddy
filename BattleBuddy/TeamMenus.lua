@@ -1,4 +1,4 @@
--- luacheck: globals BattleBuddyTeams BattleBuddyTeamStrings BattleBuddyCompatibility BattleBuddyScript BattleBuddySaveTeamDialog InCombatLockdown CreateFrame UIParent MenuUtil
+-- luacheck: globals BattleBuddyTeams BattleBuddyTeamStrings BattleBuddyAlternatives BattleBuddyCompatibility BattleBuddyScript BattleBuddySaveTeamDialog InCombatLockdown CreateFrame UIParent MenuUtil
 BattleBuddyTeamMenus = {}
 
 local M, T, X = BattleBuddyTeamMenus, BattleBuddyTeams, BattleBuddyTeamStrings
@@ -139,17 +139,17 @@ local function ImportScript(text)
     return BattleBuddyScript.Import(text)
 end
 
-local function Classify(store, value)
+local function Classify(store, value, resolver)
     if type(value) ~= "string" or #value > 1024 * 1024 or value:find("%z") then
         return nil, nil, "Paste a team or PBS script (up to 1 MB)."
     end
     value = value:gsub("\r\n", "\n")
-    local preview = X.Import(store, value)
+    local preview = X.Import(store, value, resolver)
     if preview then return preview end
     local lines, candidate, index = {}, nil, nil
     for line in (value .. "\n"):gmatch("(.-)\n") do
         lines[#lines + 1] = line
-        local decoded = X.Import(store, line)
+        local decoded = X.Import(store, line, resolver)
         if decoded and decoded.kind == "team" then
             if candidate then return nil, nil, "Paste multiple teams without a separate script." end
             candidate, index = decoded, #lines
@@ -179,10 +179,14 @@ function M.Import(store, callbacks, groupID)
         if Combat() then return nil, "Team changes are unavailable in combat." end
         if self.done then return nil, "This dialog is already complete" end
         if not self.preview then
-            local preview, draft, reason = Classify(store, value)
+            local find = BattleBuddyAlternatives.Resolver()
+            local preview, draft, reason = Classify(store, value, function(pet, tag, _, _, used) return find(pet, used, tag.abilities) end)
             if not preview and not draft then return nil, reason end
             local scriptOnly = draft ~= nil
-            if preview and preview.kind == "team" then draft = preview.teams[1] end
+            if preview and preview.kind == "team" then
+                draft = preview.teams[1]
+                for slot, pet in ipairs(preview.pets[1]) do draft.pets[slot] = pet.resolvedPetID or draft.pets[slot] end
+            end
             if draft then
                 draft.groupID = groupID or draft.groupID
                 local result, problem = BattleBuddySaveTeamDialog.Open("saveAs", {

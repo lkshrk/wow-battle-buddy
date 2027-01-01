@@ -17,7 +17,8 @@ BattleBuddyAlternatives.Collect = function() return collection end
 BattleBuddyConfig = { GetSetting = function() return enabled end }
 InCombatLockdown = function() return combat end
 C_PetBattles = { IsInBattle = function() return battle end }
-C_PetJournal = { GetPetLoadOutInfo = function(index) return unpack(slots[index] or {}) end }
+C_PetJournal = { GetPetLoadOutInfo = function(index) return unpack(slots[index] or {}) end,
+    PetIsRevoked = function() return false end, PetIsLockedForConvert = function() return false end }
 BattleBuddyLoadout = {
     DropPet = function(index, id)
         if failDrop then return false, "drop failed" end

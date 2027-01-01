@@ -430,6 +430,7 @@ function X.Import(store, text, resolver)
             end
             seen[team.name:lower()] = index
             preview.scriptPresent[index], preview.pets[index] = team.script ~= nil, {}
+            local used = {}
             for slot = 1, 3 do
                 local pet, tag = team.pets[slot], team.tags[slot]
                 local raw = preview.descriptors[index][slot]
@@ -437,8 +438,10 @@ function X.Import(store, text, resolver)
                 local needs = pet ~= "empty" and pet ~= "ignored"
                 local resolved
                 if needs and resolver then
-                    local ok, value = pcall(resolver, pet, Copy(tag), slot, Copy(selection))
-                    if ok and type(value) == "string" and value:match("^BattlePet%-.+") then resolved = value end
+                    local ok, value = pcall(resolver, pet, Copy(tag), slot, Copy(selection), Copy(used))
+                    if ok and type(value) == "string" and value:match("^BattlePet%-.+") then
+                        resolved, used[value] = value, true
+                    end
                 end
                 preview.pets[index][slot] = { petID = pet, tag = Copy(tag), resolvedPetID = resolved,
                     unresolved = needs and not resolved or false, selection = selection }
@@ -459,14 +462,26 @@ function X.Import(store, text, resolver)
     end)
 end
 
+local function SystemGroup(store, name)
+    for _, group in ipairs(BattleBuddyTeams.ListGroups(store)) do
+        if group.meta and group.name == name then return group end
+    end
+end
+
 local function Apply(store, preview, choices)
     local T, result, groups = BattleBuddyTeams, { teams = {}, groups = {} }, {}
     for index, source in ipairs(preview.groups) do
-        local group = Copy(source)
-        group.teams = {}
-        local saved, reason = T.CreateGroup(store, group)
-        assert(saved, reason)
-        groups[index], result.groups[index] = saved.groupID, saved
+        local system = SystemGroup(store, source.name)
+        if system then
+            if source.sortMode == "custom" and #system.teams == 0 then store.groupsByID[system.groupID].sortMode = "custom" end
+            groups[index] = system.groupID
+        else
+            local group = Copy(source)
+            group.teams = {}
+            local saved, reason = T.CreateGroup(store, group)
+            assert(saved, reason)
+            groups[index] = saved.groupID
+        end
     end
     for _, entry in ipairs(preview.entries) do
         if entry.team then

@@ -4,12 +4,15 @@ local create = Frames.Create
 CreateFrame = function(...)
     local f = create(...)
     for _, method in ipairs({ "SetMovable", "SetClampedToScreen", "RegisterForDrag", "StartMoving", "StopMovingOrSizing",
-        "SetTextColor", "SetDesaturated", "SetVertexColor", "SetFocus", "ClearFocus", "EnableKeyboard",
-        "SetPropagateKeyboardInput", "SetScrollChild", "SetVerticalScroll", "EnableMouseWheel", "SetMultiLine",
+        "SetTextColor", "SetDesaturated", "SetVertexColor", "EnableKeyboard",
+        "SetScrollChild", "SetVerticalScroll", "EnableMouseWheel", "SetMultiLine",
         "SetFontObject", "HighlightText" }) do
         f[method] = function() end
     end
     function f:SetEnabled(value) self.enabled = value end
+    function f:SetFocus() self.focused = true end
+    function f:ClearFocus() self.focused = false end
+    function f:SetPropagateKeyboardInput(value) self.propagates = value end
     function f:SetChecked(value) self.checked = value end
     function f:SetupMenu(callback) self.menu = callback end
     function f:SetDefaultText(value) self.text = value end
@@ -115,6 +118,38 @@ for _, leave in ipairs({
     open("save", {teamID = second}); assert(not D.frame.unsaved:IsShown()); D.Close()
 end
 eq(D.frame.titleText, "Save Team"); eq(D.frame.unsaved.titleText, "Unsaved Changes")
+local function Edits()
+    return {D.frame.name, D.frame.search, D.frame.scriptEditor, D.frame.scriptShare, D.frame.preferences.minHP, D.frame.wins.wins}
+end
+for index in ipairs(Edits()) do
+    open("save", {teamID = second}); D.SetName("Unsaved")
+    local edit = Edits()[index]; edit:SetFocus(); Frames.Fire(D.frame.cancel, "OnClick")
+    eq(edit.focused, false); D.Close()
+end
+open("save", {teamID = second}); D.SetWins("wins", 1); D.SetWins("wins", 0); assert(not D.IsDirty())
+D.Close(); open(); eq(D.draft.script, nil); D.SetScript("x"); assert(D.IsDirty()); D.SetScript(""); assert(not D.IsDirty()); D.Close()
+local another = assert(T.CreateTeam(store, {name = "Another", pets = {39}})).teamID
+open("save", {teamID = second}); D.SetName("Unsaved")
+assert(D.Open("save", {teamID = another, store = store, tab = "Script"}))
+assert(D.frame.unsaved:IsShown()); eq(D.draft.name, "Unsaved")
+Frames.Fire(D.frame.unsaved.keep, "OnClick"); eq(D.draft.name, "Unsaved")
+Frames.Fire(D.frame.cancel, "OnClick"); Frames.Fire(D.frame.unsaved.discard, "OnClick")
+assert(not D.frame:IsShown(), "Cancel in the prompt also drops the team that was to be opened")
+open("save", {teamID = second}); D.SetName("Unsaved"); D.Open("save", {teamID = another, store = store, tab = "Script"})
+Frames.Fire(D.frame.unsaved.discard, "OnClick")
+assert(D.frame:IsShown() and not D.frame.unsaved:IsShown()); eq(D.draft.name, "Another"); eq(D.tab, "Script"); D.Close()
+open("save", {teamID = second}); D.SetName("Saved first"); D.Open("save", {teamID = another, store = store})
+Frames.Fire(D.frame.unsaved.save, "OnClick"); eq(T.GetTeam(store, second).name, "Saved first"); eq(D.draft.name, "Another"); D.Close()
+open("save", {teamID = second}); D.SetName("Another"); D.Open("saveAs", {store = store})
+Frames.Fire(D.frame.unsaved.save, "OnClick"); assert(D.frame.confirm:IsShown()); eq(D.frame.confirm.titleText, "Overwrite Team")
+Frames.Fire(D.frame.cancel, "OnClick"); assert(D.frame.unsaved:IsShown() and not D.frame.confirm:IsShown(), "one prompt at a time")
+D.Close(); assert(T.EditTeam(store, second, {name = "renamed"})); assert(T.DeleteTeam(store, another, true))
+open("save", {teamID = second}); Frames.Fire(D.frame, "OnKeyDown", "W"); eq(D.frame.propagates, true)
+D.SetName("Unsaved"); Frames.Fire(D.frame, "OnKeyDown", "ESCAPE"); eq(D.frame.propagates, false)
+Frames.Fire(D.frame, "OnEvent", "PLAYER_REGEN_DISABLED"); eq(D.frame.propagates, true, "combat keys work behind the prompt")
+InCombatLockdown = function() return true end
+Frames.Fire(D.frame, "OnKeyDown", "ESCAPE"); eq(D.frame.propagates, true)
+InCombatLockdown = function() return false end; D.Close()
 open("save", {teamID = second}); D.SetName(""); Frames.Fire(D.frame.cancel, "OnClick")
 eq(D.frame.unsaved.save.enabled, false); D.Close()
 open("save", {teamID = second}); D.SetName("Kept"); Frames.Fire(D.frame.cancel, "OnClick")

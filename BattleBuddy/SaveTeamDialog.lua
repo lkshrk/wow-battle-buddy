@@ -88,8 +88,16 @@ local function Loadout()
     return pets, tags
 end
 
+local function WithoutEmpty(team)
+    team = Copy(team)
+    for key, count in pairs(team.winrecord) do if count == 0 then team.winrecord[key] = nil end end
+    if team.script == "" then team.script = nil end
+    return team
+end
+
 function Dialog.IsDirty()
-    return Dialog.draft ~= nil and not Equal(Dialog.draft, Dialog.original)
+    return Dialog.draft ~= nil and Dialog.original ~= nil
+        and not Equal(WithoutEmpty(Dialog.draft), WithoutEmpty(Dialog.original))
 end
 
 function Dialog.CanSave()
@@ -235,21 +243,36 @@ end
 function Dialog.Close()
     if Dialog.frame and Dialog.frame:IsShown() then Sound("IG_MAINMENU_CLOSE") end
     if Dialog.frame then Dialog.frame.confirm:Hide(); Dialog.frame.unsaved:Hide(); Dialog.frame:Hide() end
-    Dialog.draft, Dialog.original, Dialog.onSaved = nil, nil, nil
+    Dialog.draft, Dialog.original, Dialog.onSaved, Dialog.pending = nil, nil, nil, nil
 end
 
 local function ClearFocus()
     Dialog.frame.name:ClearFocus()
     for _, edit in pairs(Dialog.frame.preferences) do edit:ClearFocus() end
     for _, edit in pairs(Dialog.frame.wins) do edit:ClearFocus() end
+    Dialog.frame.search:ClearFocus(); Dialog.frame.scriptEditor:ClearFocus(); Dialog.frame.scriptShare:ClearFocus()
+end
+
+local function AskUnsaved()
+    ClearFocus()
+    Dialog.frame.confirm:Hide()
+    Dialog.frame.unsaved.save:SetEnabled(Dialog.CanSave())
+    Dialog.frame.unsaved:Show()
+end
+
+local function KeepEditing()
+    Dialog.pending = nil
+    Dialog.frame.unsaved:Hide(); Dialog.frame.confirm:Hide()
+end
+
+local function CloseAndContinue()
+    local pending = Dialog.pending
+    Dialog.Close()
+    return pending and function() Dialog.Open(pending.mode, pending.opts) end or function() end
 end
 
 function Dialog.RequestClose()
-    if not Dialog.draft or not Dialog.IsDirty() then Dialog.Close(); return end
-    ClearFocus()
-    Dialog.frame.scriptEditor:ClearFocus(); Dialog.frame.scriptShare:ClearFocus()
-    Dialog.frame.unsaved.save:SetEnabled(Dialog.CanSave())
-    Dialog.frame.unsaved:Show()
+    if Dialog.draft and Dialog.IsDirty() then AskUnsaved() else Dialog.Close() end
 end
 
 local function Confirm(kind, old)
@@ -303,9 +326,10 @@ function Dialog.Save(choice)
     else result, err = Teams.CreateTeam(Dialog.store, draft) end
     if not result then return nil, err end
     local callback = Dialog.onSaved
-    Dialog.Close()
+    local continue = CloseAndContinue()
     if BattleBuddyTeamsPanel then BattleBuddyTeamsPanel.Refresh() end
     if callback then callback(result.teamID) end
+    continue()
     return result.teamID
 end
 
@@ -319,6 +343,11 @@ function Dialog.Open(mode, opts)
     local team = id and Teams.GetTeam(store, id)
     if id and not team then return nil, "unknown_team" end
     if mode == "save" and not team then return nil, "no_loaded_team" end
+    if Dialog.frame and Dialog.frame:IsShown() and Dialog.IsDirty() then
+        Dialog.pending = {mode = mode, opts = opts}
+        AskUnsaved()
+        return true
+    end
     Dialog.store, Dialog.mode, Dialog.teamID = store, mode, id
     Dialog.imported = opts.draft ~= nil
     local draft = Copy(opts.draft or team or {name = "New Team", groupID = "group:none"})
@@ -490,13 +519,17 @@ Build = function()
     else Button(f, "X", 341, -2, 22, Dialog.RequestClose) end
     f:EnableKeyboard(true)
     f:SetScript("OnKeyDown", function(self, key)
-        self:SetPropagateKeyboardInput(key ~= "ESCAPE")
+        if Compatibility.PublicValueOfType(InCombatLockdown(), "boolean") == false then
+            self:SetPropagateKeyboardInput(key ~= "ESCAPE")
+        end
         if key == "ESCAPE" then
-            if f.unsaved:IsShown() then f.unsaved:Hide()
-            elseif f.confirm:IsShown() then f.confirm:Hide()
+            if f.unsaved:IsShown() or f.confirm:IsShown() then KeepEditing()
             else Dialog.RequestClose() end
         end
     end)
+    -- This fires just before combat locks the propagation setting.
+    f:RegisterEvent("PLAYER_REGEN_DISABLED")
+    f:SetScript("OnEvent", function(self) self:SetPropagateKeyboardInput(true) end)
     f.pages, f.tabs = {}, {}
     local canvas = CreateFrame("Frame", nil, f)
     canvas:SetPoint("TOPLEFT", f, "TOPLEFT", 9, -37); canvas:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -11, 32)
@@ -657,8 +690,8 @@ Build = function()
     confirm.newLabel = Label(confirm, "", 20, -148); confirm.newPreview = Preview(confirm, 24, -172)
     confirm.overwrite = Button(confirm, "Overwrite", 6, -266, 106, function() Dialog.Save("overwrite") end)
     confirm.copy = Button(confirm, "New Copy", 118, -266, 106, function() Dialog.Save("copy") end)
-    Button(confirm, "Cancel", 230, -266, 110, function() confirm:Hide() end)
-    if confirm.CloseButton then confirm.CloseButton:SetScript("OnClick", function() confirm:Hide() end) end
+    Button(confirm, "Cancel", 230, -266, 110, KeepEditing)
+    if confirm.CloseButton then confirm.CloseButton:SetScript("OnClick", KeepEditing) end
     local unsaved = CreateFrame("Frame", nil, f, "ButtonFrameTemplate")
     f.unsaved = unsaved
     unsaved:SetSize(346, 124); unsaved:SetPoint("CENTER", f, "CENTER", 0, 0)
@@ -667,9 +700,9 @@ Build = function()
     unsaved:SetTitle("Unsaved Changes")
     Label(unsaved, "Save your changes to this team?", 20, -72)
     unsaved.save = Button(unsaved, "Save", 6, -98, 106, function() unsaved:Hide(); Dialog.Save() end)
-    unsaved.discard = Button(unsaved, "Discard", 118, -98, 106, Dialog.Close)
-    unsaved.keep = Button(unsaved, "Cancel", 230, -98, 110, function() unsaved:Hide() end)
-    if unsaved.CloseButton then unsaved.CloseButton:SetScript("OnClick", function() unsaved:Hide() end) end
+    unsaved.discard = Button(unsaved, "Discard", 118, -98, 106, function() CloseAndContinue()() end)
+    unsaved.keep = Button(unsaved, "Cancel", 230, -98, 110, KeepEditing)
+    if unsaved.CloseButton then unsaved.CloseButton:SetScript("OnClick", KeepEditing) end
     unsaved:Hide(); confirm:Hide(); f:Hide()
 end
 

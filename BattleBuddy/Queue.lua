@@ -156,11 +156,13 @@ function Queue.Add(store, pets, petIDs, position)
     petIDs = C.PublicValue(petIDs)
     if type(position) ~= "number" then position = nil end
     if type(petIDs) ~= "table" then petIDs = { petIDs } end
-    local added = {}
+    local added, reason = {}, nil
     for index = 1, #petIDs do
         local id = Field(petIDs, index, "string")
         local current = id and Find(state, id)
-        if id and Queue.CanLevel(byID[id]) and (position or not current) then
+        if current and position and state.activeSort == true then
+            reason = "active_sort"
+        elseif id and Queue.CanLevel(byID[id]) and (position or not current) then
             changed = true
             local entry = current and table.remove(state.entries, current)
                 or { petID = id, added = tonumber(date("%Y%m%d%H%M%S")) }
@@ -172,12 +174,12 @@ function Queue.Add(store, pets, petIDs, position)
         Place(state, entry, position and position + index - 1 or #state.entries + 1)
     end
     KeepSorted(store, pets)
-    return changed
+    return changed, reason
 end
 
 function Queue.Remove(store, petID)
     local state = State(store)
-    local index = Find(state, petID)
+    local index = Find(state, C.PublicValueOfType(petID, "string"))
     if not index then return false end
     table.remove(state.entries, index)
     return true
@@ -190,7 +192,7 @@ end
 function Queue.Move(store, petID, position)
     local state = State(store)
     if state.activeSort == true then return false, "active_sort" end
-    local index = Find(state, petID)
+    local index = Find(state, C.PublicValueOfType(petID, "string"))
     if not index or type(position) ~= "number" then return false end
     Place(state, table.remove(state.entries, index), position)
     return true
@@ -305,7 +307,11 @@ end
 
 function Queue.Pick(store, pets, count, teamID, exclude)
     local picks, used, rows = {}, {}, Queue.List(store, pets, teamID)
-    for _, petID in ipairs(exclude or {}) do used[petID] = true end
+    exclude = C.PublicValueOfType(exclude, "table") or {}
+    for index = 1, #exclude do
+        local petID = Field(exclude, index, "string")
+        if petID then used[petID] = true end
+    end
     for _, preferred in ipairs({ true, false }) do
         for _, row in ipairs(rows) do
             if #picks < count and row.available and row.preferred == preferred and not used[row.petID] then

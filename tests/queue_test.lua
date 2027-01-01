@@ -2,8 +2,9 @@ local root = (... or ".")
 local function Forbidden() error("secret value used") end
 local secret = setmetatable({}, { __eq = Forbidden, __lt = Forbidden, __le = Forbidden, __add = Forbidden,
     __sub = Forbidden, __div = Forbidden, __unm = Forbidden, __concat = Forbidden, __index = Forbidden })
-issecretvalue = function(value) return rawequal(value, secret) end
-canaccessvalue = function(value) return not rawequal(value, secret) end
+local hidden
+issecretvalue = function(value) return rawequal(value, secret) or hidden ~= nil and rawequal(value, hidden) end
+canaccessvalue = function(value) return not issecretvalue(value) end
 date = os.date
 for _, file in ipairs({ "Config", "Compatibility", "Store", "Queue" }) do
     dofile(root .. "/BattleBuddy/" .. file .. ".lua")
@@ -44,6 +45,14 @@ local function Filled(pets)
     for index, pet in ipairs(pets) do ids[index] = pet.petID end
     Q.Add(store, pets, ids)
     return store
+end
+
+local function WhileSecret(value, callback, ...)
+    hidden = value
+    local ok, result = pcall(callback, ...)
+    hidden = nil
+    assert(ok, result)
+    return result
 end
 
 local tests = {}
@@ -128,6 +137,52 @@ function tests.active_sort_refuses_manual_moves()
     Q.SetOption(store, pets, "activeSort", false)
     assert(Q.MoveToTop(store, "b"))
     Equal(Order(store), "b a")
+end
+
+function tests.active_sort_refuses_moving_by_adding_again()
+    local pets = Journal(Pet("low", 3), Pet("high", 9), Pet("tied", 9), Pet("new", 9), Pet("newer", 9))
+    local store = BattleBuddyStore.New()
+    Q.Add(store, pets, { "low", "high", "tied" })
+    Q.SetOption(store, pets, "activeSort", true)
+    for _, id in ipairs({ "high", "tied" }) do
+        local ok, reason = Q.Add(store, pets, id, 1)
+        Equal(ok, false, id)
+        Equal(reason, "active_sort", id)
+        Equal(Order(store), "low high tied", id)
+    end
+    local ok, reason = Q.Add(store, pets, "new", 1)
+    Equal(ok, true)
+    Equal(reason, nil)
+    Equal(Order(store), "low new high tied", "a new pet is still added and sorted")
+    ok, reason = Q.Add(store, pets, { "tied", "newer" }, 1)
+    Equal(ok, true, "the new pet of a mixed list is added")
+    Equal(reason, "active_sort", "the queued pet of a mixed list is reported")
+    Equal(Order(store), "low newer new high tied")
+    ok, reason = Q.Add(store, pets, "high")
+    Equal(ok, false)
+    Equal(reason, nil, "adding without a position is no move")
+end
+
+function tests.secret_pet_ids_are_not_used()
+    local pets = Journal(Pet("a", 1), Pet("b", 2), Pet("c", 3))
+    local store = Filled(pets)
+    Equal(WhileSecret("b", Q.Remove, store, "b"), false)
+    Equal(WhileSecret("b", Q.Move, store, "b", 1), false)
+    Equal(WhileSecret("b", Q.MoveToTop, store, "b"), false)
+    Equal(Order(store), "a b c")
+
+    local list, rows = Q.List, Q.List(store, pets)
+    Q.List = function() return rows end
+    local excluded = { "a", "c" }
+    local ok, message = pcall(function()
+        Equal(Picks(store, pets, 3, nil, excluded), "b")
+        Equal(WhileSecret("a", Picks, store, pets, 3, nil, excluded), "a b", "a secret ID excludes nothing")
+        Equal(WhileSecret(excluded, Picks, store, pets, 3, nil, excluded), "a b c", "a secret list excludes nothing")
+        local opaque = newproxy()
+        Equal(WhileSecret(opaque, Picks, store, pets, 3, nil, opaque), "a b c", "an opaque list is not measured")
+    end)
+    Q.List = list
+    assert(ok, message)
 end
 
 function tests.sorts_by_level()
@@ -310,6 +365,13 @@ function tests.missing_pets_are_replaced_by_a_matching_copy()
     Equal(Case(Pet("new", 4, { canBattle = false })), "kept", "copy cannot battle")
     Equal(Case(Pet("new", 4), true), "kept", "login drops single missing pets")
     Equal(Case(Pet("new", 4), true, false), "new", "login rebuilds a fully reassigned queue")
+end
+
+function tests.unknown_rarity_never_matches_a_copy()
+    local store = Filled(Journal(Pet("old", 4, { quality = secret }), Pet("kept", 3, { speciesID = 7 })))
+    Equal(Order(store), "old kept")
+    Q.Update(store, Journal(Pet("new", 4, { quality = secret }), Pet("kept", 3, { speciesID = 7 })))
+    Equal(Order(store), "kept")
 end
 
 function tests.a_copy_replaces_only_one_entry()

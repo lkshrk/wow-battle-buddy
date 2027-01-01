@@ -75,7 +75,11 @@ local function reset()
     BattleBuddyDB.settingOverrides = {}
     loads, opens, combat, battle = {}, 0, false, false
 end
-assert(BattleBuddyConfig.GetSetting("onTarget") == "prompt")
+assert(BattleBuddyConfig.GetSetting("onTarget") == "autoload")
+units.target = 101
+Frames.Fire(detectionFrame, "OnEvent", "PLAYER_TARGET_CHANGED")
+assert(#loads == 1 and loaded == first.teamID and not A.prompt and opens == 0)
+reset()
 set("onTarget", "none")
 assert(BattleBuddyConfig.GetSetting("onMouseover") == "none")
 assert(BattleBuddyConfig.GetSetting("onSoftInteract") == "none")

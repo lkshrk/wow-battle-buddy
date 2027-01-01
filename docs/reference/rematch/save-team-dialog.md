@@ -59,7 +59,7 @@ Canvas content is placed top-down with 6 px outer padding and 6 px between contr
 | list data | two-column summary rows, normally 22 px each |
 | pet/team preview | non-draggable list row or three-pet preview; pet-card hover still works where appropriate |
 
-Close, Cancel, and Escape discard in-progress dialog state unless a dialog has a supplied cancel callback (notably aborting send). Changing a control calls the current dialog's change handler after the initial refresh frame, allowing dynamic validation, layout change, tab highlights, and action enablement.
+Close, Cancel, and Escape discard in-progress dialog state unless a dialog has a supplied cancel callback (notably aborting send). BattleBuddy differs on purpose for Save Team: with unsaved changes, close, Cancel and Escape first ask Save / Discard / Cancel. Changing a control calls the current dialog's change handler after the initial refresh frame, allowing dynamic validation, layout change, tab highlights, and action enablement.
 
 ## Save Team
 
@@ -96,7 +96,7 @@ Close, Cancel, and Escape discard in-progress dialog state unless a dialog has a
 | preview abilities | right side | 26×76 | three vertically stacked 22-ish ability icons: top, middle, bottom; shown actual chosen ability choices |
 | Reset | bottom left | 23 px high | disabled until working copy differs from opening snapshot; does not close dialog |
 | Save | bottom center | 23 px high | disabled when trimmed name is empty |
-| Cancel | bottom right | 23 px high | discards working copy |
+| Cancel | bottom right | 23 px high | closes; asks first when the working copy has unsaved changes |
 
 Screenshot evidence: the title is `Save Team` centered in the metal bar; close X is red at its top right. The preview begins low in a large black/marble field, with three 44 px portraits and their three-choice bars. Name and Group labels are gold, controls are dark bevelled fields, and Save is red/gold emphasized.
 
@@ -222,7 +222,7 @@ A separate resizable 258×258 floating card, not the centered DialogHost. It has
 - A changing team/queue list closes queue-management confirmations to prevent stale indices.
 - Import and export text fields are selectable; export text is regenerated rather than trusted from user edits.
 - Pet swapping/loading stays subject to WoW's combat, battle, journal-lock, and PvP restrictions. Dialog Save may commit data, but it must defer/avoid reporting a load operation until permitted.
-- Cancel returns from a group picker to its originating dialog tab without changing group; cancel from the dialog discards all sideline changes.
+- Cancel returns from a group picker to its originating dialog tab without changing group; cancel from the dialog discards all sideline changes, after asking when there are any.
 
 ## Source vs screenshot
 - Screenshot wins for exact on-screen appearance: it shows a compact 366-ish px framed Save Team dialog over the journal with a dark center, red/gold bottom buttons, 4 tabs whose active gold tab is visually connected to the content, clear X at tab-row right, and 3 vertically stacked ability buttons per pet.
@@ -238,6 +238,6 @@ A separate resizable 258×258 floating card, not the centered DialogHost. It has
 
 The screenshot shows four tabs; **Script** is the requested BattleBuddy addition. Preserve Team, Targets, Preferences and Wins, the screenshot's frame, and bottom Reset/Save/Cancel controls. Add Script in the same tab style; its contents are a multiline PBS editor with validation feedback and script import/export actions. Do not open PBS's standalone manager/editor.
 
-Team-row script access opens this dialog on Script for that row's team, including teams that are not currently loaded. Changes are staged with the team: switching tabs retains edits, Reset restores the opening working copy, Cancel/close discards them, and Save validates before committing the team/script association. A parse failure preserves the previous saved script and shows a readable error; saving or previewing never executes it. Empty script content means no attached script after an explicit Save.
+Team-row script access opens this dialog on Script for that row's team, including teams that are not currently loaded. Changes are staged with the team: switching tabs retains edits, Reset restores the opening working copy, Cancel/close asks before discarding them, and Save validates before committing the team/script association. A parse failure preserves the previous saved script and shows a readable error; saving or previewing never executes it. Empty script content means no attached script after an explicit Save.
 
 Acceptance: screenshot-match the original Team tab; test tab switching, reset, cancel/escape, invalid/empty scripts, name collision, and editing an unloaded team. Verify the team-row badge and battle selection update only from committed state. The new tab's exact layout has no screenshot and needs a BattleBuddy visual review; it is not represented as observed Rematch behavior.

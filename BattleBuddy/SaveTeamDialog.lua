@@ -227,24 +227,36 @@ end
 function Dialog.Reset()
     Dialog.draft = Copy(Dialog.original)
     Dialog.tab, Dialog.selected, Dialog.picking = "Team", nil, false
-    Dialog.frame.confirm:Hide()
+    Dialog.frame.confirm:Hide(); Dialog.frame.unsaved:Hide()
     Dialog.scriptMessage, Dialog.scriptTransfer = nil, nil
     Refresh()
 end
 
 function Dialog.Close()
     if Dialog.frame and Dialog.frame:IsShown() then Sound("IG_MAINMENU_CLOSE") end
-    if Dialog.frame then Dialog.frame.confirm:Hide(); Dialog.frame:Hide() end
+    if Dialog.frame then Dialog.frame.confirm:Hide(); Dialog.frame.unsaved:Hide(); Dialog.frame:Hide() end
     Dialog.draft, Dialog.original, Dialog.onSaved = nil, nil, nil
+end
+
+local function ClearFocus()
+    Dialog.frame.name:ClearFocus()
+    for _, edit in pairs(Dialog.frame.preferences) do edit:ClearFocus() end
+    for _, edit in pairs(Dialog.frame.wins) do edit:ClearFocus() end
+end
+
+function Dialog.RequestClose()
+    if not Dialog.draft or not Dialog.IsDirty() then Dialog.Close(); return end
+    ClearFocus()
+    Dialog.frame.scriptEditor:ClearFocus(); Dialog.frame.scriptShare:ClearFocus()
+    Dialog.frame.unsaved.save:SetEnabled(Dialog.CanSave())
+    Dialog.frame.unsaved:Show()
 end
 
 local function Confirm(kind, old)
     Dialog.confirmKind = kind
     local f = Dialog.frame.confirm
-    Dialog.frame.name:ClearFocus()
-    for _, edit in pairs(Dialog.frame.preferences) do edit:ClearFocus() end
-    for _, edit in pairs(Dialog.frame.wins) do edit:ClearFocus() end
-    f.title:SetText(kind == "collision" and "Overwrite Team" or "Saving Loaded Team")
+    ClearFocus()
+    f:SetTitle(kind == "collision" and "Overwrite Team" or "Saving Loaded Team")
     f.oldLabel:SetText("Old " .. old.name)
     f.newLabel:SetText("New " .. Dialog.draft.name)
     Dialog.RenderPreview(f.oldPreview, old)
@@ -326,7 +338,7 @@ function Dialog.Open(mode, opts)
     if Menu and Menu.GetManager then Menu.GetManager():CloseMenus() end
     if Dialog.fromLoadout and BattleBuddyTargetDetection then Dialog.AddTarget(BattleBuddyTargetDetection.Current()) end
     Dialog.original = Copy(draft)
-    Dialog.frame.confirm:Hide()
+    Dialog.frame.confirm:Hide(); Dialog.frame.unsaved:Hide()
     if opts.tab then Dialog.SelectTab(opts.tab) end
     Refresh()
     Dialog.frame:Show()
@@ -363,7 +375,7 @@ local function Edit(parent, x, y, width, callback, numeric)
         callback(text)
     end)
     edit:SetScript("OnEnterPressed", function() Dialog.Save() end)
-    edit:SetScript("OnEscapePressed", function() Dialog.Close() end)
+    edit:SetScript("OnEscapePressed", Dialog.RequestClose)
     edit.clear = Button(edit, "x", width - 18, 0, 18, function() edit:SetText(""); callback("") end)
     return edit
 end
@@ -473,14 +485,16 @@ Build = function()
     f:SetFrameStrata("DIALOG"); f:SetMovable(true); f:SetClampedToScreen(true); f:EnableMouse(true)
     f:RegisterForDrag("LeftButton"); f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     if ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(f) end
-    Label(f, "Save Team", 142, -7)
-    if f.CloseButton then f.CloseButton:SetScript("OnClick", function() Dialog.Close() end)
-    else Button(f, "X", 341, -2, 22, function() Dialog.Close() end) end
+    f:SetTitle("Save Team")
+    if f.CloseButton then f.CloseButton:SetScript("OnClick", Dialog.RequestClose)
+    else Button(f, "X", 341, -2, 22, Dialog.RequestClose) end
     f:EnableKeyboard(true)
     f:SetScript("OnKeyDown", function(self, key)
         self:SetPropagateKeyboardInput(key ~= "ESCAPE")
         if key == "ESCAPE" then
-            if f.confirm:IsShown() then f.confirm:Hide() else Dialog.Close() end
+            if f.unsaved:IsShown() then f.unsaved:Hide()
+            elseif f.confirm:IsShown() then f.confirm:Hide()
+            else Dialog.RequestClose() end
         end
     end)
     f.pages, f.tabs = {}, {}
@@ -595,7 +609,7 @@ Build = function()
         local edit = CreateFrame("EditBox", nil, scroll)
         edit:SetSize(282, 166); edit:SetMultiLine(true); edit:SetAutoFocus(false); edit:SetFontObject("GameFontHighlightSmall")
         scroll:SetScrollChild(edit)
-        edit:SetScript("OnEscapePressed", Dialog.Close)
+        edit:SetScript("OnEscapePressed", Dialog.RequestClose)
         edit:SetScript("OnCursorChanged", function(_, _, y, _, height)
             y = Compatibility.PublicValueOfType(y, "number")
             height = Number(height)
@@ -633,20 +647,30 @@ Build = function()
     f.scriptBack = Button(scriptPage, "Back", 12, -234, 94, function() Dialog.scriptTransfer = nil; Refresh() end)
     f.reset = Button(f, "Reset", 4, -359, 114, Dialog.Reset)
     f.save = Button(f, "Save", 124, -359, 114, function() Dialog.Save() end)
-    f.cancel = Button(f, "Cancel", 244, -359, 116, Dialog.Close)
+    f.cancel = Button(f, "Cancel", 244, -359, 116, Dialog.RequestClose)
     local confirm = CreateFrame("Frame", nil, f, "ButtonFrameTemplate")
     f.confirm = confirm
     confirm:SetSize(366, 385); confirm:SetPoint("CENTER", f, "CENTER", 0, 0)
     confirm:SetFrameStrata("FULLSCREEN_DIALOG"); confirm:EnableMouse(true)
     if ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(confirm) end
-    confirm.title = Label(confirm, "", 76, -7)
     confirm.oldLabel = Label(confirm, "", 20, -38); confirm.oldPreview = Preview(confirm, 24, -62)
     confirm.newLabel = Label(confirm, "", 20, -148); confirm.newPreview = Preview(confirm, 24, -172)
     confirm.overwrite = Button(confirm, "Overwrite", 6, -266, 106, function() Dialog.Save("overwrite") end)
     confirm.copy = Button(confirm, "New Copy", 118, -266, 106, function() Dialog.Save("copy") end)
     Button(confirm, "Cancel", 230, -266, 110, function() confirm:Hide() end)
     if confirm.CloseButton then confirm.CloseButton:SetScript("OnClick", function() confirm:Hide() end) end
-    confirm:Hide(); f:Hide()
+    local unsaved = CreateFrame("Frame", nil, f, "ButtonFrameTemplate")
+    f.unsaved = unsaved
+    unsaved:SetSize(346, 124); unsaved:SetPoint("CENTER", f, "CENTER", 0, 0)
+    unsaved:SetFrameStrata("FULLSCREEN_DIALOG"); unsaved:EnableMouse(true)
+    if ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(unsaved) end
+    unsaved:SetTitle("Unsaved Changes")
+    Label(unsaved, "Save your changes to this team?", 20, -72)
+    unsaved.save = Button(unsaved, "Save", 6, -98, 106, function() unsaved:Hide(); Dialog.Save() end)
+    unsaved.discard = Button(unsaved, "Discard", 118, -98, 106, Dialog.Close)
+    unsaved.keep = Button(unsaved, "Cancel", 230, -98, 110, function() unsaved:Hide() end)
+    if unsaved.CloseButton then unsaved.CloseButton:SetScript("OnClick", function() unsaved:Hide() end) end
+    unsaved:Hide(); confirm:Hide(); f:Hide()
 end
 
 Refresh = function()

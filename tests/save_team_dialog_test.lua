@@ -14,7 +14,10 @@ CreateFrame = function(...)
     function f:SetupMenu(callback) self.menu = callback end
     function f:SetDefaultText(value) self.text = value end
     function f:OverrideText(value) self.text = value end
-    if select(4, ...) == "ButtonFrameTemplate" then f.CloseButton = CreateFrame("Button", nil, f) end
+    if select(4, ...) == "ButtonFrameTemplate" then
+        f.CloseButton = CreateFrame("Button", nil, f)
+        function f:SetTitle(value) self.titleText = value end
+    end
     return f
 end
 Frames.Create = CreateFrame
@@ -90,8 +93,34 @@ D.ClearTab("Preferences"); D.ClearTab("Targets"); assert(D.Save())
 local saved = T.GetTeam(store, second)
 eq(saved.preferences, nil); eq(saved.targets, nil); eq(saved.winrecord, nil)
 open("save", {teamID = second}); D.SetName("Discard this"); D.Close(); eq(T.GetTeam(store, second).name, "renamed")
-open("save", {teamID = second}); D.SetName("Escape this"); Frames.Fire(D.frame, "OnKeyDown", "ESCAPE")
-assert(not D.frame:IsShown()); eq(T.GetTeam(store, second).name, "renamed")
+open("save", {teamID = second}); Frames.Fire(D.frame, "OnKeyDown", "ESCAPE")
+assert(not D.frame:IsShown(), "nothing to save: Escape closes at once")
+open("save", {teamID = second}); Frames.Fire(D.frame.cancel, "OnClick"); assert(not D.frame:IsShown())
+for _, leave in ipairs({
+    function() Frames.Fire(D.frame.cancel, "OnClick") end,
+    function() Frames.Fire(D.frame.CloseButton, "OnClick") end,
+    function() Frames.Fire(D.frame, "OnKeyDown", "ESCAPE") end,
+    function() Frames.Fire(D.frame.name, "OnEscapePressed") end,
+    function() Frames.Fire(D.frame.preferences.minHP, "OnEscapePressed") end,
+}) do
+    open("save", {teamID = second}); D.SetName("Unsaved")
+    leave()
+    assert(D.frame:IsShown() and D.frame.unsaved:IsShown(), "unsaved edits ask first")
+    Frames.Fire(D.frame, "OnKeyDown", "ESCAPE")
+    assert(D.frame:IsShown() and not D.frame.unsaved:IsShown()); eq(D.draft.name, "Unsaved")
+    leave(); Frames.Fire(D.frame.unsaved.keep, "OnClick")
+    assert(D.frame:IsShown() and not D.frame.unsaved:IsShown()); eq(D.draft.name, "Unsaved")
+    leave(); Frames.Fire(D.frame.unsaved.discard, "OnClick")
+    assert(not D.frame:IsShown()); eq(T.GetTeam(store, second).name, "renamed")
+    open("save", {teamID = second}); assert(not D.frame.unsaved:IsShown()); D.Close()
+end
+eq(D.frame.titleText, "Save Team"); eq(D.frame.unsaved.titleText, "Unsaved Changes")
+open("save", {teamID = second}); D.SetName(""); Frames.Fire(D.frame.cancel, "OnClick")
+eq(D.frame.unsaved.save.enabled, false); D.Close()
+open("save", {teamID = second}); D.SetName("Kept"); Frames.Fire(D.frame.cancel, "OnClick")
+eq(D.frame.unsaved.save.enabled, true); Frames.Fire(D.frame.unsaved.save, "OnClick")
+assert(not D.frame:IsShown()); eq(T.GetTeam(store, second).name, "Kept")
+assert(T.EditTeam(store, second, {name = "renamed"}))
 open(); D.AddTarget({npcID = 456, name = "Other"}); D.AddTarget({npcID = 456}); eq(#D.draft.targets, 2)
 D.MoveTarget(2, -1); eq(D.draft.targets[1], 456); D.RemoveTarget(1); eq(D.draft.targets[1], 123)
 Frames.Fire(D.frame.add, "OnClick"); assert(D.picking)
@@ -166,8 +195,10 @@ D.ClearTab("Team"); eq(D.draft.script, "")
 D.Reset(); eq(D.draft.script, "standby")
 D.SetScript(" "); eq(D.Save(), importedID); eq(T.GetTeam(store, importedID).script, nil)
 open("save", {teamID = importedID, tab = "script"}); D.SetScript("standby")
-Frames.Fire(D.frame.scriptEditor, "OnEscapePressed"); eq(T.GetTeam(store, importedID).script, nil)
-assert(not D.frame:IsShown())
+Frames.Fire(D.frame.scriptEditor, "OnEscapePressed")
+assert(D.frame:IsShown() and D.frame.unsaved:IsShown()); eq(D.draft.script, "standby")
+Frames.Fire(D.frame.unsaved.discard, "OnClick")
+assert(not D.frame:IsShown()); eq(T.GetTeam(store, importedID).script, nil)
 open("saveAs", {draft = {script = "standby"}, tab = "script"})
 eq(D.draft.pets[1], "BattlePet-1"); eq(D.draft.script, "standby"); eq(D.tab, "Script"); D.Close()
 open("saveAs", {draft = {name = "Loaded", script = "use(1)"}})

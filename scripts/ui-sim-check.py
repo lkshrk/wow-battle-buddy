@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Usage: ui-sim-check.py <test log> <test file>...
-Fails unless every named file ran tests, all of them passed and the log shows no Lua error."""
+       ui-sim-check.py --canary <canary log>
+Fails unless every named file ran tests, all of them passed and the log shows no Lua error.
+--canary fails unless the error raised through every callback route reached the log."""
 import re
 import sys
 from pathlib import Path
@@ -11,6 +13,31 @@ ERROR = re.compile(r"^(?:\[[^\]]*\] )?Lua [Ee]rror: .*", re.M)
 SUMMARY = re.compile(r"^(\d+) tests, (\d+) passed, (\d+) failed$", re.M)
 FILE = re.compile(r"^\s*✓ (\S+) \((\d+) tests?\)$", re.M)
 BROKEN = re.compile(r"^\s*✗ (\S+)", re.M)
+
+CANARIES = (
+    "hook", "method-hook", "widget-hook", "range", "secure-call", "secure-method", "registry", "registry-event",
+    "addon-loaded", "addon-already-loaded", "row", "row-height", "scroll-callback", "menu", "menu-radio",
+    "submenu-radio", "menu-tooltip", "dropdown", "event", "script", "timer",
+)
+
+
+def blind(log):
+    errors = "\n".join(ERROR.findall(ANSI.sub("", log)))
+    return ["an error raised as CANARY[%s] never reached the log" % kind
+            for kind in CANARIES if "CANARY[%s]" % kind not in errors]
+
+
+def report(found, passed):
+    for problem in found:
+        print("ui-sim: %s" % problem, file=sys.stderr)
+    if found:
+        return 1
+    print("ui-sim: %s" % passed)
+    return 0
+
+
+def read(path):
+    return Path(path).read_text(encoding="utf-8", errors="replace")
 
 
 def problems(log, files):
@@ -35,16 +62,14 @@ def problems(log, files):
 
 
 def main(argv):
-    if len(argv) < 2:
+    if len(argv) == 3 and argv[1] == "--canary":
+        return report(blind(read(argv[2])), "%d callback routes report their errors" % len(CANARIES))
+    if len(argv) < 2 or argv[1].startswith("-"):
         sys.exit(__doc__)
-    log = Path(argv[1]).read_text(encoding="utf-8", errors="replace")
+    log = read(argv[1])
     found = problems(log, argv[2:])
-    for problem in found:
-        print("ui-sim: %s" % problem, file=sys.stderr)
-    if found:
-        return 1
-    print("ui-sim: %s tests passed in %d files" % (SUMMARY.search(ANSI.sub("", log)).group(2), len(argv[2:])))
-    return 0
+    passed = "" if found else "%s tests passed in %d files" % (SUMMARY.search(ANSI.sub("", log)).group(2), len(argv[2:]))
+    return report(found, passed)
 
 
 if __name__ == "__main__":

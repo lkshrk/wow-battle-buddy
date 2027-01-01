@@ -1,3 +1,5 @@
+import importlib.util
+import re
 import subprocess
 import sys
 import tempfile
@@ -74,6 +76,41 @@ class UiSimCheckTest(unittest.TestCase):
             "[  1.2s] Lua Error: Blizzard_Collections/x.lua:1: boom",
         ):
             self.assert_fails(line + "\n" + PASSED, "boom")
+
+
+class CanaryTest(unittest.TestCase):
+    def run_canary(self, log):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "canary.log"
+            path.write_text(log, encoding="utf-8")
+            return subprocess.run([sys.executable, "-I", str(SCRIPT), "--canary", str(path)], capture_output=True, text=True)
+
+    def lines(self, kinds):
+        return "".join("Lua error: /addons/BattleBuddy/tests/canary.lua:1: CANARY[%s]\n" % kind for kind in kinds)
+
+    def kinds(self):
+        source = (SCRIPT.parents[1] / ".tools" / "ui-sim" / "canary.lua").read_text(encoding="utf-8")
+        return re.findall(r'Boom\("([a-z-]+)"\)', source)
+
+    def test_the_canary_file_raises_every_route_the_check_expects(self):
+        spec = importlib.util.spec_from_file_location("ui_sim_check", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        self.assertEqual(sorted(self.kinds()), sorted(module.CANARIES))
+
+    def test_every_canary_in_an_error_line_passes(self):
+        result = self.run_canary(self.lines(self.kinds()))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_one_swallowed_canary_fails_and_is_named(self):
+        for missing in self.kinds():
+            result = self.run_canary(self.lines(kind for kind in self.kinds() if kind != missing))
+            self.assertEqual(result.returncode, 1, missing)
+            self.assertIn("CANARY[%s]" % missing, result.stderr)
+
+    def test_a_marker_outside_an_error_line_does_not_count(self):
+        log = self.lines(self.kinds()).replace("Lua error: ", "noise ")
+        self.assertEqual(self.run_canary(log).returncode, 1)
 
 
 if __name__ == "__main__":

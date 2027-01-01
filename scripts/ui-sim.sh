@@ -75,15 +75,23 @@ ready() { [[ -x "$ROOT/$NAME/wow-sim" && -f "$INTERFACE/.wow-ui-sim-blizzard-ui-
 
 require_ready() { ready || die "run scripts/ui-sim.sh setup first"; }
 
-# Installs the addon the way a player gets it, with the kit and the named tests inside.
+# Installs the addon the way a player gets it, with the error guard, the kit and the named tests inside.
 stage() {
-    local test
+    local addon="$ADDONS/BattleBuddy" test file guarded=()
     rm -rf "${STAGE:?}"
     mkdir -p "$ADDONS" "$OUT" "$ROOT/home"
     WOW_ROOT="$STAGE" scripts/sync.sh >/dev/null
-    mkdir "$ADDONS/BattleBuddy/tests"
-    cp .tools/ui-sim/kit.lua "$ADDONS/BattleBuddy/tests/00-kit.lua"
-    for test in "$@"; do cp "$test" "$ADDONS/BattleBuddy/tests/"; done
+    mkdir "$addon/tests"
+    cp .tools/ui-sim/kit.lua "$addon/tests/00-kit.lua"
+    for test in "$@"; do cp "$test" "$addon/tests/"; done
+    mapfile -t guarded < <(sed -n 's/\r$//; /^[^#].*\.lua$/p' "$addon/BattleBuddy.toc")
+    (( ${#guarded[@]} )) || die "the staged TOC lists no Lua file"
+    [[ ! -f "$addon/tests/canary.lua" ]] || guarded+=(tests/canary.lua)
+    for file in "${guarded[@]}"; do sed -i '1s/^/setfenv(1, BBSimEnv); /' "$addon/$file"; done
+    cp .tools/ui-sim/guard.lua "$addon/SimGuard.lua"
+    sed -i '0,/^[^#]/s//SimGuard.lua\n&/' "$addon/BattleBuddy.toc"
+    [[ "$(grep -v -m1 -e '^#' -e '^[[:space:]]*$' "$addon/BattleBuddy.toc")" == SimGuard.lua ]] \
+        || die "the error guard is not first in the staged TOC"
 }
 
 run_tests() {
@@ -92,6 +100,9 @@ run_tests() {
     tests=(.tools/ui-sim/tests/*.lua)
     (( ${#tests[@]} )) || die "no tests in .tools/ui-sim/tests"
     need luac5.1 python3
+    stage .tools/ui-sim/canary.lua
+    sim no no run-tests BattleBuddy > "$OUT/canary.log" 2>&1 || die "the canary run exited with $?; log: $OUT/canary.log"
+    python3 -I scripts/ui-sim-check.py --canary "$OUT/canary.log" || failed=1
     stage "${tests[@]}"
     names=("${tests[@]##*/}")
     sim no no run-tests BattleBuddy > "$log" 2>&1 || status=$?

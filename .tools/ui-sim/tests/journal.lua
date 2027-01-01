@@ -16,7 +16,7 @@ end)
 
 K.Test("the tabs line up with the journal's own tab row", function()
     local frame = K.Open()
-    local mounts = CollectionsJournal.MountsTab
+    local mounts = (CollectionsJournal.TabContainer or CollectionsJournal).MountsTab
     K.Equal(mounts:GetLeft() + 565, frame.tabs:GetLeft(), "the tab bar's left edge")
     K.Equal(mounts:GetTop(), frame.tabs:GetTop(), "the tab bar's top")
     K.Equal(mounts:GetHeight(), frame.tabs:GetHeight(), "the tab bar's height")

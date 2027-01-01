@@ -82,6 +82,15 @@ function P.Rows(store, search)
     return rows
 end
 
+-- Leveling and random slots name no pet, and nothing picks one for them yet.
+local function Unfillable(id)
+    if id == 0 then return "leveling pet" end
+    local family = type(id) == "string" and tonumber(id:match("^random:(%d+)$"))
+    if not family then return end
+    local name = family > 0 and _G["BATTLE_PET_NAME_" .. family]
+    return name and ("random " .. name .. " pet") or "random pet"
+end
+
 -- A slot this load will not fill keeps its pet, so no stand-in may come from it.
 local function StandIns(team, pets, wanted)
     local find, kept = BattleBuddyAlternatives.Resolver(), {}
@@ -120,10 +129,13 @@ function P.Load(teamID)
     local team = store and T.GetTeam(store, teamID)
     if not team then return Report("This team no longer exists.") end
     local missing, lacking, failures, changedSlots = {}, {}, {}, 0
-    local pets, wanted = {}, {}
+    local pets, wanted, unfilled = {}, {}, {}
     for index = 1, 3 do
         local id = team.pets[index]
-        if id and id ~= "empty" and id ~= "ignored" then
+        local special = Unfillable(id)
+        if special then
+            unfilled[#unfilled + 1] = special .. " (slot " .. index .. ")"
+        elseif id and id ~= "empty" and id ~= "ignored" then
             local pet = Pet(team, index)
             pet.label = (pet.name or tostring(id)) .. " (slot " .. index .. ")"
             local specific = type(id) == "number" and id > 0 or type(id) == "string" and id:match("^BattlePet%-.+")
@@ -160,14 +172,22 @@ function P.Load(teamID)
     for index = 1, 3 do
         if pets[index] and pets[index].id then Fill(index, pets[index].id) end
     end
-    -- Stand-ins are chosen from the loadout as the saved pets left it.
-    local picks = StandIns(team, pets, wanted)
+    -- Stand-ins follow the saved pets and can move pets, so a failing load takes none.
+    local picks = #failures == 0 and StandIns(team, pets, wanted) or {}
     for index = 1, 3 do
         if pets[index] and not pets[index].id then
             if picks[index] then Fill(index, picks[index], true) else missing[index] = pets[index].label end
         end
     end
+    local notes, absent = {}, {}
+    for index = 1, 3 do absent[#absent + 1] = missing[index] end
+    if #absent > 0 then notes[#notes + 1] = "Missing pets: " .. table.concat(absent, ", ") end
+    if #lacking > 0 then notes[#notes + 1] = "Missing abilities: " .. table.concat(lacking, ", ") end
+    if #unfilled > 0 then
+        notes[#notes + 1] = "BattleBuddy does not fill these slots yet: " .. table.concat(unfilled, ", ")
+    end
     if #failures > 0 then
+        for _, note in ipairs(notes) do failures[#failures + 1] = note end
         if changedSlots > 0 then
             BattleBuddyScript.SetLoadedTeam(nil, nil)
             loadedStore, loadedID = nil, nil
@@ -187,10 +207,6 @@ function P.Load(teamID)
         end
     end
     P.Refresh()
-    local notes, absent = {}, {}
-    for index = 1, 3 do absent[#absent + 1] = missing[index] end
-    if #absent > 0 then notes[#notes + 1] = "Missing pets: " .. table.concat(absent, ", ") end
-    if #lacking > 0 then notes[#notes + 1] = "Missing abilities: " .. table.concat(lacking, ", ") end
     Report(#notes > 0 and table.concat(notes, "; ") or nil)
     return true
 end

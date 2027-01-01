@@ -435,7 +435,7 @@ function X.Import(store, text, resolver)
                 local pet, tag = team.pets[slot], team.tags[slot]
                 local raw = preview.descriptors[index][slot]
                 local _, _, selection = PetTag(raw)
-                local needs = pet ~= "empty" and pet ~= "ignored"
+                local needs = type(pet) == "number" and pet > 0
                 local resolved
                 if needs and resolver then
                     local ok, value = pcall(resolver, pet, Copy(tag), slot, Copy(selection), Copy(used))

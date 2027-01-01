@@ -64,7 +64,7 @@ local preview = assert(X.Import(db, fixtures.team, function(pet) if pet == 13 th
 Equal(Dump(db), before)
 Equal(preview.conflicts[1].teamID, existing.teamID)
 Equal(preview.pets[1][1].resolvedPetID, "BattlePet-owned")
-assert(preview.pets[1][2].unresolved)
+assert(not preview.pets[1][2].unresolved, "a leveling slot needs no pet")
 assert(not preview.pets[1][3].unresolved)
 local unresolved = assert(X.Import(db, fixtures.team))
 assert(unresolved.pets[1][1].unresolved)

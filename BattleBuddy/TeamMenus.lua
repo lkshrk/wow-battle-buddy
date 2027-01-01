@@ -180,7 +180,7 @@ function M.Import(store, callbacks, groupID)
         if self.done then return nil, "This dialog is already complete" end
         if not self.preview then
             local find = BattleBuddyAlternatives.Resolver()
-            local preview, draft, reason = Classify(store, value, function(pet, _, _, _, used) return find(pet, used) end)
+            local preview, draft, reason = Classify(store, value, function(pet, tag, _, _, used) return find(pet, used, tag.abilities) end)
             if not preview and not draft then return nil, reason end
             local scriptOnly = draft ~= nil
             if preview and preview.kind == "team" then

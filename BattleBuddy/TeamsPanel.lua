@@ -89,7 +89,7 @@ function P.Load(teamID)
     local store = Store()
     local team = store and T.GetTeam(store, teamID)
     if not team then return Report("This team no longer exists.") end
-    local missing, failures, changedSlots = {}, {}, 0
+    local missing, lacking, failures, changedSlots = {}, {}, {}, 0
     local find, used = BattleBuddyAlternatives.Resolver(), {}
     for _, id in ipairs(team.pets) do used[id] = true end
     for index = 1, 3 do
@@ -97,26 +97,34 @@ function P.Load(teamID)
         if id and id ~= "empty" and id ~= "ignored" then
             local pet = Pet(team, index)
             local specific = type(id) == "number" and id > 0 or type(id) == "string" and id:match("^BattlePet%-.+")
+            local substituted
             if not pet.id and specific then
                 pet.id = find(pet.species, used)
-                if pet.id then used[pet.id] = true end
+                if pet.id then used[pet.id], substituted = true, true end
             end
+            local label = (pet.name or tostring(id)) .. " (slot " .. index .. ")"
             if pet.id then
                 local ok, reason = BattleBuddyLoadout.DropPet(index, pet.id)
                 if ok then
                     changedSlots = changedSlots + 1
                     local list = pet.species and Read(C_PetJournal.GetPetAbilityList, pet.species)
+                    local short
                     for tier, choice in ipairs(tag.abilities or {}) do
                         if choice > 0 then
                             local ability = C.PublicValueOfType(C.ReadField(list, tier + (choice - 1) * 3), "number")
                             local changed, why
                             if ability then changed, why = BattleBuddyLoadout.ChooseAbility(index, tier, ability) end
-                            if not changed then failures[#failures + 1] = why or ("Ability unavailable in slot " .. index) end
+                            if not changed then
+                                if substituted then short = true
+                                else failures[#failures + 1] = why or ("Ability unavailable in slot " .. index) end
+                            end
                         end
                     end
+                    if short then lacking[#lacking + 1] = label end
+                elseif substituted then missing[#missing + 1] = label
                 else failures[#failures + 1] = reason or ("Unable to load slot " .. index) end
             else
-                missing[#missing + 1] = (pet.name or tostring(id)) .. " (slot " .. index .. ")"
+                missing[#missing + 1] = label
             end
         end
     end
@@ -140,7 +148,10 @@ function P.Load(teamID)
         end
     end
     P.Refresh()
-    if #missing > 0 then Report("Missing pets: " .. table.concat(missing, ", ")) else Report(nil) end
+    local notes = {}
+    if #missing > 0 then notes[#notes + 1] = "Missing pets: " .. table.concat(missing, ", ") end
+    if #lacking > 0 then notes[#notes + 1] = "Missing abilities: " .. table.concat(lacking, ", ") end
+    Report(#notes > 0 and table.concat(notes, "; ") or nil)
     return true
 end
 

@@ -174,9 +174,20 @@ local function Loadable(petID)
     return Journal("PetIsRevoked", petID) == false and Journal("PetIsLockedForConvert", petID) == false
 end
 
+local function CanUse(pet, choices)
+    local _, levels = Journal("GetPetAbilityList", pet.speciesID)
+    for tier, choice in ipairs(choices or {}) do
+        if choice > 0 then
+            local level = Number(Field(levels, tier + (choice - 1) * 3))
+            if not level or not pet.level or pet.level < level then return false end
+        end
+    end
+    return true
+end
+
 function Alternatives.Resolver()
     local pets
-    return function(speciesID, used)
+    return function(speciesID, used, choices)
         if type(speciesID) ~= "number" or speciesID <= 0 then return end
         pets = pets or Alternatives.Collect()
         local best
@@ -184,7 +195,7 @@ function Alternatives.Resolver()
             if pet.speciesID == speciesID and not used[pet.petID] and (not best or Stronger(pet, best))
                 and Loadable(pet.petID) then best = pet end
         end
-        return best and best.petID
+        if best and CanUse(best, choices) then return best.petID end
     end
 end
 

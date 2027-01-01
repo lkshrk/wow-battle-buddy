@@ -2,7 +2,7 @@ local root = (... or ".")
 InCombatLockdown = function() return false end
 issecretvalue = function() return false end
 canaccessvalue = function() return true end
-C_PetBattles = { IsInBattle = function() return false end }
+C_PetBattles = { IsInBattle = function() return false end, GetPVPMatchmakingInfo = function() end }
 
 -- { petID, speciesID, level, quality, health }
 local owned = {
@@ -16,11 +16,15 @@ local owned = {
     { "BattlePet-converting", 40, 25, 4, 1500, locked = true },
     { "BattlePet-usable", 40, 25, 3, 900 },
     { "BattlePet-barred", 50, 25, 4, 1500, revoked = true },
+    { "BattlePet-cub", 60, 1, 4, 100 },
+    { "BattlePet-grown", 70, 25, 4, 100 },
+    { "BattlePet-young", 70, 1, 4, 100 },
 }
 local function Owned(id)
     for _, pet in ipairs(owned) do if pet[1] == id then return pet end end
 end
 local collections = 0
+local loaded, chosen, lockedSlot = {}, {}, nil
 C_PetJournal = {
     GetOwnedPetIDs = function()
         collections = collections + 1
@@ -41,21 +45,31 @@ C_PetJournal = {
     PetIsLockedForConvert = function(id) return Owned(id).locked == true end,
     GetPetInfoByPetID = function(id)
         local pet = Owned(id)
-        if pet then return pet[2], nil, pet[3], nil, nil, nil, nil, "Species " .. pet[2], 1 end
+        if pet then return pet[2], nil, pet[3], 0, 100, 1, false, "Species " .. pet[2], 1, 1, nil, nil, nil, nil, true end
     end,
     GetPetInfoBySpeciesID = function(species) return "Species " .. species, 1 end,
-    GetPetAbilityList = function() return { 11, 12, 13, 21, 22, 23 } end,
-}
-local loaded = {}
-BattleBuddyLoadout = {
-    DropPet = function(slot, id) loaded[slot] = id; return true end,
-    ChooseAbility = function() return true end,
+    GetPetAbilityList = function() return { 11, 12, 13, 21, 22, 23 }, { 1, 2, 4, 10, 15, 20 } end,
+    IsJournalUnlocked = function() return true end,
+    SetPetLoadOutInfo = function(slot, id) loaded[slot], chosen[slot] = id, {} end,
+    GetPetLoadOutInfo = function(slot)
+        local picks = chosen[slot] or {}
+        return loaded[slot], picks[1], picks[2], picks[3], slot == lockedSlot
+    end,
+    SetAbility = function(slot, tier, ability) chosen[slot][tier] = ability end,
 }
 for _, file in ipairs({ "Compatibility", "Store", "Persistence", "Teams", "Script/Parser", "Script/Share", "TeamStrings",
     "Alternatives", "TeamMenus", "TeamsPanel" }) do
     dofile(root .. "/BattleBuddy/" .. file .. ".lua")
 end
-BattleBuddyScript.SetLoadedTeam = function() end
+local enterWorld
+CreateFrame = function()
+    return { RegisterEvent = function() end, SetScript = function(_, _, handler) enterWorld = handler end }
+end
+dofile(root .. "/BattleBuddy/Loadout.lua")
+enterWorld(nil, "PLAYER_ENTERING_WORLD")
+CreateFrame = nil
+local attached, afterLoads = nil, 0
+BattleBuddyScript.SetLoadedTeam = function(_, id) attached = id end
 local T, X, M, P = BattleBuddyTeams, BattleBuddyTeamStrings, BattleBuddyTeamMenus, BattleBuddyTeamsPanel
 local draft
 BattleBuddySaveTeamDialog = { Open = function(_, opts) draft = opts.draft; return true end }
@@ -79,7 +93,7 @@ local function Restore(store, text)
     return message
 end
 local function Load(store, name)
-    BattleBuddyDB, loaded = store, {}
+    BattleBuddyDB, loaded, chosen, attached = store, {}, {}, nil
     local ok, reason = P.Load(assert(T.FindByName(store, name), name).teamID)
     assert(ok, reason)
     return P.message
@@ -185,4 +199,66 @@ assert(T.CreateTeam(special, { name = "Special", pets = { 0, "random:3", "Battle
 Equal(Load(special, "Special"), "Missing pets: Species 10 (slot 1), Species 20 (slot 2), BattlePet-gone (slot 3)",
     "leveling, random and untagged slots take no substitute")
 Equal(next(loaded), nil)
+P.afterLoad = function() afterLoads = afterLoads + 1; return true end
+local function LoadsShort(store, name, expected)
+    local before = afterLoads
+    Equal(Load(store, name), expected, name)
+    Equal(attached, T.FindByName(store, name).teamID, name .. " script")
+    Equal(afterLoads, before + 1, name .. " afterLoad")
+end
+local function Picks(slot)
+    local picks = chosen[slot] or {}
+    return tostring(picks[1]) .. " " .. tostring(picks[2]) .. " " .. tostring(picks[3])
+end
+local full = { abilities = { 1, 1, 1 } }
+local function Tagged(species) return { speciesID = species, abilities = full.abilities } end
+
+local young = Store()
+assert(T.CreateTeam(young, { name = "Caged cub", pets = { "BattlePet-gone" }, tags = { Tagged(60) } }))
+LoadsShort(young, "Caged cub", "Missing abilities: Species 60 (slot 1)")
+Equal(loaded[1], "BattlePet-cub")
+Equal(Picks(1), "11 nil nil", "the abilities its level allows")
+assert(T.CreateTeam(young, { name = "Species cub", pets = { 60, 20 }, tags = { Tagged(60), Tagged(20) } }))
+LoadsShort(young, "Species cub", "Missing abilities: Species 60 (slot 1)")
+Equal(Picks(2), "11 12 13")
+
+lockedSlot = 1
+LoadsShort(young, "Species cub", "Missing pets: Species 60 (slot 1)")
+Equal(loaded[2], "BattlePet-only")
+lockedSlot = nil
+
+local imported = Store()
+Restore(imported, assert(X.ExportBackup(young)))
+Equal(T.FindByName(imported, "Species cub").pets[1], 60, "an under-level copy is not stored")
+Equal(T.FindByName(imported, "Species cub").pets[2], "BattlePet-only")
+LoadsShort(imported, "Species cub", "Missing abilities: Species 60 (slot 1)")
+Equal(loaded[1], "BattlePet-cub")
+
+draft = nil
+popup = M.Import(Store(), { dialog = function() end })
+assert(popup:Submit(assert(X.ExportTeam(young, T.FindByName(young, "Species cub").teamID))))
+Equal(draft.pets[1], 60, "single team draft with an under-level copy")
+
+local pair = Store()
+assert(T.CreateTeam(pair, { name = "Pair", pets = { 70, 70 }, tags = { Tagged(70), Tagged(70) } }))
+local copy = Store()
+Restore(copy, assert(X.ExportBackup(pair)))
+Equal(T.FindByName(copy, "Pair").pets[1], "BattlePet-grown")
+Equal(T.FindByName(copy, "Pair").pets[2], 70)
+LoadsShort(copy, "Pair", "Missing abilities: Species 70 (slot 2)")
+Equal(loaded[2], "BattlePet-young")
+
+local both = Store()
+assert(T.CreateTeam(both, { name = "Both", pets = { 60, 99 }, tags = { Tagged(60), Tagged(99) } }))
+LoadsShort(both, "Both", "Missing pets: Species 99 (slot 2); Missing abilities: Species 60 (slot 1)")
+
+-- A saved pet that is still owned keeps failing as before.
+local owner = Store()
+assert(T.CreateTeam(owner, { name = "Owned cub", pets = { "BattlePet-cub" }, tags = { Tagged(60) } }))
+BattleBuddyDB, loaded, chosen, attached = owner, {}, {}, nil
+local before = afterLoads
+Equal((P.Load(T.FindByName(owner, "Owned cub").teamID)), false)
+Equal(P.message, "This ability is not available at the pet's level.; This ability is not available at the pet's level.")
+Equal(attached, nil)
+Equal(afterLoads, before)
 print("team_restore_test: ok")

@@ -1,5 +1,6 @@
 local root = (... or ".")
 InCombatLockdown = function() return false end
+BATTLE_PET_NAME_3 = "Flying"
 issecretvalue = function() return false end
 canaccessvalue = function() return true end
 C_PetBattles = { IsInBattle = function() return false end, GetPVPMatchmakingInfo = function() end }
@@ -211,9 +212,26 @@ Equal(T.FindByName(caged, "Caged").pets[1], "BattlePet-gone", "loading must not 
 local special = Store()
 assert(T.CreateTeam(special, { name = "Special", pets = { 0, "random:3", "BattlePet-gone" },
     tags = { { speciesID = 10 }, { speciesID = 20 }, {} } }))
-Equal(Load(special, "Special"), "Missing pets: Species 10 (slot 1), Species 20 (slot 2), BattlePet-gone (slot 3)",
-    "leveling, random and untagged slots take no substitute")
+local unfillable = "BattleBuddy does not fill these slots yet: "
+Equal(Load(special, "Special"), "Missing pets: BattlePet-gone (slot 3); " .. unfillable
+    .. "leveling pet (slot 1), random Flying pet (slot 2)", "leveling, random and untagged slots take no substitute")
 Equal(next(loaded), nil)
+
+local queued = Store()
+assert(T.CreateTeam(queued, { name = "Queued", pets = { "BattlePet-best", 0, "random:3" },
+    tags = { { speciesID = 10 }, {}, {} }, script = "standby" }))
+assert(T.CreateTeam(queued, { name = "Any", pets = { "random:0", "ignored", "empty" }, tags = { {}, {}, {} } }))
+local requeued = Store()
+message = Restore(requeued, assert(X.ExportBackup(queued)))
+assert(message:find("0 unresolved pets", 1, true), message)
+Equal(Load(requeued, "Queued", { nil, "BattlePet-only", "BattlePet-third" }),
+    unfillable .. "leveling pet (slot 2), random Flying pet (slot 3)", "restored leveling and random slots")
+Equal(attached, T.FindByName(requeued, "Queued").teamID, "script of a team with leveling slots")
+Equal(loaded[2], "BattlePet-only", "a leveling slot keeps its pet")
+Equal(loaded[3], "BattlePet-third", "a random slot keeps its pet")
+Equal(T.FindByName(requeued, "Queued").pets[2], 0, "stored leveling slot")
+Equal(T.FindByName(requeued, "Queued").pets[3], "random:3", "stored random slot")
+Equal(Load(requeued, "Any"), unfillable .. "random pet (slot 1)", "a random slot of any family")
 P.afterLoad = function() afterLoads = afterLoads + 1; return true end
 local function LoadsShort(store, name, expected)
     local before = afterLoads
@@ -292,7 +310,8 @@ local function Saved(pets)
     return store
 end
 for _, left in ipairs({ "ignored", "empty", 0, "random:3" }) do
-    local second = (left == 0 or left == "random:3") and ", " .. left .. " (slot 2)" or ""
+    local name = left == 0 and "leveling pet" or left == "random:3" and "random Flying pet"
+    local second = name and "; " .. unfillable .. name .. " (slot 2)" or ""
     Equal(Load(Saved({ "BattlePet-gone", left }), "Kept", { X1, solo }),
         "Missing pets: Species 90 (slot 1)" .. second, "stand-in beside " .. left)
     Slots(X1, solo, nil, "beside " .. left)
@@ -312,6 +331,35 @@ Slots(solo, X1, nil, "filled slot")
 Equal(Load(Saved({ "BattlePet-only", 90, "ignored" }), "Kept", { solo, "BattlePet-grown", "BattlePet-only" }),
     "Missing pets: Species 90 (slot 2)", "a pet moved into an ignored slot")
 Slots("BattlePet-only", "BattlePet-grown", solo, "moved into ignored")
+
+-- A load that fails anyway takes no stand-in.
+local function Fails(pets, abilities, expected, what)
+    local store, tags = Store(), {}
+    for i, pet in ipairs(pets) do
+        tags[i] = pet == "BattlePet-gone" and { speciesID = 90 } or abilities[i] or {}
+    end
+    local team = assert(T.CreateTeam(store, { name = "Fails", pets = pets, tags = tags }))
+    BattleBuddyDB, loaded, chosen, attached = store, { nil, solo }, {}, "previous"
+    Equal((P.Load(team.teamID)), false, what)
+    Equal(P.message, expected, what .. " message")
+end
+local absent = "; Missing pets: Species 90 (slot 1)"
+Fails({ "BattlePet-gone", "BattlePet-barred", "ignored" }, {},
+    "This pet is unavailable for battles." .. absent, "revoked saved pet")
+Slots(nil, solo, nil, "revoked saved pet")
+Equal(attached, "previous", "revoked saved pet script")
+lockedSlot = 3
+Fails({ "BattlePet-gone", "ignored", "BattlePet-best" }, {},
+    "This battle pet slot is locked or unavailable." .. absent, "locked slot")
+Slots(nil, solo, nil, "locked slot")
+Equal(attached, "previous", "locked slot script")
+lockedSlot = nil
+Fails({ "BattlePet-gone", "ignored", "BattlePet-cub" }, { [3] = Tagged(60) },
+    "This ability is not available at the pet's level.; This ability is not available at the pet's level." .. absent,
+    "missing saved ability")
+Slots(nil, solo, "BattlePet-cub", "missing saved ability")
+Fails({ 0, "BattlePet-barred", "ignored" }, {}, "This pet is unavailable for battles.; " .. unfillable
+    .. "leveling pet (slot 1)", "failing load with a leveling slot")
 
 BattleBuddyConfig = { GetSetting = function(key) return key == "loadHealthiestPets" end }
 dofile(root .. "/BattleBuddy/HealthiestPets.lua")

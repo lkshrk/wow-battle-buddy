@@ -87,6 +87,8 @@ class UiSimScriptTest(unittest.TestCase):
         words = self.calls()[0].split()
         self.assertIn("--ro-bind /usr /usr", " ".join(words))
         links = [(words[i + 1], words[i + 2]) for i, word in enumerate(words) if word == "--symlink"]
+        # An absolute target would be looked up on this host instead of inside the replayed layout.
+        self.assertEqual([target for target, _ in links if target.startswith("/")], [], "absolute link targets")
         for name, layout in LAYOUTS.items():
             with self.subTest(name):
                 root = self.tmp / name.split()[0]

@@ -73,7 +73,9 @@ local routes = {
     end,
     -- The simulator reports these itself; the run relies on that.
     function()
-        OpenMenu(function(root) root:CreateButton("click", Boom("menu-click")) end)
+        -- _G.MenuUtil goes past the guard, which would otherwise log the click itself.
+        _G.MenuUtil.CreateContextMenu(UIParent, function(_, root) root:CreateButton("click", Boom("menu-click")) end)
+        K.Pump()
         K.Button(_G.Menu.GetManager():GetOpenMenu(), "click"):Click()
         K.Pump()
     end,

@@ -14,13 +14,14 @@ python=(tests/*_test.py)
 (( ${#lua[@]} )) || { echo "test.sh: no tests/*_test.lua found" >&2; exit 1; }
 (( ${#python[@]} )) || { echo "test.sh: no tests/*_test.py found" >&2; exit 1; }
 
-# The UI simulator is Linux only, and so are the tests that run its script.
+# scripts/ui-sim.sh is Linux only, and so are the tests that run it.
 linux_only=(tests/ui_sim_script_test.py)
 for t in "${linux_only[@]}"; do
     [[ -f "$t" ]] || { echo "test.sh: $t is listed as Linux only but does not exist" >&2; exit 1; }
 done
+system="$(uname -s)" && [[ -n "$system" ]] || { echo "test.sh: uname -s failed, cannot tell which system this is" >&2; exit 1; }
 left_out=0
-if [[ "$(uname -s)" != Linux ]]; then
+if [[ "$system" != Linux ]]; then
     kept=()
     for t in "${python[@]}"; do
         case " ${linux_only[*]} " in

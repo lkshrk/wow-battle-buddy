@@ -21,9 +21,9 @@ class TestRunnerTest(unittest.TestCase):
         for name in FILES:
             (self.project / name).write_text("")
 
-    def run_on(self, system):
+    def run_on(self, system, body=None):
         uname = self.project / "bin" / "uname"
-        uname.write_text("#!/bin/sh\necho %s\n" % system)
+        uname.write_text("#!/bin/sh\n%s\n" % (body if body is not None else "echo " + system))
         uname.chmod(0o755)
         env = dict(os.environ, PATH="%s:%s" % (uname.parent, os.environ["PATH"]))
         result = subprocess.run(["bash", str(self.project / "scripts" / "test.sh")], env=env, capture_output=True, text=True)
@@ -40,6 +40,14 @@ class TestRunnerTest(unittest.TestCase):
         self.assertEqual((status, ran), (0, sorted(set(FILES) - {LINUX_ONLY})), output)
         self.assertIn("test.sh: not Linux, left out %s\n" % LINUX_ONLY, output)
         self.assertIn("1 left out", output)
+
+    def test_an_unknown_system_fails_instead_of_leaving_tests_out(self):
+        for body in ("exit 1", "exit 0", "echo", "echo Linux; exit 1"):
+            with self.subTest(body):
+                status, ran, output = self.run_on(None, body)
+                self.assertNotEqual(status, 0, output)
+                self.assertNotIn("left out", output)
+                self.assertIn("cannot tell which system this is", output)
 
     def test_a_failing_test_still_fails_on_another_system(self):
         (self.project / "tests" / "b_test.py").write_text("raise SystemExit(1)\n")

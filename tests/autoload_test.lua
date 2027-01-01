@@ -80,6 +80,40 @@ units.target = 101
 Frames.Fire(detectionFrame, "OnEvent", "PLAYER_TARGET_CHANGED")
 assert(#loads == 1 and loaded == first.teamID and not A.prompt and opens == 0)
 reset()
+local other = team("Other", 999)
+units.target = 101
+A.OnObservation()
+units.target = nil
+A.OnObservation()
+units.target = 101
+A.OnObservation()
+assert(#loads == 1, "its team is still loaded")
+BattleBuddyScript.SetLoadedTeam(BattleBuddyDB, other.teamID)
+A.OnObservation()
+assert(#loads == 1 and loaded == other.teamID, "a team picked by hand stays while the target does")
+assert(T.EditTeam(BattleBuddyDB, other.teamID, { notes = "edited" }))
+A.OnObservation()
+assert(#loads == 1 and loaded == other.teamID, "editing a team loads nothing")
+reset()
+units.target = 104
+A.OnObservation()
+local saved = team("Saved for the target", 104)
+A.OnObservation()
+assert(#loads == 0, "saving a team for the target loads nothing")
+assert(T.DeleteTeam(BattleBuddyDB, saved.teamID, true) and T.DeleteTeam(BattleBuddyDB, other.teamID, true))
+reset()
+local load, attempts = BattleBuddyTeamsPanel.Load, 0
+BattleBuddyTeamsPanel.Load = function() attempts = attempts + 1; return nil end
+units.target = 101
+for _ = 1, 3 do A.OnObservation() end
+assert(attempts == 1, "a failed load is not repeated")
+units.target = nil
+A.OnObservation()
+units.target = 101
+A.OnObservation()
+assert(attempts == 2, "targeting again retries")
+BattleBuddyTeamsPanel.Load = load
+reset()
 set("onTarget", "none")
 assert(BattleBuddyConfig.GetSetting("onMouseover") == "none")
 assert(BattleBuddyConfig.GetSetting("onSoftInteract") == "none")

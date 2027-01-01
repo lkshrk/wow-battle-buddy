@@ -1,0 +1,123 @@
+local K = BBSim
+local rows
+
+local function N(v) return type(v) == "number" and string.format("%.1f", v) or "-" end
+local function S(v) return (tostring(v or ""):gsub("[\t\r\n]", " ")) end
+
+local function Rect(o)
+    local l, b, w, h = o:GetRect()
+    if not l then return end
+    local s = o:GetEffectiveScale()
+    return l * s, b * s, w * s, h * s
+end
+
+local function Add(...)
+    local n, cells = select("#", ...), { ... }
+    for i = 1, n do cells[i] = tostring(cells[i]) end
+    rows[#rows + 1] = table.concat(cells, "\t")
+end
+
+local function Region(r, parent, clip, alpha)
+    local l, b, w, h = Rect(r)
+    if r:GetObjectType() == "FontString" then
+        local text = r:GetText()
+        if not text or text == "" then return end
+        local _, size = r:GetFont()
+        Add(0, parent, clip, "T", r:GetJustifyH(), N(l), N(b), N(w), N(h), N(r:GetAlpha() * alpha), S(text), N(r:GetStringWidth()),
+            N(r:GetUnboundedStringWidth()), N(r:GetStringHeight()), N(size))
+    elseif r:GetObjectType() == "Texture" then
+        local _, _, _, a = r:GetVertexColor()
+        Add(0, parent, clip, "X", r:GetDrawLayer(), N(l), N(b), N(w), N(h), N((a or 1) * r:GetAlpha() * alpha), S(r:GetAtlas() or r:GetTexture()))
+    end
+end
+
+local id
+local function Walk(f, parent, clip)
+    if not f:IsVisible() then return end
+    id = id + 1
+    local me, l, b, w, h = id, Rect(f)
+    if f:DoesClipChildren() or f:GetObjectType() == "ScrollFrame" then clip = me end
+    Add(me, parent, clip, "F", f:GetObjectType(), N(l), N(b), N(w), N(h), N(f:GetEffectiveAlpha()), S(f:GetName()))
+    for _, r in ipairs({ f:GetRegions() }) do
+        if r:IsVisible() then Region(r, me, clip, f:GetEffectiveAlpha()) end
+    end
+    for _, child in ipairs({ f:GetChildren() }) do Walk(child, me, clip) end
+end
+
+--- Hands the layout of the given windows to scripts/ui-sim-lint.py.
+local function Dump(windows)
+    rows, id = {}, 0
+    for _, window in ipairs(windows) do Walk(window, 0, 0) end
+    local err = K.Errors()
+    if err ~= "" then Add(0, 0, 0, "E", S(err)) end
+    -- print never reaches the simulator's output; the dumped tree does.
+    local out = CreateFrame("Frame", "BBOUT", UIParent)
+    out:SetSize(1, 1)
+    out:SetPoint("BOTTOMLEFT", -5000, -5000)
+    for _, row in ipairs(rows) do out:CreateFontString(nil, "OVERLAY", "GameFontNormal"):SetText(row) end
+end
+
+-- Made-up teams, so the pictures show filled rows.
+local function Sample()
+    K.OpenJournal()
+    K.FillSlots("Mechanical Squirrel", "Anubisath Idol", "Iron Starlette")
+    local group = BattleBuddyTeams.CreateGroup(BattleBuddyDB, { name = "Family battles", isExpanded = true })
+    K.Team("Squirrel opener", { "Mechanical Squirrel", "Anubisath Idol", "Iron Starlette" },
+        { groupID = group.groupID, script = "standby", winrecord = { wins = 8, losses = 1, draws = 0 } })
+    K.Team("Dragon breaker", { "Sprite Darter Hatchling", "Xu-Fu, Cub of Xuen", "Clockwork Gnome" },
+        { groupID = group.groupID, notes = "Swap on round three", winrecord = { wins = 2, losses = 3, draws = 0 } })
+    K.Team("Leveling trio", { "Cat", "Bombay Cat", "Lil' Ragnaros" }, { favorite = true })
+    K.TeamRow("Leveling trio", "Favorite Teams")
+    K.TeamRow("Squirrel opener"):Click()
+    K.Pump(1)
+end
+
+local function Windows()
+    local found = {}
+    local function Take(frame)
+        if frame and frame:IsShown() then found[#found + 1] = frame end
+    end
+    Take(CollectionsJournal)
+    Take(BattleBuddySaveTeamDialog.frame)
+    Take(BattleBuddyAutoLoad.frame)
+    Take(BattleBuddyBattlePanel.preview)
+    Take(BattleBuddyBattleStats.preview)
+    Take(BattleBuddyEnemyAbilities.preview)
+    return found
+end
+
+local function Alone(windows)
+    local keep = {}
+    for _, window in ipairs(windows) do keep[window] = true end
+    -- A hidden parent also hides a window whose own fade-in sets its alpha again.
+    local hidden = CreateFrame("Frame")
+    hidden:Hide()
+    for _, child in ipairs({ UIParent:GetChildren() }) do
+        if not keep[child] then
+            child:SetParent(hidden)
+            child:Hide()
+            child:SetAlpha(0)
+        end
+    end
+end
+
+function K.Shot(view)
+    if view == "journal" then
+        Sample()
+    else
+        SlashCmdList.BATTLEBUDDY("dev on")
+        local known = false
+        for _, name in ipairs(BattleBuddyDev.Views()) do known = known or name == view end
+        K.True(known, "no view named " .. view)
+        SlashCmdList.BATTLEBUDDY("dev " .. view)
+        K.Pump(1)
+    end
+    local windows = Windows()
+    K.True(#windows > 0, view .. " showed no window")
+    Alone(windows)
+    K.Pump()
+    -- BattleBuddy's window is larger than the journal holding it, so its parts are the bounds the lint checks.
+    local window = BattleBuddyWindow.IsActive() and BattleBuddyWindow.frame
+    if window then windows = { window.title, window.toolbar, window.canvas, window.bottom, window.tabs } end
+    Dump(windows)
+end

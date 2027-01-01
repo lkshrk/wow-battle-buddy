@@ -1,0 +1,271 @@
+local K = BBSim
+
+local function Teams() return BattleBuddyTeams.ListTeams(BattleBuddyDB) end
+
+local function Named(name)
+    for _, team in ipairs(Teams()) do
+        if team.name == name then return team end
+    end
+end
+
+local function SaveDialog()
+    local frame = BattleBuddySaveTeamDialog.frame
+    K.True(frame and frame:IsVisible(), "the Save Team dialog is not open")
+    return frame
+end
+
+--- The import, export, rename and delete dialog.
+local function TextDialog()
+    for _, child in ipairs({ UIParent:GetChildren() }) do
+        if child.accept and child.edit and child:IsShown() then return child end
+    end
+    error("no text dialog is open", 2)
+end
+
+local function Accept(text)
+    local dialog = TextDialog()
+    if text then dialog.edit:SetText(text) end
+    dialog.accept:Click()
+    K.Pump()
+end
+
+local function Open()
+    local frame = K.Open("teams")
+    K.Later(function()
+        BattleBuddySaveTeamDialog.Close()
+        for _, child in ipairs({ UIParent:GetChildren() }) do
+            if child.accept and child.edit then child:Hide() end
+        end
+        Menu.GetManager():CloseMenus()
+        BattleBuddyTeamsPanel.frame.search:SetText("")
+        K.ForgetTeams()
+    end)
+    return frame
+end
+
+local function MenuOf(name, choice)
+    local row = K.TeamRow(name)
+    K.True(row, "no row for " .. name)
+    row:Click("RightButton")
+    K.Pump()
+    K.Choose(choice)
+end
+
+K.Test("Save As stores the loaded pets as a team and lists it", function()
+    local frame = Open()
+    K.FillSlots("Mechanical Squirrel", "Anubisath Idol", "Cat")
+    frame.bottom.saveAs:Click()
+    K.Pump()
+    local dialog = SaveDialog()
+    K.Type(dialog.name, "Sim Team")
+    dialog.save:Click()
+    K.Pump()
+    K.True(not dialog:IsShown(), "the dialog stayed open")
+    local team = Named("Sim Team")
+    K.True(team, "no team was saved")
+    for slot = 1, 3 do K.Equal(K.Slot(slot), team.pets[slot], "pet " .. slot) end
+    local row = K.TeamRow("Sim Team")
+    K.True(row and row:IsVisible(), "the team is not listed")
+    K.True(row.pets[1]:GetTexture(), "the row shows no pet icons")
+    K.True(row:GetLeft() >= frame.panel:GetLeft() and row:GetRight() <= frame.panel:GetRight(), "the row leaves the panel")
+end)
+
+K.Test("clicking a team loads it, Save stores the changed loadout", function()
+    local frame = Open()
+    local team = K.Team("Loader", { "Iron Starlette", "Clockwork Gnome", "Cat" })
+    K.FillSlots("Mechanical Squirrel", "Anubisath Idol", "Bombay Cat")
+    K.True(not frame.bottom.save:IsEnabled(), "Save is offered with no team loaded")
+    K.TeamRow("Loader"):Click()
+    K.Pump()
+    K.Equal(team.pets[1], K.Slot(1), "the first slot")
+    K.Equal(team.pets[2], K.Slot(2), "the second slot")
+    K.Equal(team.pets[3], K.Slot(3), "the third slot")
+    K.Sees(frame.team, "Loader", "the team name bar")
+    K.True(frame.bottom.save:IsEnabled(), "Save is not offered")
+    K.FillSlots("Mechanical Squirrel")
+    frame.bottom.save:Click()
+    K.Pump()
+    local dialog = SaveDialog()
+    dialog.save:Click()
+    K.Pump()
+    K.True(dialog.confirm:IsShown(), "saving a changed loadout did not ask")
+    dialog.confirm.overwrite:Click()
+    K.Pump()
+    K.Equal(K.Pet("Mechanical Squirrel"), Named("Loader").pets[1], "the stored first pet")
+end)
+
+K.Test("a taken name asks before overwriting and can keep both", function()
+    local frame = Open()
+    K.Team("Taken", { "Cat" })
+    K.FillSlots("Iron Starlette")
+    frame.bottom.saveAs:Click()
+    K.Pump()
+    local dialog = SaveDialog()
+    K.Type(dialog.name, "Taken")
+    K.Sees(dialog, "A team with this name exists.", "the dialog")
+    dialog.save:Click()
+    K.Pump()
+    K.True(dialog.confirm:IsShown(), "no question about the taken name")
+    dialog.confirm.copy:Click()
+    K.Pump()
+    K.Equal(2, #Teams(), "teams after keeping both")
+    K.Equal(K.Pet("Cat"), Named("Taken").pets[1], "the first team's pet")
+end)
+
+K.Test("the dialog stores targets, preferences, wins and a script", function()
+    local frame = Open()
+    K.FillSlots("Mechanical Squirrel")
+    frame.bottom.saveAs:Click()
+    K.Pump()
+    local dialog = SaveDialog()
+    K.Type(dialog.name, "Full")
+
+    dialog.tabs.Targets:Click()
+    local draft = BattleBuddySaveTeamDialog.draft
+    for wanted = 1, 2 do
+        dialog.add:Click()
+        for _, row in ipairs(dialog.targetRows) do
+            if #draft.targets < wanted and row:IsShown() and row:IsEnabled() then
+                row:Click()
+                K.Pump()
+                if #draft.targets < wanted then
+                    -- A header folds its group and a second click unfolds it; a chosen target closes the picker.
+                    if BattleBuddySaveTeamDialog.picking then row:Click() else dialog.add:Click() end
+                end
+            end
+        end
+        K.Equal(wanted, #draft.targets, "targets added")
+    end
+    K.True(not BattleBuddySaveTeamDialog.picking, "choosing a target left the picker open")
+    dialog.add:Click()
+    dialog.pickerCancel:Click()
+    local first = draft.targets[1]
+    dialog.targetRows[1]:Click()
+    dialog.down:Click()
+    K.Equal(first, draft.targets[2], "the moved target")
+    dialog.up:Click()
+    dialog.delete:Click()
+    K.Equal(1, #draft.targets, "targets after Delete")
+
+    dialog.tabs.Preferences:Click()
+    K.Type(dialog.preferences.minXP, "10")
+    K.Type(dialog.preferences.maxXP, "5")
+    K.True(not dialog.save:IsEnabled(), "Save accepts a minimum above the maximum")
+    K.Type(dialog.preferences.maxXP, "20")
+    dialog.allow:Click()
+    dialog.types[3]:Click()
+
+    dialog.tabs.Wins:Click()
+    K.Type(dialog.wins.wins, "3")
+    K.Type(dialog.wins.losses, "1")
+    K.Sees(dialog, "Win Rate: 75.0%", "the wins tab")
+
+    dialog.tabs.Script:Click()
+    K.Type(dialog.scriptEditor, "nonsense(")
+    dialog.scriptValidate:Click()
+    K.Sees(dialog, "Line 1:", "the script tab")
+    K.Type(dialog.scriptEditor, "standby")
+    dialog.scriptValidate:Click()
+    K.Sees(dialog, "Script is valid.", "the script tab")
+    dialog.scriptExport:Click()
+    K.True(dialog.scriptShare:GetText() ~= "", "no share string")
+    dialog.scriptBack:Click()
+
+    dialog.save:Click()
+    K.Pump()
+    local team = Named("Full")
+    K.True(team, "the team was not saved: " .. K.Texts(dialog))
+    K.Equal(10, team.preferences.minXP, "minimum level")
+    K.Equal(true, team.preferences.allowMM, "allow Magic or Mechanical")
+    K.Equal(3, team.preferences.expectedDD, "expected damage")
+    K.Equal(20, team.preferences.maxXP, "maximum level")
+    K.Equal(3, team.winrecord.wins, "wins")
+    K.Equal(1, team.winrecord.losses, "losses")
+    K.Equal("standby", team.script, "the script")
+    K.Equal(1, #team.targets, "stored targets")
+
+    local row = K.TeamRow("Full")
+    K.Sees(row, "75%", "the team's row")
+    K.True(row.script:IsShown() and row.target:IsShown(), "the row marks neither script nor target")
+    row.script:Click()
+    K.Pump()
+    K.Equal("Script", BattleBuddySaveTeamDialog.tab, "the tab the script button opens")
+    SaveDialog().tabs.Team:Click()
+    SaveDialog().cancel:Click()
+    K.True(not dialog:IsShown(), "Cancel left the dialog open")
+end)
+
+K.Test("the teams search shows matching teams only", function()
+    Open()
+    K.Team("Alpha", { "Cat" })
+    K.Team("Beta", { "Iron Starlette" })
+    local search = BattleBuddyTeamsPanel.frame.search
+    K.Type(search, "alp")
+    K.True(K.TeamRow("Alpha", false), "Alpha is not found")
+    K.True(not K.TeamRow("Beta", false), "Beta passed the search")
+    K.Type(search, "starlette")
+    K.True(K.TeamRow("Beta", false), "a pet name does not find its team")
+    K.Type(search, "")
+end)
+
+K.Test("the team menu renames, favours, duplicates and deletes", function()
+    Open()
+    K.Team("Old name", { "Cat" })
+    MenuOf("Old name", "Rename Team")
+    Accept("New name")
+    K.True(Named("New name"), "the team was not renamed")
+    MenuOf("New name", "Set Favorite")
+    K.Equal(true, Named("New name").favorite, "favourite")
+    K.True(K.TeamRow("New name", "Favorite Teams").favorite:IsShown(), "the row has no star")
+    MenuOf("New name", "Duplicate Team")
+    K.Equal(2, #Teams(), "teams after Duplicate")
+    MenuOf("New name", "Set Notes")
+    Accept("Watch the second round")
+    K.Equal("Watch the second round", Named("New name").notes, "notes")
+    MenuOf("New name", "Delete Team")
+    Accept()
+    K.True(not Named("New name"), "the team was not deleted")
+    K.Equal(1, #Teams(), "teams after Delete")
+end)
+
+K.Test("the menus create and delete a group", function()
+    Open()
+    local panel = BattleBuddyTeamsPanel.frame
+    panel.menu:Click()
+    K.Pump()
+    K.Choose("Create New Group")
+    Accept("Sim group")
+    local row = K.TeamRow("Sim group", false)
+    K.True(row, "the group is not listed")
+    row:Click("RightButton")
+    K.Pump()
+    K.Choose("Delete Group")
+    Accept()
+    K.True(not K.TeamRow("Sim group", false), "the group stayed")
+    panel.all:Click()
+    K.Pump()
+    K.True(#K.Rows(panel.scrollBox) >= 4, "All did not open the groups")
+end)
+
+K.Test("exported teams come back through the import button", function()
+    local frame = Open()
+    K.Team("Round trip", { "Cat", "Iron Starlette", "Clockwork Gnome" })
+    K.Team("Second", { "Anubisath Idol" })
+    BattleBuddyTeamsPanel.frame.menu:Click()
+    K.Pump()
+    K.Choose("Backup All Teams")
+    local backup = TextDialog().edit:GetText()
+    K.True(backup:find("Round trip", 1, true), "the backup lacks the team")
+    TextDialog():Hide()
+    K.ForgetTeams()
+    for _, button in ipairs(frame.toolbar.buttons) do
+        if button.key == "import" then button:Click() end
+    end
+    K.Pump()
+    Accept(backup)
+    K.Equal("Import 2 teams", TextDialog().accept:GetText(), "the button after the preview")
+    Accept()
+    K.True(Named("Round trip") and Named("Second"), "the teams did not come back")
+    local species = C_PetJournal.GetPetInfoByPetID(K.Pet("Iron Starlette"))
+    K.Equal(species, Named("Round trip").tags[2].speciesID, "the second pet's species")
+end)

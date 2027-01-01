@@ -73,14 +73,42 @@ jobs:
             exit 1
           fi
 
+  ui-sim:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Lua 5.1, rsync and the simulator's libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends lua5.1 rsync fonts-dejavu-core libasound2t64 libbrotli1 libicu78
+      - name: Cache the simulator
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/battlebuddy/ui-sim/home
+            ~/.cache/battlebuddy/ui-sim/wow-ui-sim-*
+          key: ui-sim-${{ hashFiles('scripts/ui-sim.sh') }}
+      - name: Set up the simulator
+        run: scripts/ui-sim.sh setup
+      - name: Test in the simulated client
+        run: scripts/ui-sim.sh test
+
   package:
-    needs: check
+    needs: [check, ui-sim]
+    # A skipped job counts as passed for a required check, so this one runs and fails instead.
+    if: ${{ always() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     outputs:
       commit: ${{ steps.zip.outputs.commit }}
       sha256: ${{ steps.zip.outputs.sha256 }}
     steps:
+      - name: Require the earlier jobs
+        if: needs.check.result != 'success' || needs.ui-sim.result != 'success'
+        run: |
+          echo "::error::check or ui-sim did not pass, so nothing is packaged."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -122,7 +150,7 @@ jobs:
           retention-days: 30
 
   release:
-    needs: [check, package]
+    needs: [check, ui-sim, package]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-26.04
     timeout-minutes: 10

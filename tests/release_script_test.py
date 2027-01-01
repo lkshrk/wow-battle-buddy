@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "support"))
 import kit  # noqa: E402
 
 SCRIPT = str(kit.ROOT / "scripts" / "release.sh")
+NOTES = str(kit.ROOT / "scripts" / "release-notes.py")
 PASSED = ["completed success 7"]
 FAKE_GH = """#!/usr/bin/env bash
 echo "$*" >> "$GH_LOG"
@@ -32,6 +33,7 @@ class ReleaseScriptTest(unittest.TestCase):
         kit.commit(self.work, "one")
         kit.git(self.work, "tag", "v1.2.3")
         kit.git(self.work, "push", "-q", "origin", "main", "v1.2.3")
+        (self.work / "CHANGELOG.md").write_text("# What's new\n", encoding="utf-8")
         self.head = kit.commit(self.work, "two")
         kit.executable(self.tmp / "tools" / "gh", FAKE_GH)
 
@@ -52,6 +54,17 @@ class ReleaseScriptTest(unittest.TestCase):
             ["bash", SCRIPT, arg], cwd=self.work, env=env, input=confirm + "\n",
             capture_output=True, text=True, timeout=60,
         )
+
+    def write_notes(self):
+        subprocess.run([sys.executable, "-I", NOTES], cwd=self.work, env=kit.env(), check=True, capture_output=True)
+        self.head = kit.commit(self.work, "docs: changelog")
+
+    def assert_stale(self, result):
+        before = kit.git(self.work, "rev-parse", "v1.2.3^{commit}")
+        self.assert_no_tag(result, "commit CHANGELOG.md for the changes since v1.2.3")
+        self.assertIn("CHANGELOG.md is stale", result.stdout)
+        self.assertEqual(kit.git(self.origin, "rev-parse", "main"), before)
+        self.assertFalse((self.tmp / "gh.log").exists())
 
     def tags(self, repo):
         return kit.git(repo, "tag", "-l").split()
@@ -101,6 +114,29 @@ class ReleaseScriptTest(unittest.TestCase):
 
     def test_existing_tag_is_refused(self):
         self.assert_no_tag(self.release("v1.2.3"), "already exists")
+
+    def test_stale_changelog_stops_before_anything_is_pushed(self):
+        kit.commit(self.work, "feat: new\n\n- New.")
+        self.assert_stale(self.release())
+
+    def test_regenerated_changelog_is_released(self):
+        kit.commit(self.work, "feat: new\n\n- New.")
+        self.write_notes()
+        self.assert_tagged(self.release(), "v1.2.4")
+
+    def test_release_tag_only_on_origin_still_counts(self):
+        kit.git(self.work, "tag", "-d", "v1.2.3")
+        kit.commit(self.work, "feat: new\n\n- New.")
+        self.assert_stale(self.release())
+
+    def test_first_release_keeps_the_handwritten_changelog(self):
+        kit.git(self.work, "push", "-q", "origin", ":refs/tags/v1.2.3")
+        kit.git(self.work, "tag", "-d", "v1.2.3")
+        (self.work / "CHANGELOG.md").write_text("by hand\n", encoding="utf-8")
+        self.head = kit.commit(self.work, "feat: first\n\n- First.")
+        result = self.release("minor")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.tags(self.origin), ["v0.1.0"])
 
     def test_other_branch_is_refused(self):
         kit.git(self.work, "checkout", "-q", "-b", "side")

@@ -23,10 +23,19 @@ SOURCE = {
 }
 
 
+CHANGELOG = "# What's new\n"
+
+
+def packaged(name, text, version):
+    # The packager writes CRLF into text files and leaves LICENSE alone.
+    if name.endswith((".lua", ".md", ".toc", ".xml")):
+        return text.replace("@project-version@", version).replace("\n", "\r\n")
+    return text
+
+
 def good_entries(version=VERSION):
-    entries = {"BattleBuddy/" + name: text.replace("@project-version@", version) for name, text in SOURCE.items()}
-    entries["BattleBuddy/CHANGELOG.md"] = "# What's new\n"
-    return entries
+    files = dict(SOURCE, **{"CHANGELOG.md": CHANGELOG})
+    return {"BattleBuddy/" + name: packaged(name, text, version) for name, text in files.items()}
 
 
 class CheckPackageTest(unittest.TestCase):
@@ -39,6 +48,7 @@ class CheckPackageTest(unittest.TestCase):
             path = self.source / "BattleBuddy" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
+        (self.source / "CHANGELOG.md").write_text(CHANGELOG, encoding="utf-8")
         kit.git(self.source, "init", "-q")
         kit.git(self.source, "add", "-A")
 
@@ -99,6 +109,25 @@ class CheckPackageTest(unittest.TestCase):
                 del entries["BattleBuddy/" + name]
                 self.assert_rejected(self.zip(entries), "missing licence: " + name)
                 kit.git(self.source, "add", "-A")
+
+    def test_changed_contents_are_rejected(self):
+        toc = packaged("BattleBuddy.toc", SOURCE["BattleBuddy.toc"], VERSION)
+        cases = {
+            "emptied Lua": ("A.lua", ""),
+            "garbage Lua": ("Script/B.lua", "\x00garbage("),
+            "TOC cut to one entry": ("BattleBuddy.toc", toc.replace("Script\\B.lua\r\n", "")),
+            "other Interface": ("BattleBuddy.toc", toc.replace("120100", "11508")),
+            "other bindings": ("Bindings.xml", "<Bindings></Bindings>\r\n"),
+            "other changelog": ("CHANGELOG.md", "# Old news\r\n"),
+            "other licence": ("LICENSE", "another license\n"),
+            "rewritten licence": ("LICENSE", "license\r\n"),
+        }
+        for case, (name, text) in cases.items():
+            with self.subTest(case=case):
+                entries = good_entries()
+                self.assertNotEqual(entries["BattleBuddy/" + name], text)
+                entries["BattleBuddy/" + name] = text
+                self.assert_rejected(self.zip(entries), "content differs from the source: " + name)
 
     def test_dev_files_are_rejected(self):
         for extra in ("BattleBuddy/tests/a_test.lua", "BattleBuddy/.luacheckrc", "BattleBuddy/AGENTS.md"):

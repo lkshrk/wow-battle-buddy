@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# release.sh - tag a new BattleBuddy release and push its tag once CI has passed main.
-# Usage: ./scripts/release.sh major|minor|patch|vX.Y.Z
-# The branch goes first: when CI fails there is no tag, so the version can be used again.
+# Usage: scripts/release.sh major|minor|patch|vX.Y.Z
 set -euo pipefail
 
 usage() {
@@ -34,7 +32,7 @@ ensure_release_branch_current() {
 }
 
 verify_release_branch_still_current() {
-  git fetch origin "$BRANCH"
+  git fetch --tags origin "$BRANCH"
   if ! git merge-base --is-ancestor "refs/remotes/origin/${BRANCH}" HEAD; then
     echo "Error: origin/${BRANCH} changed while preparing the release." >&2
     echo "Pull/rebase, rerun the release script, and create the tag from the updated branch." >&2
@@ -88,6 +86,7 @@ wait_for_ci() {
 }
 
 command -v gh >/dev/null || { echo "Error: gh is needed to wait for CI." >&2; exit 1; }
+command -v python3 >/dev/null || { echo "Error: python3 is needed to check CHANGELOG.md." >&2; exit 1; }
 
 ensure_release_branch_current
 commit_remaining_changes
@@ -95,7 +94,13 @@ commit_remaining_changes
 # Re-check origin before tagging so concurrent updates fail without leaving an unpushable tag.
 verify_release_branch_still_current
 
-CURRENT=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || echo "v0.0.0")
+CURRENT=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)
+# The first release has no tag to generate notes from.
+if [[ -n "$CURRENT" ]] && ! python3 -I "$(dirname "$0")/release-notes.py" --check; then
+  echo "Error: commit CHANGELOG.md for the changes since ${CURRENT}, then run this script again." >&2
+  exit 1
+fi
+CURRENT="${CURRENT:-v0.0.0}"
 IFS='.' read -r MAJOR MINOR PATCH <<< "${CURRENT#v}"
 
 VERSION=""

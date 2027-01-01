@@ -11,7 +11,9 @@ ADDON = "BattleBuddy"
 PREFIX = ADDON + "/"
 TOC = ADDON + ".toc"
 LICENCES = ("LICENSE", "Licenses/PBS-LICENSE.md")
-PACKAGER_FILES = {"CHANGELOG.md"}
+ROOT_FILES = {"CHANGELOG.md"}
+# The packager writes these with CRLF and substitutes keywords; it copies every other file as it is.
+TEXT_SUFFIXES = (".lua", ".md", ".toc", ".txt", ".xml")
 KEYWORD = re.compile(rb"@project-[a-z-]+@")
 
 
@@ -20,6 +22,16 @@ def source_files(source):
         ["git", "-C", str(source), "ls-files", "-z", "--", ADDON], capture_output=True, check=True
     ).stdout.decode()
     return {name[len(PREFIX):] for name in out.split("\0") if name}
+
+
+def differs(source, name, data, version):
+    path = Path(source) / name if name in ROOT_FILES else Path(source) / ADDON / name
+    original = path.read_bytes()
+    if name.endswith(TEXT_SUFFIXES):
+        data, original = (text.replace(b"\r\n", b"\n") for text in (data, original))
+        if version:
+            original = original.replace(b"@project-version@", version.encode())
+    return data != original
 
 
 def toc_entries(text):
@@ -51,7 +63,7 @@ def problems(path, source, version=None):
             else:
                 files[name[len(PREFIX):]] = archive.read(info)
 
-    expected = tracked | PACKAGER_FILES
+    expected = tracked | ROOT_FILES
     found += ["missing file: %s" % name for name in sorted(expected - set(files))]
     found += ["unexpected file: %s" % name for name in sorted(set(files) - expected)]
     found += [
@@ -63,19 +75,25 @@ def problems(path, source, version=None):
     found += ["missing licence: %s" % name for name in LICENCES if name not in files]
     found += ["unsubstituted keyword in %s" % name for name, data in sorted(files.items()) if KEYWORD.search(data)]
 
+    toc = files.get(TOC, b"").decode("utf-8-sig")
+    match = re.search(r"^## Version:[ \t]*(\S+)[ \t]*\r?$", toc, re.M)
+    packaged = match.group(1) if match else None
+    found += [
+        "content differs from the source: %s" % name
+        for name in sorted(expected & set(files))
+        if differs(source, name, files[name], packaged)
+    ]
+
     if TOC not in files:
         found.append("missing TOC: %s" % TOC)
         return found
-    toc = files[TOC].decode("utf-8-sig")
     entries = toc_entries(toc)
     if not entries:
         found.append("TOC lists no files")
     found += ["TOC lists a missing file: %s" % name for name in entries if name not in files]
-    match = re.search(r"^## Version:[ \t]*(\S+)[ \t]*\r?$", toc, re.M)
-    if not match:
+    if not packaged:
         found.append("TOC has no ## Version")
         return found
-    packaged = match.group(1)
     if version is not None and packaged != version:
         found.append("TOC version is %s, expected %s" % (packaged, version))
     if Path(path).name != "%s-%s.zip" % (ADDON, packaged):

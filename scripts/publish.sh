@@ -19,7 +19,7 @@ fail() {
 (cd "$dir" && sha256sum --check --strict "$zip.sha256") || fail "$zip.sha256 does not match $zip."
 
 # The tag may have been moved while the release waited for approval.
-tagged=$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/$TAG" --jq .sha)
+tagged=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$TAG" --jq .sha)
 [[ "$tagged" == "$COMMIT" ]] || fail "$TAG points at $tagged, but the zip was built from $COMMIT."
 
 latest=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs" \

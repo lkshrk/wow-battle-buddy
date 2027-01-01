@@ -121,6 +121,7 @@ end
 local TeamFields = {
     teamID = true, name = true, pets = true, tags = true, groupID = true, homeID = true,
     favorite = true, notes = true, targets = true, targetNames = true, preferences = true, winrecord = true, script = true,
+    scriptDraft = true,
 }
 
 local GroupFields = {
@@ -149,7 +150,7 @@ local function NormalizeTeam(value)
     for i, pet in ipairs(team.pets) do
         if not Pet(pet) or not Tag(team.tags[i]) then return nil end
     end
-    for _, field in ipairs({ "notes", "script" }) do
+    for _, field in ipairs({ "notes", "script", "scriptDraft" }) do
         if team[field] ~= nil and type(team[field]) ~= "string" then return nil end
         if team[field] == "" then team[field] = nil end
     end

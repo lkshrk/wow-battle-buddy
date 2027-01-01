@@ -506,7 +506,7 @@ local function Apply(store, preview, choices)
             local saved, reason
             if owner and replaceable[owner.teamID] then
                 replaceable[owner.teamID] = nil
-                team.notes, team.script = team.notes or "", team.script or ""
+                team.notes, team.script, team.scriptDraft = team.notes or "", team.script or "", ""
                 team.targets, team.preferences = team.targets or {}, team.preferences or {}
                 team.winrecord = { wins = 0, losses = 0, draws = 0 }
                 if entry.group then team.favorite = false

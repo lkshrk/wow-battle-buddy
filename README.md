@@ -70,7 +70,7 @@ The preserved PBS snapshot is MIT, pinned to **v1.13.1**, revision `fe78bd60049c
 
 ## Development
 
-BattleBuddy targets current retail WoW 12.1 (`## Interface: 120100`). Check a change with:
+BattleBuddy targets current retail WoW 12.1 (`## Interface: 120107`). Check a change with:
 
 ```sh
 scripts/check.sh   # compile, TOC file list, tests, luacheck

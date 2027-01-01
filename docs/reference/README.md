@@ -1,6 +1,6 @@
 # BattleBuddy reference addons — survey (2026-10-04)
 
-Target: retail 12.1 (Interface 120100). BattleBuddy is GPL-3.0 (`~/Dev/wow-battle-buddy/LICENSE`).
+Target: retail 12.1 (Interface 120107). BattleBuddy is GPL-3.0 (`~/Dev/wow-battle-buddy/LICENSE`).
 Local source copies: `/tmp/ns/ref/<name>` (listed per addon).
 
 ## License summary (porting rules)

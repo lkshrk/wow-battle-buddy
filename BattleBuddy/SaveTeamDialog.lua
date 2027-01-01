@@ -235,6 +235,7 @@ end
 function Dialog.Reset()
     Dialog.draft = Copy(Dialog.original)
     Dialog.tab, Dialog.selected, Dialog.picking = "Team", nil, false
+    Dialog.pending = nil
     Dialog.frame.confirm:Hide(); Dialog.frame.unsaved:Hide()
     Dialog.scriptMessage, Dialog.scriptTransfer = nil, nil
     Refresh()
@@ -279,6 +280,7 @@ local function Confirm(kind, old)
     Dialog.confirmKind = kind
     local f = Dialog.frame.confirm
     ClearFocus()
+    Dialog.frame.unsaved:Hide()
     f:SetTitle(kind == "collision" and "Overwrite Team" or "Saving Loaded Team")
     f.oldLabel:SetText("Old " .. old.name)
     f.newLabel:SetText("New " .. Dialog.draft.name)
@@ -344,6 +346,7 @@ function Dialog.Open(mode, opts)
     if id and not team then return nil, "unknown_team" end
     if mode == "save" and not team then return nil, "no_loaded_team" end
     if Dialog.frame and Dialog.frame:IsShown() and Dialog.IsDirty() then
+        if opts.draft then return nil, "Save or discard the team you are editing first." end
         Dialog.pending = {mode = mode, opts = opts}
         AskUnsaved()
         return true

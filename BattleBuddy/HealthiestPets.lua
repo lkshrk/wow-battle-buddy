@@ -111,7 +111,8 @@ function H.Apply()
                     if not available[ability] then usable = false end
                 end
                 if candidate.tier == 1 and not reserved[copy.petID] and usable
-                    and copy.health and copy.maxHealth and copy.health > bestHealth then
+                    and copy.health and copy.maxHealth and copy.health > bestHealth
+                    and BattleBuddyAlternatives.Loadable(copy.petID) then
                     best, bestHealth = copy, copy.health
                 end
             end

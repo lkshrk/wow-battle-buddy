@@ -19,6 +19,9 @@ local owned = {
     { "BattlePet-cub", 60, 1, 4, 100 },
     { "BattlePet-grown", 70, 25, 4, 100 },
     { "BattlePet-young", 70, 1, 4, 100 },
+    { "BattlePet-worn", 80, 25, 4, 900 },
+    { "BattlePet-struck", 80, 25, 4, 1500, revoked = true },
+    { "BattlePet-solo", 90, 25, 4, 1500 },
 }
 local function Owned(id)
     for _, pet in ipairs(owned) do if pet[1] == id then return pet end end
@@ -40,7 +43,14 @@ C_PetJournal = {
         local pet = Owned(id)
         return pet[5], 1500, 200, 200, pet[4]
     end,
-    GetPetAbilityListTable = function() return {} end,
+    GetPetAbilityListTable = function()
+        local list = {}
+        for i, id in ipairs({ 11, 12, 13, 21, 22, 23 }) do
+            list[i] = { abilityID = id, level = ({ 1, 2, 4, 10, 15, 20 })[i] }
+        end
+        return list
+    end,
+    GetPetAbilityInfo = function() return "Ability", 1, 1 end,
     PetIsRevoked = function(id) return Owned(id).revoked == true end,
     PetIsLockedForConvert = function(id) return Owned(id).locked == true end,
     GetPetInfoByPetID = function(id)
@@ -50,7 +60,12 @@ C_PetJournal = {
     GetPetInfoBySpeciesID = function(species) return "Species " .. species, 1 end,
     GetPetAbilityList = function() return { 11, 12, 13, 21, 22, 23 }, { 1, 2, 4, 10, 15, 20 } end,
     IsJournalUnlocked = function() return true end,
-    SetPetLoadOutInfo = function(slot, id) loaded[slot], chosen[slot] = id, {} end,
+    SetPetLoadOutInfo = function(slot, id)
+        for other = 1, 3 do
+            if other ~= slot and loaded[other] == id then loaded[other], chosen[other] = loaded[slot], chosen[slot] end
+        end
+        loaded[slot], chosen[slot] = id, {}
+    end,
     GetPetLoadOutInfo = function(slot)
         local picks = chosen[slot] or {}
         return loaded[slot], picks[1], picks[2], picks[3], slot == lockedSlot
@@ -92,8 +107,8 @@ local function Restore(store, text)
     assert(popup:Submit(popup.text))
     return message
 end
-local function Load(store, name)
-    BattleBuddyDB, loaded, chosen, attached = store, {}, {}, nil
+local function Load(store, name, start)
+    BattleBuddyDB, loaded, chosen, attached = store, { unpack(start or {}, 1, 3) }, {}, nil
     local ok, reason = P.Load(assert(T.FindByName(store, name), name).teamID)
     assert(ok, reason)
     return P.message
@@ -261,4 +276,67 @@ Equal((P.Load(T.FindByName(owner, "Owned cub").teamID)), false)
 Equal(P.message, "This ability is not available at the pet's level.; This ability is not available at the pet's level.")
 Equal(attached, nil)
 Equal(afterLoads, before)
+P.afterLoad = nil
+-- X is not in any team here; the only species 90 pet sits in slot 2.
+local X1, solo = "BattlePet-third", "BattlePet-solo"
+local function Slots(a, b, c, what)
+    Equal(loaded[1], a, what .. " slot 1")
+    Equal(loaded[2], b, what .. " slot 2")
+    Equal(loaded[3], c, what .. " slot 3")
+end
+local function Saved(pets)
+    local store, tags = Store(), {}
+    for i, pet in ipairs(pets) do tags[i] = (pet == "BattlePet-gone" or pet == 90 or pet == 99) and
+        { speciesID = pet == 99 and 99 or 90 } or {} end
+    assert(T.CreateTeam(store, { name = "Kept", pets = pets, tags = tags }))
+    return store
+end
+for _, left in ipairs({ "ignored", "empty", 0, "random:3" }) do
+    local second = (left == 0 or left == "random:3") and ", " .. left .. " (slot 2)" or ""
+    Equal(Load(Saved({ "BattlePet-gone", left }), "Kept", { X1, solo }),
+        "Missing pets: Species 90 (slot 1)" .. second, "stand-in beside " .. left)
+    Slots(X1, solo, nil, "beside " .. left)
+end
+Equal(Load(Saved({ "BattlePet-gone" }), "Kept", { X1, solo }), "Missing pets: Species 90 (slot 1)", "no second slot")
+Slots(X1, solo, nil, "no second slot")
+Equal(Load(Saved({ 90, "ignored" }), "Kept", { X1, solo }), "Missing pets: Species 90 (slot 1)", "species slot")
+Slots(X1, solo, nil, "species slot")
+Equal(Load(Saved({ 90, 99 }), "Kept", { X1, solo }), "Missing pets: Species 90 (slot 1), Species 99 (slot 2)",
+    "beside a slot that stays unfilled")
+Slots(X1, solo, nil, "beside a slot that stays unfilled")
+Equal(Load(Saved({ 90, "ignored" }), "Kept", { solo, X1 }), "", "stand-in already in its own slot")
+Slots(solo, X1, nil, "own slot")
+Equal(Load(Saved({ 90, "BattlePet-third" }), "Kept", { X1, solo }), "", "stand-in from a slot the team fills")
+Slots(solo, X1, nil, "filled slot")
+-- The saved pet in slot 1 moves the species 90 pet into the ignored slot before a stand-in is picked.
+Equal(Load(Saved({ "BattlePet-only", 90, "ignored" }), "Kept", { solo, "BattlePet-grown", "BattlePet-only" }),
+    "Missing pets: Species 90 (slot 2)", "a pet moved into an ignored slot")
+Slots("BattlePet-only", "BattlePet-grown", solo, "moved into ignored")
+
+BattleBuddyConfig = { GetSetting = function(key) return key == "loadHealthiestPets" end }
+dofile(root .. "/BattleBuddy/HealthiestPets.lua")
+local healthiest, results = P.afterLoad, {}
+P.afterLoad = function()
+    local ok, reason = healthiest()
+    results[#results + 1] = ok
+    return ok, reason
+end
+local function LoadsHealthiest(what)
+    local store = Store()
+    assert(T.CreateTeam(store, { name = "Worn", pets = { "BattlePet-gone" }, tags = { Tagged(80) } }))
+    Equal(Load(store, "Worn"), "", what)
+    Equal(attached, T.FindByName(store, "Worn").teamID, what .. " script")
+    Equal(results[#results], true, what .. " healthiest pets")
+end
+LoadsHealthiest("healthier revoked copy")
+Equal(loaded[1], "BattlePet-worn")
+local struck = Owned("BattlePet-struck")
+struck.revoked, struck.locked = nil, true
+LoadsHealthiest("healthier converting copy")
+Equal(loaded[1], "BattlePet-worn")
+struck.locked = nil
+local worn = Owned("BattlePet-worn")
+worn[3], struck[3] = 25, 24
+LoadsHealthiest("healthier usable copy")
+Equal(loaded[1], "BattlePet-struck", "healthiest pets still swaps to a usable copy")
 print("team_restore_test: ok")

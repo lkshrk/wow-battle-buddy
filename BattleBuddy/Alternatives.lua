@@ -170,7 +170,7 @@ local function Stronger(a, b)
     return false
 end
 
-local function Loadable(petID)
+function Alternatives.Loadable(petID)
     return Journal("PetIsRevoked", petID) == false and Journal("PetIsLockedForConvert", petID) == false
 end
 
@@ -193,7 +193,7 @@ function Alternatives.Resolver()
         local best
         for _, pet in ipairs(pets) do
             if pet.speciesID == speciesID and not used[pet.petID] and (not best or Stronger(pet, best))
-                and Loadable(pet.petID) then best = pet end
+                and Alternatives.Loadable(pet.petID) then best = pet end
         end
         if best and CanUse(best, choices) then return best.petID end
     end

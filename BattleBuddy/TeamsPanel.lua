@@ -82,6 +82,36 @@ function P.Rows(store, search)
     return rows
 end
 
+-- A slot this load will not fill keeps its pet, so no stand-in may come from it.
+local function StandIns(team, pets, wanted)
+    local find, kept = BattleBuddyAlternatives.Resolver(), {}
+    local function Keep(index)
+        local id = Read(C_PetJournal and C_PetJournal.GetPetLoadOutInfo, index)
+        if id then kept[id] = true end
+    end
+    for index = 1, 3 do
+        if not wanted[index] and not (pets[index] and pets[index].id) then Keep(index) end
+    end
+    local picks, unfilled
+    repeat
+        local used = {}
+        for _, id in ipairs(team.pets) do used[id] = true end
+        for id in pairs(kept) do used[id] = true end
+        picks, unfilled = {}, nil
+        for index = 1, 3 do
+            if not unfilled and wanted[index] then
+                local id = find(wanted[index], used)
+                if id then picks[index], used[id] = id, true else unfilled = index end
+            end
+        end
+        if unfilled then
+            wanted[unfilled] = nil
+            Keep(unfilled)
+        end
+    until not unfilled
+    return picks
+end
+
 function P.Load(teamID)
     if Combat() then return Report("Teams cannot be loaded in combat.") end
     if Read(C_PetBattles and C_PetBattles.IsInBattle) ~= false then return Report("Teams cannot be loaded during a pet battle.") end
@@ -90,42 +120,51 @@ function P.Load(teamID)
     local team = store and T.GetTeam(store, teamID)
     if not team then return Report("This team no longer exists.") end
     local missing, lacking, failures, changedSlots = {}, {}, {}, 0
-    local find, used = BattleBuddyAlternatives.Resolver(), {}
-    for _, id in ipairs(team.pets) do used[id] = true end
+    local pets, wanted = {}, {}
     for index = 1, 3 do
-        local id, tag = team.pets[index], team.tags[index] or {}
+        local id = team.pets[index]
         if id and id ~= "empty" and id ~= "ignored" then
             local pet = Pet(team, index)
+            pet.label = (pet.name or tostring(id)) .. " (slot " .. index .. ")"
             local specific = type(id) == "number" and id > 0 or type(id) == "string" and id:match("^BattlePet%-.+")
-            local substituted
-            if not pet.id and specific then
-                pet.id = find(pet.species, used)
-                if pet.id then used[pet.id], substituted = true, true end
+            if not pet.id and specific then wanted[index] = pet.species end
+            pets[index] = pet
+        end
+    end
+
+    local function Fill(index, petID, substituted)
+        local pet, tag = pets[index], team.tags[index] or {}
+        local ok, reason = BattleBuddyLoadout.DropPet(index, petID)
+        if not ok then
+            if substituted then missing[index] = pet.label
+            else failures[#failures + 1] = reason or ("Unable to load slot " .. index) end
+            return
+        end
+        changedSlots = changedSlots + 1
+        local list = pet.species and Read(C_PetJournal.GetPetAbilityList, pet.species)
+        local short
+        for tier, choice in ipairs(tag.abilities or {}) do
+            if choice > 0 then
+                local ability = C.PublicValueOfType(C.ReadField(list, tier + (choice - 1) * 3), "number")
+                local changed, why
+                if ability then changed, why = BattleBuddyLoadout.ChooseAbility(index, tier, ability) end
+                if not changed then
+                    if substituted then short = true
+                    else failures[#failures + 1] = why or ("Ability unavailable in slot " .. index) end
+                end
             end
-            local label = (pet.name or tostring(id)) .. " (slot " .. index .. ")"
-            if pet.id then
-                local ok, reason = BattleBuddyLoadout.DropPet(index, pet.id)
-                if ok then
-                    changedSlots = changedSlots + 1
-                    local list = pet.species and Read(C_PetJournal.GetPetAbilityList, pet.species)
-                    local short
-                    for tier, choice in ipairs(tag.abilities or {}) do
-                        if choice > 0 then
-                            local ability = C.PublicValueOfType(C.ReadField(list, tier + (choice - 1) * 3), "number")
-                            local changed, why
-                            if ability then changed, why = BattleBuddyLoadout.ChooseAbility(index, tier, ability) end
-                            if not changed then
-                                if substituted then short = true
-                                else failures[#failures + 1] = why or ("Ability unavailable in slot " .. index) end
-                            end
-                        end
-                    end
-                    if short then lacking[#lacking + 1] = label end
-                elseif substituted then missing[#missing + 1] = label
-                else failures[#failures + 1] = reason or ("Unable to load slot " .. index) end
-            else
-                missing[#missing + 1] = label
-            end
+        end
+        if short then lacking[#lacking + 1] = pet.label end
+    end
+
+    for index = 1, 3 do
+        if pets[index] and pets[index].id then Fill(index, pets[index].id) end
+    end
+    -- Stand-ins are chosen from the loadout as the saved pets left it.
+    local picks = StandIns(team, pets, wanted)
+    for index = 1, 3 do
+        if pets[index] and not pets[index].id then
+            if picks[index] then Fill(index, picks[index], true) else missing[index] = pets[index].label end
         end
     end
     if #failures > 0 then
@@ -148,8 +187,9 @@ function P.Load(teamID)
         end
     end
     P.Refresh()
-    local notes = {}
-    if #missing > 0 then notes[#notes + 1] = "Missing pets: " .. table.concat(missing, ", ") end
+    local notes, absent = {}, {}
+    for index = 1, 3 do absent[#absent + 1] = missing[index] end
+    if #absent > 0 then notes[#notes + 1] = "Missing pets: " .. table.concat(absent, ", ") end
     if #lacking > 0 then notes[#notes + 1] = "Missing abilities: " .. table.concat(lacking, ", ") end
     Report(#notes > 0 and table.concat(notes, "; ") or nil)
     return true

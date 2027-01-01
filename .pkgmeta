@@ -4,11 +4,30 @@ move-folders:
   BattleBuddy/BattleBuddy: BattleBuddy
 
 ignore:
-  - .github
-  - .luacheckrc
   - .agent-progress.md
+  - .agents
+  - .claude
+  - .codex
+  - .ctxtmp
+  - .cursor
+  - .editorconfig
+  - .gemini
+  - .gitattributes
+  - .github
+  - .gitignore
+  - .gitleaks.toml
+  - .luacheckrc
+  - .luarc.json
+  - .mcp.json
+  - .superpowers
+  - .tools
+  - .worktrees
   - AGENTS.md
+  - CLAUDE.md
   - docs
+  - lefthook.yml
+  - README.md
+  - renovate.json5
   - scripts
   - tests
   - third_party

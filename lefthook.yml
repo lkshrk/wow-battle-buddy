@@ -1,0 +1,38 @@
+assert_lefthook_installed: true
+
+pre-commit:
+  parallel: true
+  commands:
+    gitleaks:
+      run: gitleaks git --staged --redact --no-banner
+    luac:
+      glob: "*.lua"
+      exclude:
+        - "third_party/**"
+      run: 'for f in {staged_files}; do luac5.1 -p "$f" || exit 1; done'
+    luacheck:
+      glob: "*.lua"
+      run: luacheck --no-color -q {staged_files}
+    test:
+      glob: "{*.lua,*.toc}"
+      run: scripts/test.sh
+    toc:
+      glob: "{*.toc,*.lua}"
+      run: lua5.1 .tools/check-toc.lua BattleBuddy
+    shellcheck:
+      glob: "scripts/*.sh"
+      run: shellcheck -S warning {staged_files}
+    yaml:
+      glob: "*.{yaml,yml}"
+      run: 'for f in {staged_files}; do yq "." "$f" >/dev/null || exit 1; done'
+    actionlint:
+      glob: ".github/workflows/*.yml"
+      # actionlint silently skips run: blocks when shellcheck is missing.
+      run: 'command -v shellcheck >/dev/null || { echo "shellcheck is not installed" >&2; exit 1; }; actionlint {staged_files}'
+
+pre-push:
+  commands:
+    check:
+      # The fixed file list stops lefthook skipping a push that only deletes or renames files.
+      files: echo lefthook.yml
+      run: scripts/check.sh {files}

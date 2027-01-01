@@ -1,7 +1,7 @@
 local root = arg[1] or "BattleBuddy"
 local toc = root .. "/BattleBuddy.toc"
 local handle = assert(io.open(toc, "r"))
-local failures, interface = 0, nil
+local failures, entries, interface = 0, 0, nil
 
 local function listed(dir)
     local names = {}
@@ -25,6 +25,7 @@ for line in handle:lines() do
     local value = line:match("^## Interface:%s*(.-)%s*$")
     if value then interface = value end
     if line ~= "" and not line:match("^#") then
+        entries = entries + 1
         if not exists(line) then
             io.stderr:write(("%s: listed file missing or wrong case: %s\n"):format(toc, line))
             failures = failures + 1
@@ -33,6 +34,10 @@ for line in handle:lines() do
 end
 handle:close()
 
+if entries == 0 then
+    io.stderr:write(toc .. ": no file entries\n")
+    failures = failures + 1
+end
 if not interface or not interface:match("^%d+") then
     io.stderr:write(toc .. ": no ## Interface line\n")
     failures = failures + 1

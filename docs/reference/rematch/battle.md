@@ -23,7 +23,7 @@ Keep the screenshot-backed round indicator and frontline health percentage, powe
 - `info/targetInfo.lua` tests secrecy before string processing, comparisons or lookup. It falls back from unavailable GUID identity to readable species or uniquely matching names, including gossip/scenario evidence; ambiguous or player names must not select a team. This is a public-data fallback, never a method to reveal secrets.
 - The Akolus mouse fix replaces unavailable global `MouseIsOver` with region `IsMouseOver`; focus lookup uses `GetMouseFoci`. Check supported APIs with `wow-api` before implementation rather than reviving removed globals.
 - `abilityEffectiveness.lua` and `battleData.lua` check optional calls and catch failures; this does not make secret results usable. BattleBuddy must reject secret values before any comparison, indexing, arithmetic or formatting, and distinguish unknown from zero.
-- Akolus `enemyAbilities.lua` estimates cooldowns from combat messages; `battleData.lua` records/parses those messages. BattleBuddy's no-combat-log-parsing rule takes precedence. Use supported public pet-battle facts/events; if cooldown or round detail cannot be obtained, show unknown/omit it. Battle Data may present available snapshots, but cannot reproduce the source recorder through log parsing.
+- Akolus `enemyAbilities.lua` estimates cooldowns from combat messages; `battleData.lua` records/parses those messages. BattleBuddy's no-combat-log-parsing rule takes precedence. Use supported public pet-battle facts/events; an unreadable remaining or base cooldown shows `?`, never the blank that means ready or no cooldown. Battle Data may present available snapshots, but cannot reproduce the source recorder through log parsing.
 
 ## Acceptance and gaps
 

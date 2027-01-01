@@ -136,7 +136,7 @@ function Dialog.ValidateScript()
     local messages = {}
     for _, err in ipairs(errors) do messages[#messages + 1] = "Line " .. err.line .. ": " .. err.message end
     if #messages > 0 and Dialog.hasDraft and Dialog.activeScript then
-        messages[#messages + 1] = "The last working script stays active. Save it empty to drop the draft."
+        table.insert(messages, 1, "Draft. Save empty to keep the last working script.")
     end
     Dialog.scriptMessage = #messages > 0 and table.concat(messages, "\n") or "Script is valid."
     Refresh()

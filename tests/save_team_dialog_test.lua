@@ -263,7 +263,7 @@ open("save", {teamID = scripted.teamID, tab = "script"}); D.SetScript("use(1)");
 kept = T.GetTeam(store, scripted.teamID); eq(kept.script, "use(1)"); eq(kept.scriptDraft, nil)
 open("save", {teamID = scripted.teamID, tab = "script"}); D.SetScript("oops("); D.Save()
 open("save", {teamID = scripted.teamID, tab = "script"})
-assert(D.frame.scriptFeedback:GetText():find("Save it empty to drop the draft", 1, true), D.frame.scriptFeedback:GetText())
+eq(D.frame.scriptFeedback:GetText():match("^[^\n]+"), "Draft. Save empty to keep the last working script.")
 D.ClearTab("Script"); D.Save()
 kept = T.GetTeam(store, scripted.teamID); eq(kept.script, "use(1)"); eq(kept.scriptDraft, nil)
 open("save", {teamID = scripted.teamID}); D.ClearTab("Script"); D.Save()

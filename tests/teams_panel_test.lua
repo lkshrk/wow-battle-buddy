@@ -127,6 +127,25 @@ Frames.Fire(row, "OnClick", "LeftButton")
 Equal(#sets, 2); Equal(loads, 1); Equal(#abilities, 2)
 Equal(abilities[1][3], 11); Equal(abilities[2][3], 22)
 assert(P.message:match("slot 2")); assert(P.message:match("Species"))
+do
+    local count, draft = #T.ListTeams(store), { name = "Shared", pets = { "BattlePet-a", "BattlePet-missing", "ignored" },
+        tags = { { speciesID = 1, abilities = { 1, 0, 0 } }, { speciesID = 2 }, {} }, script = "standby" }
+    local observed
+    local set = BattleBuddyScript.SetLoadedTeam
+    BattleBuddyScript.SetLoadedTeam = function(...) observed = { select("#", ...), ... }; return true end
+    assert(P.LoadUnsaved(draft))
+    Equal(#sets, 3); Equal(#abilities, 3); Equal(#T.ListTeams(store), count)
+    Equal(observed[1], 2); Equal(observed[2], nil); Equal(observed[3], nil)
+    assert(P.message:find("slot 2", 1, true) and P.message:find("script", 1, true), P.message)
+    combat = true
+    local ok, reason = P.LoadUnsaved(draft)
+    assert(not ok and reason:find("combat", 1, true)); Equal(#sets, 3)
+    combat, battle = false, true
+    assert(not P.LoadUnsaved(draft)); Equal(#sets, 3)
+    battle = false
+    BattleBuddyScript.SetLoadedTeam = set
+    table.remove(sets); table.remove(abilities)
+end
 Frames.Fire(row, "OnClick", "RightButton")
 Equal(menuCalls, 1); Equal(#sets, 2)
 for _, state in ipairs({ "combat", "battle", "secret" }) do

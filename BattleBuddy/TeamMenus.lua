@@ -1,12 +1,39 @@
--- luacheck: globals BattleBuddyTeams BattleBuddyTeamStrings BattleBuddyAlternatives BattleBuddyCompatibility BattleBuddyScript BattleBuddySaveTeamDialog InCombatLockdown CreateFrame UIParent MenuUtil
+-- luacheck: globals BattleBuddyTeams BattleBuddyTeamStrings BattleBuddyAlternatives BattleBuddyCompatibility BattleBuddyScript BattleBuddySaveTeamDialog BattleBuddyTeamsPanel BattleBuddyConfig C_PetJournal InCombatLockdown CreateFrame UIParent MenuUtil
 BattleBuddyTeamMenus = {}
 
 local M, T, X = BattleBuddyTeamMenus, BattleBuddyTeams, BattleBuddyTeamStrings
 local dialogFrame
+local exportSettings = { preferences = "exportIncludePreferences", notes = "exportIncludeNotes" }
 
 local function Combat()
     local ok, value = pcall(InCombatLockdown)
     return not ok or BattleBuddyCompatibility.PublicValue(value) ~= false
+end
+
+local function Layout(frame)
+    local model = frame.model
+    local conflicts = model.conflicts ~= nil
+    frame.load:SetShown(model.import == true and not model.preview)
+    frame.scroll:SetPoint("BOTTOMRIGHT", -34, 48 + (model.import and 40 or 0) + ((conflicts or model.options) and 28 or 0))
+    for key, check in pairs(frame.options) do
+        check:SetShown(model.options ~= nil)
+        check:SetChecked(model.options ~= nil and model.options[key])
+    end
+    for key, radio in pairs(frame.conflicts) do
+        radio:SetShown(conflicts)
+        radio:SetChecked(model.conflicts == key)
+    end
+end
+
+local function Choice(frame, template, x, text, callback)
+    local button = CreateFrame("CheckButton", nil, frame, template)
+    button:SetSize(24, 24)
+    button:SetPoint("BOTTOMLEFT", x, 42)
+    button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    button.label:SetPoint("LEFT", button, "RIGHT", 2, 0)
+    button.label:SetText(text)
+    button:SetScript("OnClick", callback)
+    return button
 end
 
 local function Present(model, callbacks)
@@ -73,6 +100,7 @@ local function Present(model, callbacks)
                 frame.message:SetText(current.message or "")
                 frame.accept:SetText(current.acceptLabel or "Save")
                 frame.edit:SetText(current.text or "")
+                Layout(frame)
             end
         end)
         local cancel = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
@@ -80,11 +108,37 @@ local function Present(model, callbacks)
         cancel:SetText("Cancel")
         cancel:SetPoint("RIGHT", frame.accept, "LEFT", -8, 0)
         cancel:SetScript("OnClick", function() frame:Hide() end)
+        frame.load = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        frame.load:SetSize(100, 24)
+        frame.load:SetText("Load")
+        frame.load:SetPoint("RIGHT", cancel, "LEFT", -8, 0)
+        frame.load:SetScript("OnClick", function()
+            local ok, reason = frame.model:Load(frame.edit:GetText())
+            frame.error:SetText(not ok and reason or "")
+            if ok then frame:Hide() end
+        end)
+        frame.options, frame.conflicts = {}, {}
+        for index, option in ipairs({ { "preferences", "Include preferences" }, { "notes", "Include notes" } }) do
+            frame.options[option[1]] = Choice(frame, "UICheckButtonTemplate", 16 + (index - 1) * 190, option[2], function()
+                frame.model:SetOption(option[1], not frame.model.options[option[1]])
+                frame.message:SetText(frame.model.message)
+                frame.edit:SetText(frame.model.text)
+                frame.edit:SetFocus()
+                frame.edit:HighlightText()
+                Layout(frame)
+            end)
+        end
+        for index, choice in ipairs({ { "copy", "Create copies" }, { "replace", "Replace existing teams" } }) do
+            frame.conflicts[choice[1]] = Choice(frame, "UIRadioButtonTemplate", 16 + (index - 1) * 190, choice[2], function()
+                frame.model.conflicts = choice[1]
+                Layout(frame)
+            end)
+        end
         dialogFrame = frame
     end
     local frame = dialogFrame
     frame.model = model
-    frame.scroll:SetPoint("BOTTOMRIGHT", -34, model.import and 88 or 48)
+    Layout(frame)
     frame.scroll:SetVerticalScroll(0)
     frame.deleteTeams:SetShown(model.deleteTeams ~= nil)
     frame.deleteTeams:SetChecked(model.deleteTeams == true)
@@ -120,9 +174,37 @@ local function Dialog(callbacks, title, text, operation, message, acceptLabel, d
     return Present(model, callbacks)
 end
 
-local function Export(callbacks, title, value, reason)
-    return Dialog(callbacks, title, value or "", function() return true end,
-        reason or "Select the text and copy it.", "Okay")
+local function Export(callbacks, title, generate, message)
+    local model = { title = title, acceptLabel = "Okay", options = {} }
+    for key, setting in pairs(exportSettings) do model.options[key] = BattleBuddyConfig.GetSetting(setting) end
+    local function Generate()
+        local text, reason = generate({ includePreferences = model.options.preferences, includeNotes = model.options.notes })
+        model.text = text or ""
+        model.message = reason and "Unable to export: " .. reason:gsub("^.-:%d+: ", "") or message or "Select the text and copy it."
+    end
+    function model:SetOption(key, value)
+        self.options[key] = value
+        BattleBuddyConfig.SetSetting(exportSettings[key], value)
+        Generate()
+    end
+    function model:Submit()
+        self.done = true
+        return true
+    end
+    Generate()
+    return Present(model, callbacks)
+end
+
+local function PlainText(team, options)
+    options.petName = function(species)
+        local api = BattleBuddyCompatibility.ReadField(C_PetJournal, "GetPetInfoBySpeciesID")
+        if type(api) ~= "function" then return end
+        local ok, name = pcall(api, species)
+        name = ok and BattleBuddyCompatibility.PublicValueOfType(name, "string")
+        return name and name ~= "" and name or nil
+    end
+    options.familyName = function(family) return _G["BATTLE_PET_NAME_" .. family] end
+    return X.PlainText(team, options)
 end
 
 local function ImportScript(text)
@@ -170,23 +252,38 @@ local function Classify(store, value, resolver)
     return nil, { script = script }
 end
 
+local function Parse(store, value)
+    local find = BattleBuddyAlternatives.Resolver()
+    local preview, draft, reason = Classify(store, value, function(pet, tag, _, _, used) return find(pet, used, tag.abilities) end)
+    if preview and preview.kind == "team" then
+        draft = preview.teams[1]
+        for slot, pet in ipairs(preview.pets[1]) do draft.pets[slot] = pet.resolvedPetID or draft.pets[slot] end
+    end
+    return preview, draft, reason
+end
+
 function M.Import(store, callbacks, groupID)
     callbacks = callbacks or {}
     if Combat() then return nil, "Team changes are unavailable in combat." end
     local model = { title = "Import Teams", text = "", acceptLabel = "Continue", import = true,
-        message = "Paste a team, PBS script, or both. Multiple teams are imported as copies." }
+        message = "Paste a team, PBS script, or both. Load puts a single team in your slots without saving it." }
+    function model:Load(value)
+        if self.done then return nil, "This dialog is already complete" end
+        local preview, draft, problem = Parse(store, value)
+        if problem then return nil, problem end
+        if not preview then return nil, "A script alone cannot be loaded." end
+        if not draft then return nil, "Only a single team can be loaded without saving." end
+        local ok, reason = BattleBuddyTeamsPanel.LoadUnsaved(draft)
+        self.done = ok == true
+        return ok, reason
+    end
     function model:Submit(value)
         if Combat() then return nil, "Team changes are unavailable in combat." end
         if self.done then return nil, "This dialog is already complete" end
         if not self.preview then
-            local find = BattleBuddyAlternatives.Resolver()
-            local preview, draft, reason = Classify(store, value, function(pet, tag, _, _, used) return find(pet, used, tag.abilities) end)
+            local preview, draft, reason = Parse(store, value)
             if not preview and not draft then return nil, reason end
-            local scriptOnly = draft ~= nil
-            if preview and preview.kind == "team" then
-                draft = preview.teams[1]
-                for slot, pet in ipairs(preview.pets[1]) do draft.pets[slot] = pet.resolvedPetID or draft.pets[slot] end
-            end
+            local scriptOnly = preview == nil
             if draft then
                 draft.groupID = groupID or draft.groupID
                 local result, problem = BattleBuddySaveTeamDialog.Open("saveAs", {
@@ -204,11 +301,14 @@ function M.Import(store, callbacks, groupID)
                 end
             end
             self.text = table.concat(names, "\n")
-            self.message = #preview.teams .. " teams; " .. #preview.conflicts .. " name conflicts (copies); "
+            for _, conflict in ipairs(preview.conflicts) do
+                if conflict.teamID then self.conflicts = "copy" end
+            end
+            self.message = #preview.teams .. " teams; " .. #preview.conflicts .. " name conflicts; "
                 .. unresolved .. " unresolved pets; " .. #preview.warnings .. " warnings. Confirm to import."
             return true
         end
-        local result, reason = X.ApplyImport(store, self.preview, { groupID = groupID, conflicts = "copy" })
+        local result, reason = X.ApplyImport(store, self.preview, { groupID = groupID, conflicts = self.conflicts or "copy" })
         if result then
             self.done = true
             if callbacks.refresh then callbacks.refresh() end
@@ -267,8 +367,9 @@ function M.TeamEntries(store, id, callbacks)
         entries[#entries + 1] = Unavailable("Edit Target")
     end
     entries[#entries + 1] = Entry("Share", nil, nil, {
-        Entry("Plain Text", function() Export(callbacks, "Plain Text", X.PlainText(team)) end),
-        Entry("Export Team", function() Export(callbacks, "Export Team", X.ExportTeam(store, id)) end),
+        Entry("Plain Text", function() Export(callbacks, "Plain Text",
+            function(options) return PlainText(team, options) end, "Readable text to share. It cannot be imported again.") end),
+        Entry("Export Team", function() Export(callbacks, "Export Team", function(options) return X.ExportTeam(store, id, options) end) end),
         Unavailable("Send Team"), Entry("Cancel"),
     })
     entries[#entries + 1] = Entry("Duplicate Team", Action(callbacks, function() return T.DuplicateTeam(store, id) end))
@@ -330,7 +431,7 @@ function M.GroupEntries(store, id, callbacks)
                 return T.DeleteGroup(store, id, true, deleteTeams)
             end), "Delete this group? Teams move to Ungrouped unless you also choose to delete them.", "Delete", false)
         end, group.meta and "System groups cannot be deleted" or nil),
-        Entry("Export Group", function() Export(callbacks, "Export Group", X.ExportGroup(store, id)) end),
+        Entry("Export Group", function() Export(callbacks, "Export Group", function(options) return X.ExportGroup(store, id, options) end) end),
         Entry("Import Teams", function() M.Import(store, callbacks, id) end),
         Entry("Delete Teams", function()
             Dialog(callbacks, "Delete Teams", nil, Action(callbacks, function()
@@ -349,7 +450,7 @@ function M.TeamsEntries(store, callbacks)
         Entry("Create New Group", function() NewGroup(store, callbacks) end),
         Unavailable("Team Herder"),
         Entry("Import Teams", function() M.Import(store, callbacks) end),
-        Entry("Backup All Teams", function() Export(callbacks, "Backup All Teams", X.ExportBackup(store)) end),
+        Entry("Backup All Teams", function() Export(callbacks, "Backup All Teams", function(options) return X.ExportBackup(store, options) end) end),
         Entry("Help", function()
             Dialog(callbacks, "Teams", nil, function() return true end,
                 "Click a team to load it. Drag teams between groups or onto another team to reorder. Right-click teams and groups for more actions.", "Okay")

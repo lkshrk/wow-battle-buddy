@@ -2,7 +2,7 @@ local root = (... or ".")
 InCombatLockdown = function() return false end
 issecretvalue = function() return false end
 canaccessvalue = function() return true end
-for _, file in ipairs({ "Compatibility", "Store", "Persistence", "Teams", "Script/Parser", "Script/Share", "TeamStrings", "Alternatives", "TeamMenus" }) do
+for _, file in ipairs({ "Config", "Compatibility", "Store", "Persistence", "Teams", "Script/Parser", "Script/Share", "TeamStrings", "Alternatives", "TeamMenus" }) do
     dofile(root .. "/BattleBuddy/" .. file .. ".lua")
 end
 local T, M, S = BattleBuddyTeams, BattleBuddyTeamMenus, BattleBuddyScript
@@ -67,6 +67,24 @@ for _, text in ipairs({ "garbage", "", " \n ", fixtures.team .. "\nnot a script"
     local popup = M.Import(db, callbacks)
     local ok, reason = popup:Submit(text)
     assert(not ok and type(reason) == "string" and not opened and not popup.done)
+end
+do
+    local loaded
+    BattleBuddyTeamsPanel = { LoadUnsaved = function(value) loaded = value; return true end }
+    opened = nil
+    local loading = M.Import(db, callbacks)
+    assert(loading:Load(fixtures.team) and loading.done and not opened)
+    assert(loaded.name == "Clockwork" and loaded.pets[1] == 13)
+    assert(#T.ListTeams(db) == 0, "Load must not save the team")
+    for _, text in ipairs({ "standby", fixtures.backup, "garbage", "" }) do
+        loaded, loading = nil, M.Import(db, callbacks)
+        local ok, reason = loading:Load(text)
+        assert(not ok and type(reason) == "string" and not loaded and not loading.done and not loading.preview)
+    end
+    BattleBuddyTeamsPanel.LoadUnsaved = function() return false, "Teams cannot be loaded in combat." end
+    loading = M.Import(db, callbacks)
+    local ok, reason = loading:Load(fixtures.team)
+    assert(not ok and reason == "Teams cannot be loaded in combat." and not loading.done)
 end
 local popup = M.Import(db, callbacks)
 assert(not popup:Submit("garbage"))

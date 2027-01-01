@@ -37,6 +37,8 @@ BattleBuddyConfig = {
         battlePanelX = 0,
         battlePanelY = 0,
         battleAutobattleKey = "A",
+        exportIncludePreferences = true,
+        exportIncludeNotes = true,
     },
 }
 

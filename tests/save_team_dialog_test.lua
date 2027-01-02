@@ -309,5 +309,27 @@ BattleBuddyTeamsPanel = {Refresh = function()
 end}
 local committed = assert(D.Save()); eq(#T.ListTeams(store), count + 1)
 eq(T.GetTeam(store, committed).script, "standby"); assert(refreshed)
+local home = assert(T.CreateGroup(store, {name = "Home"}))
+local starred = assert(T.CreateTeam(store, {name = "Starred", groupID = home.groupID, pets = {39}}))
+assert(T.SetFavorite(store, starred.teamID, true))
+local unloaded
+BattleBuddyTeamsPanel = {Refresh = function() end, UnloadReplaced = function(_, teams) unloaded = teams[1].teamID end}
+local pasted = {name = "Starred", pets = {40}, tags = {{speciesID = 40, abilities = {1, 1, 1}}}}
+open("saveAs", {draft = pasted}); eq(D.Save("overwrite"), starred.teamID)
+starred = T.GetTeam(store, starred.teamID)
+eq(starred.pets[1], 40); eq(starred.favorite, true); eq(starred.homeID, home.groupID); eq(unloaded, starred.teamID)
+unloaded = nil
+open("save", {teamID = starred.teamID}); D.SetName("Starred again"); D.Save(); eq(unloaded, nil)
+local fielded = {name = "Starred again", pets = {}, tags = {}}
+for slot = 1, 3 do fielded.pets[slot], fielded.tags[slot] = "BattlePet-" .. slot, {speciesID = 1, abilities = {2, 1, 2}} end
+open("saveAs", {draft = fielded}); eq(D.Save("overwrite"), starred.teamID); eq(unloaded, nil)
+fielded.tags[2].abilities = {1, 1, 2}
+open("saveAs", {draft = fielded}); D.Save("overwrite"); eq(unloaded, starred.teamID)
+open("saveAs", {draft = pasted}); D.SetName("Starred again")
+D.draft.groupID, D.groupAssumed = home.groupID, false
+D.Reset(); D.SetName("Starred again"); D.Save("overwrite"); eq(T.GetTeam(store, starred.teamID).favorite, true)
+pasted.name, pasted.groupID = "Starred again", home.groupID
+open("saveAs", {draft = pasted}); D.Save("overwrite")
+starred = T.GetTeam(store, starred.teamID); eq(starred.groupID, home.groupID); eq(starred.favorite, nil)
 eq(mutations, 0)
 print("save team dialog tests passed")

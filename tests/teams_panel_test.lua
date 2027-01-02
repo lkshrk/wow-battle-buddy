@@ -266,4 +266,13 @@ current[1][1] = "BattlePet-other"
 C_PetJournal.SetPetLoadOutInfo = function() end
 Equal(P.Load(team.teamID), false)
 Equal(loads, beforeLoads + 1)
+do
+    local held = assert(T.CreateTeam(store, { name = "Held", pets = {}, tags = {} }))
+    BattleBuddyScript.SetLoadedTeam(store, held.teamID)
+    battle = true
+    assert(not P.ReloadIfLoaded(store, held.teamID))
+    battle = false
+    assert(P.message:find("pet battle", 1, true), P.message)
+    Equal(P.ReloadIfLoaded(store, held.teamID), nil)
+end
 print("teams_panel_test.lua: passed")

@@ -236,7 +236,7 @@ function Dialog.MoveTarget(index, offset)
 end
 
 function Dialog.Reset()
-    Dialog.draft = Copy(Dialog.original)
+    Dialog.draft, Dialog.groupAssumed = Copy(Dialog.original), Dialog.groupMissing
     Dialog.tab, Dialog.selected, Dialog.picking = "Team", nil, false
     Dialog.pending = nil
     Dialog.frame.confirm:Hide(); Dialog.frame.unsaved:Hide()
@@ -294,6 +294,15 @@ local function Confirm(kind, old)
     f:Show()
 end
 
+local function InSlots(team)
+    local pets, tags = Loadout()
+    for slot = 1, 3 do
+        local saved, current = team.tags[slot] or {}, tags[slot]
+        if (team.pets[slot] or "empty") ~= pets[slot] or not Equal(saved.abilities, current.abilities) then return false end
+    end
+    return true
+end
+
 function Dialog.Save(choice)
     local valid, reason = Dialog.CanSave()
     if not valid then return nil, reason end
@@ -315,6 +324,7 @@ function Dialog.Save(choice)
         Confirm("loaded", Teams.GetTeam(Dialog.store, destination)); return nil, "loadout_changed"
     end
     draft.teamID = nil
+    if owner and owner.teamID == destination and Dialog.groupAssumed then draft.groupID = nil end
     draft.notes, draft.script = draft.notes or "", draft.script or ""
     if not draft.script:find("%S") then draft.script = "" end
     draft.scriptDraft = ""
@@ -339,9 +349,13 @@ function Dialog.Save(choice)
     if destination then result, err = Teams.EditTeam(Dialog.store, destination, draft)
     else result, err = Teams.CreateTeam(Dialog.store, draft) end
     if not result then return nil, err end
-    local callback = Dialog.onSaved
+    local callback, store = Dialog.onSaved, Dialog.store
+    local replaced = Dialog.imported and destination and not InSlots(result)
     local continue = CloseAndContinue()
-    if BattleBuddyTeamsPanel then BattleBuddyTeamsPanel.Refresh() end
+    if BattleBuddyTeamsPanel then
+        if replaced then BattleBuddyTeamsPanel.UnloadReplaced(store, { result }) end
+        BattleBuddyTeamsPanel.Refresh()
+    end
     if callback then callback(result.teamID) end
     if not scriptValid then
         print("|cff00ff98BattleBuddy|r — The script has errors and is kept as a draft. Battles do not use it.")
@@ -374,6 +388,7 @@ function Dialog.Open(mode, opts)
     if Dialog.fromLoadout then draft.pets, draft.tags = Loadout() end
     if mode == "saveAs" and not opts.draft then draft.name = UniqueName(opts.teamID and draft.name or "New Team") end
     draft.teamID = nil
+    Dialog.groupMissing = not Teams.GetGroup(store, (opts.draft or team or {}).groupID)
     if not Teams.GetGroup(store, draft.groupID) then draft.groupID = "group:none" end
     draft.targets, draft.targetNames = draft.targets or {}, draft.targetNames or {}
     draft.preferences, draft.winrecord = draft.preferences or {}, draft.winrecord or {}
@@ -387,7 +402,7 @@ function Dialog.Open(mode, opts)
     if not Dialog.frame then Build() end
     if Menu and Menu.GetManager then Menu.GetManager():CloseMenus() end
     if Dialog.fromLoadout and BattleBuddyTargetDetection then Dialog.AddTarget(BattleBuddyTargetDetection.Current()) end
-    Dialog.original = Copy(draft)
+    Dialog.original, Dialog.groupAssumed = Copy(draft), Dialog.groupMissing
     Dialog.frame.confirm:Hide(); Dialog.frame.unsaved:Hide()
     if opts.tab then Dialog.SelectTab(opts.tab) end
     if Dialog.hasDraft then Dialog.ValidateScript() else Refresh() end
@@ -592,7 +607,7 @@ Build = function()
     f.group:SetupMenu(function(_, menu)
         for _, group in ipairs(Teams.ListGroups(Dialog.store)) do
             menu:CreateRadio(group.name, function() return Dialog.draft.groupID == group.groupID end,
-                function() Dialog.draft.groupID = group.groupID; Refresh() end)
+                function() Dialog.draft.groupID, Dialog.groupAssumed = group.groupID, false; Refresh() end)
         end
     end)
     f.preview = Preview(team, 20, -122)

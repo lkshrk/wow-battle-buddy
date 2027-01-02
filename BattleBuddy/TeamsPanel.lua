@@ -226,10 +226,6 @@ function P.LoadUnsaved(team)
     return Apply(team)
 end
 
-function P.ReloadIfLoaded(store, teamID)
-    if loadedStore == store and loadedID == teamID then return P.Load(teamID) end
-end
-
 function P.UnloadReplaced(store, teams)
     for _, team in ipairs(teams) do
         if loadedStore == store and loadedID == team.teamID then
@@ -238,6 +234,13 @@ function P.UnloadReplaced(store, teams)
             return
         end
     end
+end
+
+function P.ReloadIfLoaded(store, teamID)
+    if loadedStore ~= store or loadedID ~= teamID then return end
+    local ok, reason = P.Load(teamID)
+    if not ok then P.UnloadReplaced(store, { { teamID = teamID } }) end
+    return ok, reason
 end
 
 function P.Toggle(groupID)

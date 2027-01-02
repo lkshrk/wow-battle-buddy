@@ -397,12 +397,13 @@ function Dialog.Save(choice)
     local held = Dialog.InSlots(result)
     local replaced = Dialog.imported and destination and not held
     local fromSlots = held and (not Dialog.teamID or Dialog.teamID == loadedID)
+    local stored = Dialog.fromLoadout and result.teamID == loadedID and BattleBuddyLoadout
     local edited = before and not Equal({ before.pets, before.tags }, { result.pets, result.tags })
+        or stored and not Equal({ Dialog.original.pets, Dialog.original.tags }, { Dialog.draft.pets, Dialog.draft.tags })
     local marks = {}
     for slot = 1, before and 3 or 0 do
         if Equal(before.pets[slot], result.pets[slot]) then marks[slot] = { journal.Mark(slot) } end
     end
-    local stored = Dialog.fromLoadout and result.teamID == loadedID and BattleBuddyLoadout
     local continue = CloseAndContinue()
     if stored then stored.Settle() end
     local reload = edited and not unsaved and BattleBuddyTeamsPanel
@@ -413,7 +414,8 @@ function Dialog.Save(choice)
         if journal then journal.Refresh() end
     end
     if BattleBuddyTeamsPanel then
-        if replaced or edited and not reload and not held then BattleBuddyTeamsPanel.UnloadReplaced(store, { result }) end
+        if replaced then BattleBuddyTeamsPanel.UnloadReplaced(store, { result })
+        elseif edited and not reload and not held then BattleBuddyTeamsPanel.LetGo(store, result.teamID) end
         BattleBuddyTeamsPanel.Refresh()
     end
     if callback then callback(result.teamID) end

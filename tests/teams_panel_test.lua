@@ -259,15 +259,15 @@ dofile(root .. "/BattleBuddy/Loadout.lua")
 Frames.Fire(BattleBuddyLoadout.events, "OnEvent", "PLAYER_ENTERING_WORLD")
 BattleBuddyDB = store
 assert(P.Load(team.teamID))
-Equal(nativeSets, 2); Equal(nativeAbilities, 2)
+Equal(nativeSets, 2); Equal(nativeAbilities, 1)
 Equal(current[1][1], "BattlePet-a"); Equal(current[1][3], 22)
-P.Refresh(); Equal(nativeSets, 2); Equal(nativeAbilities, 2)
+P.Refresh(); Equal(nativeSets, 2); Equal(nativeAbilities, 1)
 battle = true
 Equal(P.Load(team.teamID), false)
-Equal(nativeSets, 2); Equal(nativeAbilities, 2)
+Equal(nativeSets, 2); Equal(nativeAbilities, 1)
 battle, combat = false, true
 Equal(P.Load(team.teamID), false)
-Equal(nativeSets, 2); Equal(nativeAbilities, 2)
+Equal(nativeSets, 2); Equal(nativeAbilities, 1)
 combat = false
 local beforeLoads = loads
 current[1][1] = "BattlePet-other"

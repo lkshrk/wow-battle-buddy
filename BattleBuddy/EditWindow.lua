@@ -6,7 +6,7 @@ local Alternatives, Teams = BattleBuddyAlternatives, BattleBuddyTeams
 local TARGET = "Interface\\Icons\\Ability_Hunter_MarkedForDeath"
 local UNKNOWN = "Interface\\Icons\\INV_Misc_QuestionMark"
 local CHOICES, TARGETS = 3, 3
-local frame
+local frame, droppedAt
 local specials = {
     [0] = { "Leveling slot", "Takes the first pet that fits from the leveling queue each time the team loads.", "Interface\\Icons\\INV_Pet_BattlePetTraining" },
     ignored = { "Ignored slot", "Loading the team leaves the pet in this slot alone.", "Interface\\Icons\\INV_Pet_ExitBattle" },
@@ -52,13 +52,17 @@ local function TakeCursor(slot)
     local kind, id = GetCursorInfo()
     if C.PublicValue(kind) ~= "battlepet" then return false end
     if Dialog.SetPet(slot, C.PublicValueOfType(id, "string")) then ClearCursor() end
+    droppedAt = GetTime()
     return true
 end
 
 -- The game does not hand a drop on to the parent, so each button of a column takes it.
 local function OnClick(button, slot, action)
     button:SetScript("OnReceiveDrag", function() TakeCursor(slot) end)
-    button:SetScript("OnClick", function() if not TakeCursor(slot) then action() end end)
+    button:SetScript("OnClick", function()
+        -- One drop can fire both OnReceiveDrag and OnClick.
+        if not TakeCursor(slot) and droppedAt ~= GetTime() then action() end
+    end)
 end
 
 local function Cell(column, slot, tier, side)

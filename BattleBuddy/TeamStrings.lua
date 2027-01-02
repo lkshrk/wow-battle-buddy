@@ -130,6 +130,7 @@ end
 
 local function Letter(name)
     local code = letters[name] or tonumber(name:match("^#(%d+)$")) or tonumber(name:match("^#[xX](%x+)$") or "", 16)
+    if code == 9 or code == 160 then return " " elseif code == 10 then return "\n" elseif code == 13 then return "" end
     if not code or code < 32 or code > 65535 then return end
     if code < 128 then return string.char(code) end
     local last = string.char(128 + code % 64)

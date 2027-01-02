@@ -119,6 +119,8 @@ do
     Equal(Script("use(M&acirc;choire&#39;s) [round=1]"), "use(M\195\162choire's) [round=1]")
     Equal(Script("use(&#x26;amp;)"), "use(&amp;)")
     Equal(Script("use(A&nope;)"), "use(A&nope;)")
+    Equal(Script("standby&nbsp;[round=1]"), "standby [round=1]")
+    Equal(Script("standby&#9;[round=1]&#13;"), "standby [round=1]")
 end
 do
     local flat = assert(BattleBuddyTeams.Initialize(BattleBuddyStore.New()))

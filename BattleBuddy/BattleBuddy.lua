@@ -53,13 +53,13 @@ local function RegisterSettings()
 
     if type(Settings.RegisterAddOnSetting) == "function" and type(Settings.CreateCheckbox) == "function"
         and type(BattleBuddyDB) == "table" and type(BattleBuddyDB.settingOverrides) == "table" then
-        local panelSetting = Settings.RegisterAddOnSetting(category, "showPetJournalPanel", "Show BattleBuddy in the Pet Journal",
-            BattleBuddyDB.settingOverrides, Settings.VarType.Boolean, true)
+        local panelSetting = Settings.RegisterAddOnSetting(category, "BattleBuddy_showPetJournalPanel", "showPetJournalPanel",
+            BattleBuddyDB.settingOverrides, Settings.VarType.Boolean, "Show BattleBuddy in the Pet Journal", true)
         Settings.CreateCheckbox(category, panelSetting,
             "Show the additive BattleBuddy encounter panel when /bb opens the Pet Journal. This never starts a battle or applies a team.")
 
-        local revisionSetting = Settings.RegisterAddOnSetting(category, "showRevisionDetails", "Show encounter revision details",
-            BattleBuddyDB.settingOverrides, Settings.VarType.Boolean, false)
+        local revisionSetting = Settings.RegisterAddOnSetting(category, "BattleBuddy_showRevisionDetails", "showRevisionDetails",
+            BattleBuddyDB.settingOverrides, Settings.VarType.Boolean, "Show encounter revision details", false)
         Settings.CreateCheckbox(category, revisionSetting,
             "Show source and effective encounter record revisions in BattleBuddy's selected-encounter summary.")
     end
@@ -84,7 +84,11 @@ local function RegisterSettings()
 end
 
 local function Initialize()
-    BattleBuddyPersistence.Load()
+    local status = BattleBuddyPersistence.Load()
+    if status == "newer" or status == "malformed" then
+        print("|cffff0000BattleBuddy|r — Your saved teams " .. (status == "newer" and "come from a newer version"
+            or "cannot be read") .. ". They are kept as they are. Nothing you save in this session is stored.")
+    end
     RegisterSettings()
 
     if type(BattleBuddyEncounterContent) ~= "table" or type(BattleBuddyEncounterCatalog) ~= "table" then

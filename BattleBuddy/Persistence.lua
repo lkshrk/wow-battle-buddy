@@ -16,11 +16,22 @@ function Persistence.Initialize(rawStore)
     return store, classification
 end
 
+local unreadable
+
+--- Loads the saved data. Data that cannot be read is set aside for this session, and PutBack returns it untouched.
 function Persistence.Load()
     local store, classification = Persistence.Initialize(BattleBuddyDB)
-    if store then
-        BattleBuddyDB = store
-    end
-
+    unreadable = not store and BattleBuddyDB or nil
+    BattleBuddyDB = store or BattleBuddyStore.New()
     return classification
+end
+
+function Persistence.PutBack()
+    if unreadable ~= nil then BattleBuddyDB = unreadable end
+end
+
+if CreateFrame then
+    local frame = CreateFrame("Frame")
+    frame:RegisterEvent("PLAYER_LOGOUT")
+    frame:SetScript("OnEvent", Persistence.PutBack)
 end

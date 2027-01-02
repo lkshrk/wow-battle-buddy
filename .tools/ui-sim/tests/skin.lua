@@ -85,6 +85,13 @@ K.Test("fields keep their sign and show the focus, and Blizzard's panel does not
     K.True(not edit.focus:IsShown(), "the focus mark stays")
 end)
 
+K.Test("without an interface addon a field shows the focus with its edge only", function()
+    local edit = Theme.Edit(Theme.Window(nil, 200, 100, "Plain"), 120)
+    edit:GetScript("OnEditFocusGained")(edit)
+    K.True(not edit.focus:IsShown(), "a bar is added to Blizzard's look")
+    edit:GetScript("OnEditFocusLost")(edit)
+end)
+
 K.Test("headings and titles follow EllesmereUI's accent", function()
     local frame = K.Open("teams")
     Ellesmere()

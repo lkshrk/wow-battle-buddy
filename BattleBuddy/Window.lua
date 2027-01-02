@@ -20,7 +20,7 @@ end
 
 local function HideArt()
     local regions = { CollectionsJournal:GetRegions() }
-    for _, key in ipairs({ "NineSlice", "BorderFrame", "TitleContainer", "PortraitContainer", "CloseButton" }) do
+    for _, key in ipairs({ "NineSlice", "BorderFrame", "TitleContainer", "PortraitContainer", "CloseButton", "backdrop" }) do
         if CollectionsJournal[key] then regions[#regions + 1] = CollectionsJournal[key] end
     end
     for _, region in ipairs(regions) do

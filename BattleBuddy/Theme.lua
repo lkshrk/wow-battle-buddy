@@ -193,7 +193,7 @@ function Theme.Edit(parent, width)
     edit.focus:Hide()
     local function Focus(focused)
         Theme.Paint(edit.rim, focused and "accent" or "line")
-        edit.focus:SetShown(focused)
+        edit.focus:SetShown(focused and Theme.skin ~= nil)
     end
     edit:SetScript("OnEditFocusGained", function() Focus(true) end)
     edit:SetScript("OnEditFocusLost", function() Focus(false) end)

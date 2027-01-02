@@ -15,7 +15,11 @@ local function Elv(options)
         if name ~= options.omit then
             S[name] = function(self, object, extra)
                 K.True(self == S and extra == nil, name .. " got unexpected arguments")
-                if name == options.fail then error("ElvUI changed", 0) end
+                if name == "HandleCloseButton" then object:SetHitRectInsets(6, 6, 7, 7) end
+                if name == options.fail then
+                    if object.cross then object.cross:SetTexture(nil) end
+                    error("ElvUI changed", 0)
+                end
                 calls[name] = calls[name] or {}
                 calls[name][object] = true
                 if name ~= "HandleTrimScrollBar" then Backdrop(object) end
@@ -117,6 +121,27 @@ K.Test("a failing ElvUI function does not leave an invisible button", function()
     Elv({ fail = "HandleButton" })
     K.Equal(1, frame.strip.findBattle.art:GetAlpha(), "the art after an error")
     K.True(errors > 0, "the error was swallowed")
+end)
+
+K.Test("under ElvUI the whole close button takes the click, and it survives a failure", function()
+    K.Open("teams")
+    Elv()
+    local late = Theme.Window(nil, 200, 100, "Late")
+    K.Equal("0 0 0 0", ("%d %d %d %d"):format(late.close:GetHitRectInsets()), "the insets")
+    Theme.skin = nil
+    K.Stub(_G, "geterrorhandler", function() return function() end end)
+    Elv({ fail = "HandleCloseButton" })
+    late = Theme.Window(nil, 200, 100, "Later")
+    K.Equal("uitools-icon-close", late.close.cross:GetAtlas(), "the cross after an error")
+end)
+
+K.Test("the frame ElvUI puts behind the journal does not show through", function()
+    K.CloseJournal()
+    local back = CreateFrame("Frame", nil, CollectionsJournal)
+    K.Stub(CollectionsJournal, "backdrop", back)
+    K.Later(function() back:Hide() end)
+    K.Open("teams")
+    K.True(not back:IsVisible() or back:GetAlpha() == 0, "the journal's frame lies behind our window")
 end)
 
 K.Test("only the first of two interface addons skins BattleBuddy", function()

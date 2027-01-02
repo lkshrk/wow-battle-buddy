@@ -69,12 +69,15 @@ local function Dress(object, draw, ...)
     local hidden = {}
     for _, region in ipairs({ object:GetRegions() }) do
         if region:GetObjectType() == "Texture" and region ~= object.searchIcon then
-            hidden[region] = region:GetAlpha()
+            hidden[region] = { region:GetAlpha(), region:GetAtlas() }
             region:SetAlpha(0)
         end
     end
     if xpcall(draw, geterrorhandler(), ...) then return end
-    for region, alpha in pairs(hidden) do region:SetAlpha(alpha) end
+    for region, look in pairs(hidden) do
+        region:SetAlpha(look[1])
+        if look[2] then region:SetAtlas(look[2]) end
+    end
     Theme.Repaint()
 end
 
@@ -85,6 +88,8 @@ Skin.ElvKinds = {
         if frame ~= BattleBuddyMainWindow then frame.customBackdropAlpha = 1 end
         Dress(frame, skins.HandlePortraitFrame, skins, frame)
         Dress(frame.close, skins.HandleCloseButton, skins, frame.close)
+        -- ElvUI shrinks the area for its bigger buttons.
+        frame.close:SetHitRectInsets(0, 0, 0, 0)
     end,
     button = function(button) Dress(button, skins.HandleButton, skins, button) end,
     -- ElvUI's function for fields adds a frame that can cover the text.

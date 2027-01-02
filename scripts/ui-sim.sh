@@ -8,6 +8,9 @@ cd "$(dirname "$0")/.."
 VERSION=0.1.42
 NAME="wow-ui-sim-v$VERSION-linux-x86_64"
 SHA256=f8f619f1a3cec588bc4c2febdbd47451a71e5dbd7b75c9fd965f835dec834efa
+FONT=LiberationSans-Regular.ttf
+FONT_URL=https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz
+FONT_SHA256=7191c669bf38899f73a2094ed00f7b800553364f90e2637010a69c0e268f25d0
 ROOT="$(realpath -m "${BB_UI_SIM_DIR:-$HOME/.cache/battlebuddy/ui-sim}")"
 WOW_DIR="${WOW_ROOT:-${WOW_DIR:-/mnt/stuff/Games/World of Warcraft}}"
 WOW_DIR="${WOW_DIR%/}"
@@ -42,7 +45,8 @@ sim() {
     local network="$1" art="$2" env=()
     shift 2
     env=(PATH=/usr/bin:/bin WOW_SIM_NO_SOUND=1 WOW_SIM_SOFTWARE_RENDER=1 WOW_SIM_NO_SAVED_VARS=1 "WOW_SIM_MAX_CORES=$(nproc)"
-        WOW_SIM_ADDONS_PATH_EXCLUSIVE=1 WOW_SIM_LOAD_OUT_OF_DATE_ADDONS=1)
+        WOW_SIM_ADDONS_PATH_EXCLUSIVE=1 WOW_SIM_LOAD_OUT_OF_DATE_ADDONS=1
+        "WOW_SIM_FALLBACK_FONT=$FONT")
     [[ "$art" == yes ]] || env+=(WOW_SIM_CASC=0)
     if [[ -n "$unsandboxed" ]]; then
         (cd "$ROOT/$NAME" && env -i "${env[@]}" HOME="$ROOT/home" WOW_SIM_ADDONS_PATH="$ADDONS" \
@@ -79,7 +83,20 @@ fetch_program() {
     rm -rf "$tmp"
 }
 
-ready() { [[ -x "$ROOT/$NAME/wow-sim" && -f "$INTERFACE/.wow-ui-sim-blizzard-ui-complete" ]]; }
+# Without it the simulator measures text with whichever system font comes first.
+fetch_font() {
+    local tmp
+    [[ -f "$ROOT/$NAME/$FONT" ]] && return
+    need curl sha256sum tar
+    tmp="$(mktemp -d "$ROOT/fetch.XXXXXX")"
+    curl -fsSL --retry 3 -o "$tmp/font.tar.gz" "$FONT_URL"
+    echo "$FONT_SHA256  $tmp/font.tar.gz" | sha256sum --check --strict --quiet -
+    tar -xzf "$tmp/font.tar.gz" -C "$tmp" --no-same-owner --strip-components=1
+    mv "$tmp/$FONT" "$ROOT/$NAME/$FONT"
+    rm -rf "$tmp"
+}
+
+ready() { [[ -f "$ROOT/$NAME/$FONT" && -x "$ROOT/$NAME/wow-sim" && -f "$INTERFACE/.wow-ui-sim-blizzard-ui-complete" ]]; }
 
 require_ready() { ready || die "run scripts/ui-sim.sh setup first"; }
 
@@ -169,6 +186,7 @@ case "$command" in
     setup)
         mkdir -p "$ROOT/home" "$OUT"
         fetch_program
+        fetch_font
         if ! ready; then
             stage .tools/ui-sim/tests/zz-coverage.lua
             LIMIT=600 sim yes no run-tests BattleBuddy > "$OUT/setup.log" 2>&1 || tail -20 "$OUT/setup.log"

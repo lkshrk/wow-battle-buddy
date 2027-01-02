@@ -9,6 +9,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 PROGRAM = "wow-ui-sim-v0.1.42-linux-x86_64"
+FONT = "LiberationSans-Regular.ttf"
 RUNNER = {"CI": "true", "GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted"}
 LOADER = "ld-linux-x86-64.so.2"
 # The parts of /usr that differ between distributions: a link's target, or None for a file.
@@ -28,6 +29,7 @@ class UiSimScriptTest(unittest.TestCase):
         self.root = self.tmp / "cache"
         self.record = self.tmp / "record"
         self.fake(self.root / PROGRAM / "wow-sim", "direct")
+        (self.root / PROGRAM / FONT).write_text("font")
         self.fake(self.tmp / "bin" / "bwrap", "sandbox")
         interface = self.root / "home/.cache/wow-ui-sim/blizzard-ui/retail/AddOns"
         interface.mkdir(parents=True)
@@ -110,6 +112,17 @@ class UiSimScriptTest(unittest.TestCase):
     def staged(self, call):
         words = call.split()
         return Path(words[words.index("/addons") - 1])
+
+    def test_every_run_measures_text_with_the_pinned_font(self):
+        copy = self.checkout("one")
+        self.run_script(copy)
+        self.assertIn("WOW_SIM_FALLBACK_FONT=" + FONT, self.calls()[0].split())
+        self.record.unlink()
+        (self.root / PROGRAM / FONT).unlink()
+        status, output = self.run_script(copy)
+        self.assertNotEqual(status, 0)
+        self.assertIn("setup first", output)
+        self.assertEqual(self.calls(), [])
 
     def test_each_checkout_stages_its_own_addon(self):
         folders = []

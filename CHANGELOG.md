@@ -17,6 +17,7 @@
 - Edit a team on one page: name, group, note, pets with all their abilities, targets and script. Script errors show while you type.
 - Heal your pets with Revive Battle Pets or an item from your bags; the button shows the time left.
 - With EllesmereUI, BattleBuddy takes over its look, colors and font. Turn this off in EllesmereUI under Window Skins > Third-Party Addons.
+- With ElvUI, BattleBuddy takes over its look and colors too. It follows ElvUI's switch for the Collections skin.
 - See at a glance which pet XP buffs are active. One click uses the next missing one you ticked, such as a Safari Hat or Lesser Pet Treat; a right-click lists them all. Nothing is used while your three pets are level 25.
 - The cog opens five settings: what targeting an enemy does, loading the healthiest copy of a pet, battle info, enemy abilities and the Autobattle key.
 - In pet battles, the Autobattle button runs the loaded team's script, one step per click or key press.

@@ -5,7 +5,7 @@
 ## Version: @project-version@
 ## Category-enUS: Pet Battles
 ## SavedVariables: BattleBuddyDB
-## OptionalDeps: EllesmereUI
+## OptionalDeps: EllesmereUI, ElvUI
 
 Config.lua
 Compatibility.lua

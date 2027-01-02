@@ -28,9 +28,13 @@ local function Hand(kind, object)
     if Theme.skin then Theme.skin(kind, object) end
 end
 
+function Theme.EachHanded(visit)
+    for _, entry in ipairs(handed) do visit(entry[1], entry[2]) end
+end
+
 function Theme.SetSkin(skin)
     Theme.skin = skin
-    for _, entry in ipairs(handed) do skin(entry[1], entry[2]) end
+    Theme.EachHanded(skin)
 end
 
 function Theme.Repaint()

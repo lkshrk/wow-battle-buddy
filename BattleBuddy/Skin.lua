@@ -31,10 +31,7 @@ local function Set(key, r, g, b)
     color[1], color[2], color[3] = math.min(r, 1), math.min(g, 1), math.min(b, 1)
 end
 
-local function Colors()
-    if type(S.GetAccentColor) ~= "function" or type(S.GetPanelColor) ~= "function" then return end
-    local r, g, b = S.GetAccentColor()
-    local pr, pg, pb = S.GetPanelColor()
+local function Palette(r, g, b, pr, pg, pb)
     if not (r and g and b and pr and pg and pb) then return end
     Set("accent", r, g, b)
     Set("window", pr, pg, pb)
@@ -44,10 +41,17 @@ local function Colors()
     Theme.Repaint()
 end
 
+local function Colors()
+    if type(S.GetAccentColor) ~= "function" or type(S.GetPanelColor) ~= "function" then return end
+    local r, g, b = S.GetAccentColor()
+    Palette(r, g, b, S.GetPanelColor())
+end
+
 --- Hands BattleBuddy's controls to EllesmereUI's function for other addons. Its options can turn that off.
 function Skin.Register(ui)
     if type(ui) ~= "table" or type(ui.RegisterSkin) ~= "function" then return end
     ui.RegisterSkin("BattleBuddy", function(toolbox)
+        if Theme.skin then return end
         S = toolbox
         Theme.SetSkin(function(kind, object) Skin.Kinds[kind](object) end)
         Colors()
@@ -56,3 +60,71 @@ function Skin.Register(ui)
 end
 
 Skin.Register(EllesmereUI)
+
+local elv, skins
+
+--- Hides our art and lets ElvUI draw its own; if that fails, our art comes back.
+local function Dress(object, draw, ...)
+    if type(draw) ~= "function" then return end
+    local hidden = {}
+    for _, region in ipairs({ object:GetRegions() }) do
+        if region:GetObjectType() == "Texture" and region ~= object.searchIcon then
+            hidden[region] = region:GetAlpha()
+            region:SetAlpha(0)
+        end
+    end
+    if xpcall(draw, geterrorhandler(), ...) then return end
+    for region, alpha in pairs(hidden) do region:SetAlpha(alpha) end
+    Theme.Repaint()
+end
+
+-- Texts need nothing: ElvUI changes the game's own fonts.
+Skin.ElvKinds = {
+    window = function(frame)
+        -- The smaller windows lie over the main one, which would show through them.
+        if frame ~= BattleBuddyMainWindow then frame.customBackdropAlpha = 1 end
+        Dress(frame, skins.HandlePortraitFrame, skins, frame)
+        Dress(frame.close, skins.HandleCloseButton, skins, frame.close)
+    end,
+    button = function(button) Dress(button, skins.HandleButton, skins, button) end,
+    -- ElvUI's function for fields adds a frame that can cover the text.
+    edit = function(edit) Dress(edit, edit.SetTemplate, edit) end,
+    -- ElvUI reuses the tick's own texture, which must not stay hidden.
+    check = function(check)
+        if type(skins.HandleCheckBox) == "function" then xpcall(skins.HandleCheckBox, geterrorhandler(), skins, check) end
+    end,
+    scrollbar = function(bar)
+        if type(skins.HandleTrimScrollBar) == "function" then xpcall(skins.HandleTrimScrollBar, geterrorhandler(), skins, bar) end
+    end,
+}
+
+local function ElvColors()
+    local accent, panel = elv.media and elv.media.rgbvaluecolor, elv.media and elv.media.backdropfadecolor
+    if type(accent) == "table" and type(panel) == "table" then
+        Palette(accent[1], accent[2], accent[3], panel[1], panel[2], panel[3])
+    end
+end
+
+--- ElvUI's switch for its Collections skin also covers BattleBuddy, which replaces a part of that window.
+local function ElvWanted()
+    local blizzard = elv.private and elv.private.skins and elv.private.skins.blizzard
+    return blizzard ~= nil and blizzard.enable == true and blizzard.collections == true
+end
+
+function Skin.RegisterElvUI(engine)
+    local E = type(engine) == "table" and engine[1]
+    if type(E) ~= "table" or type(E.GetModule) ~= "function" then return end
+    local module = E:GetModule("Skins", true)
+    if type(module) ~= "table" or type(module.AddCallbackForAddon) ~= "function" then return end
+    elv, skins = E, module
+    module:AddCallbackForAddon("BattleBuddy", "BattleBuddy", function()
+        if Theme.skin then return end
+        ElvColors()
+        Theme.SetSkin(function(kind, object)
+            if Skin.ElvKinds[kind] then Skin.ElvKinds[kind](object) end
+        end)
+        if type(E.UpdateMedia) == "function" then hooksecurefunc(E, "UpdateMedia", ElvColors) end
+    end, nil, nil, nil, ElvWanted)
+end
+
+Skin.RegisterElvUI(ElvUI)

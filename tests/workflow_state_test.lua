@@ -10,13 +10,22 @@ end
 
 AssertEqual(BattleBuddyConfig.Policy.LevelingCompletionLevel, 25)
 BattleBuddyDB = { settingOverrides = {} }
-AssertEqual(BattleBuddyConfig.GetSetting("showPetJournalPanel"), true)
-AssertEqual(BattleBuddyConfig.GetSetting("showRevisionDetails"), false)
-AssertEqual(BattleBuddyConfig.SetSetting("showRevisionDetails", true), true)
-AssertEqual(BattleBuddyConfig.GetSetting("showRevisionDetails"), true)
-AssertEqual(BattleBuddyConfig.SetSetting("showRevisionDetails", false), true)
-AssertEqual(BattleBuddyDB.settingOverrides.showRevisionDetails, nil)
+local visible = { onTarget = "autoload", loadHealthiestPets = false, battleInfo = true, enemyAbilities = true,
+    battleAutobattleKey = "A" }
+for key, default in pairs(visible) do AssertEqual(BattleBuddyConfig.GetSetting(key), default) end
+AssertEqual(BattleBuddyConfig.SetSetting("loadHealthiestPets", true), true)
+AssertEqual(BattleBuddyConfig.GetSetting("loadHealthiestPets"), true)
+AssertEqual(BattleBuddyConfig.SetSetting("loadHealthiestPets", false), true)
+AssertEqual(BattleBuddyDB.settingOverrides.loadHealthiestPets, nil)
 AssertEqual(BattleBuddyConfig.SetSetting("missing", true), false)
+AssertEqual(BattleBuddyConfig.SetSetting("onTarget", "window"), false)
+AssertEqual(BattleBuddyConfig.SetSetting("onTarget", "prompt"), true)
+BattleBuddyDB.settingOverrides = { onTarget = "window", battleRound = false, battleInfo = "yes", enemyAbilities = false }
+AssertEqual(BattleBuddyConfig.GetSetting("onTarget"), "autoload")
+AssertEqual(BattleBuddyConfig.GetSetting("battleInfo"), true)
+AssertEqual(BattleBuddyConfig.GetSetting("battleRound"), nil)
+AssertEqual(BattleBuddyConfig.GetSetting("enemyAbilities"), false)
+BattleBuddyDB.settingOverrides = {}
 
 local pauseReasons = {
     { reasonID = "reason-1", code = "SCRIPT_FAILURE", workflowGeneration = 7, contextToken = "source-7" },

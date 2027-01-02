@@ -114,7 +114,8 @@ function Dialog.CanSave()
     if (p.minXP and p.maxXP and p.minXP > p.maxXP) or (p.minHP and p.maxHP and p.minHP > p.maxHP) then
         return false, "Minimum must not exceed maximum."
     end
-    for _, value in pairs(draft.winrecord or {}) do
+    for _, key in ipairs({ "wins", "losses", "draws" }) do
+        local value = draft.winrecord and draft.winrecord[key] or 0
         if not Number(value) or value % 1 ~= 0 then return false, "Records require whole, non-negative counts." end
     end
     return true

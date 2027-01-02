@@ -60,6 +60,23 @@ Equal(a.name, "Alpha")
 Equal(a.winrecord.battles, 4)
 input.tags[1].abilities[1] = 2
 Equal(T.GetTeam(db, a.teamID).tags[1].abilities[1], 1)
+local function Record(wins, losses, draws) return { wins = wins, losses = losses, draws = draws } end
+local pve, pvp = T.SplitRecord(a)
+Equal(pve, Record(2, 1, 1))
+Equal(pvp, Record(0, 0, 0))
+local split = assert(T.CreateTeam(db, { name = "Split", winrecord = { wins = 5, losses = 3, pvp = { wins = 4, draws = 0 } } }))
+pve, pvp = T.SplitRecord(T.GetTeam(db, split.teamID))
+Equal(pve, Record(1, 3, 0))
+Equal(pvp, Record(4, 0, 0))
+Equal(split.winrecord.battles, 8)
+split = assert(T.EditTeam(db, split.teamID, { winrecord = { wins = 2, losses = 3, pvp = { wins = 4 } } }))
+Equal(select(2, T.SplitRecord(split)), Record(2, 0, 0))
+split = assert(T.EditTeam(db, split.teamID, { winrecord = { wins = 2, pvp = { wins = 0 } } }))
+Equal(split.winrecord.pvp, nil)
+pve, pvp = T.SplitRecord({})
+Equal(pve, Record(0, 0, 0))
+Equal(pvp, Record(0, 0, 0))
+assert(T.DeleteTeam(db, split.teamID, true))
 local b = assert(T.DuplicateTeam(db, a.teamID))
 Equal(b.name, "Alpha (2)")
 Equal(b.script, a.script)
@@ -170,6 +187,8 @@ for _, bad in ipairs({
     { name = "Bad", targets = { 0 } }, { name = "Bad", pets = { [2] = 4 } },
     { name = "Bad", pets = false }, { name = "Bad", winrecord = { wins = false } },
     { name = "Bad", winrecord = { battles = "bad" } },
+    { name = "Bad", winrecord = { wins = 1, pvp = 1 } }, { name = "Bad", winrecord = { wins = 1, pvp = { wins = -1 } } },
+    { name = "Bad", winrecord = { wins = 1, pvp = { battles = 1 } } },
 }) do assert(not T.CreateTeam(db, bad)) end
 assert(not T.MoveTeam(db, z.teamID, sorted.groupID, 0))
 assert(not T.EditTeam(db, z.teamID, { teamID = "team:900" }))

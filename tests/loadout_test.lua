@@ -356,12 +356,6 @@ L.Refresh()
 Frames.Fire(header.previous, "OnClick")
 Frames.AssertShown(header.allies.cells[1].dead, true)
 health = 50
-BattleBuddyConfig = { GetSetting = function(key) return key == "preferUninjuredTeams" end }
-BattleBuddyHealthiestPets = { IsUninjured = function(candidate) return candidate.teamID == second.teamID end }
-Target()
-Frames.Fire(header.load, "OnClick")
-Equal(loads, second.teamID)
-BattleBuddyConfig = nil
 
 assert(BattleBuddyTeams.EditTeam(BattleBuddyDB, second.teamID, { script = "", scriptDraft = "oops(" }))
 BattleBuddyScript.SetLoadedTeam(BattleBuddyDB, second.teamID)

@@ -43,10 +43,6 @@ BattleBuddyTeamsPanel.Load = function()
     if not ok then BattleBuddyScript.SetLoadedTeam(nil, nil) end
     return ok, reason
 end
-local eventHandler
-CreateFrame = function()
-    return { RegisterEvent = function() end, SetScript = function(_, _, callback) eventHandler = callback end }
-end
 dofile(root .. "/BattleBuddy/HealthiestPets.lua")
 local H = BattleBuddyHealthiestPets
 local function Reset()
@@ -55,9 +51,6 @@ local function Reset()
 end
 Reset()
 local saved = { pets = { hurt.petID, occupied.petID, other.petID } }
-assert(not H.IsUninjured(saved))
-assert(H.IsUninjured({ pets = { healthy.petID, occupied.petID, other.petID } }))
-assert(not H.IsUninjured({ pets = { healthy.petID, "empty", other.petID } }))
 assert(BattleBuddyTeamsPanel.Load("team"))
 assert(#changes == 1 and slots[1][1] == healthy.petID)
 assert(slots[1][2] == 10 and slots[1][3] == 20 and slots[1][4] == 30)
@@ -85,7 +78,6 @@ assert(not BattleBuddyTeamsPanel.Load("team") and unloaded)
 failAbility = false; Reset()
 healthy.health = secret
 assert(H.Apply() and #changes == 0)
-assert(not H.IsUninjured({ pets = { healthy.petID, occupied.petID, other.petID } }))
 healthy.health = 100; healthy.abilities = { 10, 20 }
 assert(H.Apply() and #changes == 0)
 healthy.abilities = { 10, 20, 30 }; Reset()
@@ -108,31 +100,6 @@ assert(not H.Apply() and #changes == 0)
 combat = false; battle = secret
 assert(not H.Apply() and #changes == 0)
 combat, battle = false, false; Reset()
-assert(H.AnyInjured())
-slots[1][1] = healthy.petID
-assert(not H.AnyInjured())
-healthy.health = secret
-assert(not H.AnyInjured())
-healthy.health = 100; Reset()
-local function HealthFrame()
-    return { CreateAnimationGroup = function()
-        return {
-            CreateAnimation = function() return {
-                SetFromAlpha = function() end, SetToAlpha = function() end, SetDuration = function() end,
-            } end,
-            SetLooping = function() end,
-            Play = function(self) self.playing = true end,
-            Stop = function(self) self.playing = false end,
-        }
-    end }
-end
-BattleBuddyLoadout.slots = { { health = HealthFrame() }, { health = HealthFrame() }, { health = HealthFrame() } }
-H.FlashInjured()
-assert(BattleBuddyLoadout.slots[1].injuryFlash.playing)
-assert(not BattleBuddyLoadout.slots[2].injuryFlash)
-hurt.health = 100
-eventHandler(nil, "PET_JOURNAL_LIST_UPDATE")
-assert(not BattleBuddyLoadout.slots[1].injuryFlash.playing and #changes == 0)
 hurt.health, occupied.health = 60, 20; Reset()
 assert(H.Apply() and slots[1][1] == healthy.petID and slots[2][1] == hurt.petID)
 print("healthiest_pets_test: ok")

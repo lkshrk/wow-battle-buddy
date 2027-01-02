@@ -22,7 +22,7 @@ UIParent = CreateFrame("Frame")
 local combat, battle, pvp, dead = false, false, false, false
 InCombatLockdown = function() return combat end
 C_PetBattles = { IsInBattle = function() return battle end,
-    IsPlayerNPC = function() return not pvp end,
+    IsPlayerNPC = function() if pvp == secret then return secret end return not pvp end,
     GetNumPets = function() return 3 end, GetHealth = function() return dead and 0 or 100 end }
 local units = {}
 UnitExists = function(unit) return units[unit] ~= nil end
@@ -43,11 +43,6 @@ BattleBuddyTeamsPanel = { Load = function(id)
 end, Refresh = function() end }
 BattleBuddyPetJournalSurface = { Open = function() opens = opens + 1; return true end }
 BattleBuddyWindow = { IsActive = function() return false end }
-BattleBuddyHealthiestPets = { IsUninjured = function(team) return team.name == "Healthy" end,
-    Apply = function() return true end }
-local injured, flashes = false, 0
-BattleBuddyHealthiestPets.AnyInjured = function() return injured end
-BattleBuddyHealthiestPets.FlashInjured = function() flashes = flashes + 1 end
 local dev = {}
 BattleBuddyDev = { RegisterView = function(name, show, hide) dev[name] = { show, hide } end }
 BattleBuddyDB = BattleBuddyTeams.Initialize()
@@ -56,7 +51,8 @@ local function team(name, npc)
     return assert(T.CreateTeam(BattleBuddyDB, { name = name, targets = { { npcID = npc, name = "NPC " .. npc } } }))
 end
 local first, second = team("First", 101), team("Healthy", 101)
-local mouse, soft = team("Mouse", 102), team("Soft", 103)
+team("Mouse", 102)
+team("Soft", 103)
 local createFrame, detectionFrame = CreateFrame
 CreateFrame = function(...)
     detectionFrame = createFrame(...)
@@ -115,8 +111,6 @@ assert(attempts == 2, "targeting again retries")
 BattleBuddyTeamsPanel.Load = load
 reset()
 set("onTarget", "none")
-assert(BattleBuddyConfig.GetSetting("onMouseover") == "none")
-assert(BattleBuddyConfig.GetSetting("onSoftInteract") == "none")
 units.target = 101
 A.OnObservation()
 assert(#loads == 0 and not A.prompt)
@@ -130,28 +124,9 @@ assert(A.prompt.index == 1)
 A.Cycle(-1)
 assert(A.LoadPrompt() and loaded == second.teamID and not A.prompt)
 reset()
-units.target = 101
-set("onTarget", "window")
-A.OnObservation()
-assert(opens == 1 and #loads == 0)
-A.OnObservation()
-assert(opens == 1)
-set("alwaysInteract", true)
-A.OnObservation()
-assert(opens == 2)
-reset()
-set("onTarget", "autoload")
-set("onMouseover", "autoload")
-set("onSoftInteract", "autoload")
 units.mouseover, units.softinteract = 102, 103
 A.OnObservation()
-assert(loads[1] == mouse.teamID)
-units.mouseover = nil
-A.OnObservation()
-assert(loads[2] == soft.teamID)
-units.target, units.mouseover = 101, 102
-A.OnObservation()
-assert(loads[3] == first.teamID, "actual target teams defer mouseover to target path")
+assert(#loads == 0 and not A.prompt, "only the target loads a team")
 reset()
 set("onTarget", "autoload")
 units.target = 999
@@ -167,14 +142,6 @@ battle = false
 BattleBuddyScript.SetLoadedTeam(BattleBuddyDB, second.teamID)
 A.OnObservation()
 assert(#loads == 0)
-set("alwaysInteract", true)
-A.OnObservation()
-assert(#loads == 0)
-set("evenIfTeamLoaded", true)
-A.OnObservation()
-assert(loads[1] == first.teamID)
-A.OnObservation()
-assert(#loads == 1, "do not reload the preferred team already loaded")
 reset()
 set("onTarget", "autoload")
 units.target = secret
@@ -186,45 +153,12 @@ A.OnObservation()
 assert(#loads == 0)
 BattleBuddyTargetDetection.ForUnit = original
 reset()
-units.target = 101
-set("onTarget", "autoload")
-set("preferUninjuredTeams", true)
-A.OnObservation()
-assert(loads[1] == second.teamID)
-reset()
-set("onTarget", "autoload")
-set("showWindowAfterLoading", true)
-set("onlyWhenAnyPetsInjured", true)
-units.target = 101
-A.OnObservation()
-assert(opens == 0 and flashes == 0, "healthy live loadout does not open window")
-reset()
-set("onTarget", "autoload")
-set("showWindowAfterLoading", true)
-set("onlyWhenAnyPetsInjured", true)
-units.target, injured = 101, true
-A.OnObservation()
-assert(opens == 1 and flashes == 1)
-injured = false
-reset()
 set("onTarget", "autoload")
 units.target = 101
 BattleBuddyTargetDetection.Refresh("target")
 BattleBuddyTargetDetection.Current()
 BattleBuddyTargetDetection.TeamsForCurrent(BattleBuddyDB)
 assert(#loads == 0, "read-only target refresh cannot load")
-set("preferUninjuredTeams", true)
-local healthy = BattleBuddyHealthiestPets.IsUninjured
-BattleBuddyHealthiestPets.IsUninjured = function() return false end
-A.OnObservation()
-assert(loads[1] == first.teamID, "injured fallback preserves preferred order")
-BattleBuddyHealthiestPets.IsUninjured = healthy
-reset()
-set("onTarget", "autoload")
-set("onMouseover", "autoload")
-units.mouseover = secret
-A.OnObservation()
-assert(#loads == 0, "unknown high-priority source cannot load")
 reset()
 set("onTarget", "autoload")
 C_Scenario = { GetInfo = function() return "NPC 101" end }
@@ -281,8 +215,8 @@ end
 fire("PET_BATTLE_OPENING_START")
 fire("PET_BATTLE_FINAL_ROUND", 1)
 fire("PET_BATTLE_OVER")
-assert(not T.GetTeam(BattleBuddyDB, first.teamID).winrecord, "tracking defaults off")
-set("autoTrackWinRecord", true)
+assert(T.GetTeam(BattleBuddyDB, first.teamID).winrecord.wins == 1, "every battle counts without a setting")
+assert(T.EditTeam(BattleBuddyDB, first.teamID, { winrecord = {} }))
 local function outcome(winner)
     A.OnEvent("PET_BATTLE_OPENING_START")
     A.OnEvent("PET_BATTLE_FINAL_ROUND", winner)
@@ -299,25 +233,17 @@ outcome(secret)
 outcome(77)
 local record = T.GetTeam(BattleBuddyDB, first.teamID).winrecord
 assert(record.wins == 1 and record.losses == 1 and record.draws == 2 and record.battles == 4)
-set("forPVPBattlesOnly", true)
-outcome(1)
-assert(T.GetTeam(BattleBuddyDB, first.teamID).winrecord.battles == 4)
 pvp = true
 outcome(1)
-assert(T.GetTeam(BattleBuddyDB, first.teamID).winrecord.battles == 5)
-local swaps = 0
-BattleBuddyHealthiestPets.Apply = function() swaps = swaps + 1; return true end
-set("loadHealthiestPets", true)
-set("afterPetBattlesToo", true)
-A.OnEvent("PET_BATTLE_OPENING_START")
-battle = true
-A.OnEvent("PET_BATTLE_FINAL_ROUND", 1)
-A.OnEvent("PET_BATTLE_OVER")
-assert(swaps == 0)
-battle = false
-A.OnEvent("PET_BATTLE_CLOSE")
-A.OnEvent("PET_BATTLE_CLOSE")
-assert(swaps == 1, "post-battle swaps wait for close and run once")
+outcome(2)
+outcome(2)
+pvp = secret
+outcome(1)
+pvp = false
+outcome(1)
+local pve, versus = T.SplitRecord(T.GetTeam(BattleBuddyDB, first.teamID))
+assert(pve.wins == 3 and pve.losses == 1 and pve.draws == 2, "battles against NPCs")
+assert(versus.wins == 1 and versus.losses == 2 and versus.draws == 0, "battles against players")
 assert(dev["autoload-prompt"])
 dev["autoload-prompt"][1]()
 assert(A.prompt and A.prompt.preview)

@@ -135,18 +135,16 @@ battle = secret
 Event("PET_BATTLE_PET_CHANGED")
 Frames.AssertShown(frame, false)
 battle = true
-BattleBuddyConfig.SetSetting("enemyAbilitySize", 50)
-BattleBuddyConfig.SetSetting("enemyAbilitySpacing", 10)
-BattleBuddyConfig.SetSetting("enemyAbilityFont", "Fonts\\ARIALN.TTF")
-BattleBuddyConfig.SetSetting("enemyAbilityFontSize", 20)
-Event("PET_BATTLE_PET_CHANGED")
-Frames.AssertSize(frame, 170, 50)
-assert(frame.icons[1].cooldown.font[1] == "Fonts\\ARIALN.TTF")
-assert(frame.icons[1].cooldown.font[2] == 20)
-BattleBuddyDB.settingOverrides.enemyAbilitySize = secret
-BattleBuddyDB.settingOverrides.enemyAbilitySpacing = -10
+BattleBuddyDB.settingOverrides = { enemyAbilitySize = 50, enemyAbilityFontSize = 30 }
 Event("PET_BATTLE_PET_CHANGED")
 Frames.AssertSize(frame, 138, 42)
+assert(frame.icons[1].cooldown.font[2] == 16, "the size is fixed")
+assert(BattleBuddyConfig.SetSetting("enemyAbilities", false))
+Event("PET_BATTLE_PET_CHANGED")
+Frames.AssertShown(frame, false)
+assert(BattleBuddyConfig.SetSetting("enemyAbilities", true))
+Event("PET_BATTLE_PET_CHANGED")
+Frames.AssertShown(frame, true)
 local count = reads
 assert(not Bar.events:GetScript("OnUpdate"))
 Event("UNRELATED_EVENT")

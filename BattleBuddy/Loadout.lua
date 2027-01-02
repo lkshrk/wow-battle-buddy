@@ -358,11 +358,6 @@ local function SelectedAlly(teams)
     for index, team in ipairs(teams) do
         if loadedStore == BattleBuddyDB and team.teamID == loadedID then return index end
     end
-    if BattleBuddyConfig and BattleBuddyConfig.GetSetting("preferUninjuredTeams") then
-        for index, team in ipairs(teams) do
-            if BattleBuddyHealthiestPets.IsUninjured(team) then return index end
-        end
-    end
     return teams[1] and 1
 end
 

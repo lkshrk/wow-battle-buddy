@@ -367,14 +367,15 @@ function Theme.HealthBar(parent, width)
 end
 
 function Theme.Tooltip(owner, content, anchor)
-    owner:HookScript("OnEnter", function()
+    function owner.ShowTip()
         local title, detail = content()
         if not title then return end
         GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
         GameTooltip:SetText(title, 1, 1, 1, 1, true)
         if detail then GameTooltip:AddLine(detail, Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3], true) end
         GameTooltip:Show()
-    end)
+    end
+    owner:HookScript("OnEnter", function() owner.ShowTip() end)
     owner:HookScript("OnLeave", function()
         if GameTooltip:IsOwned(owner) then GameTooltip:Hide() end
     end)

@@ -15,8 +15,8 @@ local BUFFS = {
 }
 -- Bonus week and other buffs that no item gives.
 local PASSIVE = { { spell = 186406, value = 100 }, { spell = 204467, value = 10 }, { spell = 134635, value = 10 }, { spell = 1325313, value = 5 } }
-local WAIT = 1.5
-local button, more, waiting, waitUntil
+local WAIT, LATE = 1.5, 10
+local button, more, waiting
 
 local function InCombat() return Read(InCombatLockdown) ~= false end
 
@@ -92,23 +92,35 @@ local function TimeLeft(aura)
     return ends > 0 and left > 0 and ("%d min left"):format(math.ceil(left / 60)) or "Active"
 end
 
+--- The buff arrives a moment after the click; until then a second click would waste another treat.
+local function Held(state)
+    if not waiting then return end
+    for _, entry in ipairs(state.buffs) do
+        if entry.aura and entry.source.spell == waiting.spell then waiting = nil return end
+    end
+    local used = waiting.source.item and Stock(waiting.source) < waiting.stock
+    if GetTime() - waiting.since >= (used and LATE or WAIT) then waiting = nil return end
+    return waiting.spell
+end
+
 --- Returns whether a missing buff wants to stand out.
 function XP.Refresh(quiet)
     if not button or InCombat() then return false end
     local state = XP.State()
     local entry = state.next
     local source = entry and entry.source
-    local held = source and waiting == source.spell and GetTime() < waitUntil
-    if not held then waiting = nil end
-    button.spell = source and not held and source.spell or nil
-    button:SetAttribute("*type1", button.spell and (source.toy and "toy" or "item") or nil)
-    button:SetAttribute("*toy1", button.spell and source.toy or nil)
-    button:SetAttribute("*item1", button.spell and source.item and "item:" .. source.item or nil)
+    local held = Held(state)
+    button.use = source and held ~= source.spell and source or nil
+    button:SetAttribute("*type1", button.use and (source.toy and "toy" or "item") or nil)
+    button:SetAttribute("*toy1", button.use and source.toy or nil)
+    button:SetAttribute("*item1", button.use and source.item and "item:" .. source.item or nil)
+    button.stock = entry and entry.stock
     button:SetText(state.hidden and "XP" or entry and ("Use +%d%%"):format(source.value) or ("XP +%d%%"):format(state.total))
     button.icon:SetTexture(entry and Icon(entry) or ICON)
     button:SetQuiet(state.hidden or not state.growing)
     button:SetPrimary(entry ~= nil and not quiet)
     if XP.list and XP.list:IsShown() then XP.PaintList(state) end
+    if GameTooltip and GameTooltip:IsOwned(button) then button.ShowTip() end
     return entry ~= nil
 end
 
@@ -231,15 +243,16 @@ end
 
 function XP.Mount(parent)
     button = Theme.Button(parent, "XP", 98, 26, ICON, "SecureActionButtonTemplate")
-    button:RegisterForClicks("AnyDown", "AnyUp")
-    button:SetScript("PostClick", function(self, mouse, down)
-        if down then return end
+    button:RegisterForClicks("AnyUp")
+    button:SetAttribute("useOnKeyDown", false)
+    button:SetScript("PostClick", function(self, mouse)
         if mouse == "RightButton" then return XP.Toggle() end
-        if not self.spell then return end
-        -- The buff arrives a moment later; until then a second click would waste another treat.
-        waiting, waitUntil = self.spell, GetTime() + WAIT
+        local source = mouse == "LeftButton" and self.use
+        if not source then return end
+        waiting = { source = source, spell = source.spell, stock = self.stock, since = GetTime() }
         BattleBuddyTopStrip.PaintXP()
         C_Timer.After(WAIT + 0.1, BattleBuddyTopStrip.PaintXP)
+        C_Timer.After(LATE + 0.1, BattleBuddyTopStrip.PaintXP)
     end)
     button:HookScript("OnHide", function() if XP.list then XP.list:Hide() end end)
     Theme.Tooltip(button, Help, "ANCHOR_BOTTOMRIGHT")

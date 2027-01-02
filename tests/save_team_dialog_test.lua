@@ -117,6 +117,9 @@ for _, leave in ipairs({
     assert(not D.frame:IsShown()); eq(T.GetTeam(store, second).name, "renamed")
     open("save", {teamID = second}); assert(not D.frame.unsaved:IsShown()); D.Close()
 end
+for index, name in pairs({[2] = "Dragon", [6] = "Magical", [9] = "Water"}) do
+    eq(D.frame.types[index].familyIcon.texture, "Interface\\Icons\\Pet_Type_" .. name)
+end
 eq(D.frame.titleText, "Save Team"); eq(D.frame.unsaved.titleText, "Unsaved Changes")
 local function Edits()
     return {D.frame.name, D.frame.search, D.frame.scriptEditor, D.frame.scriptShare, D.frame.preferences.minHP, D.frame.wins.wins}

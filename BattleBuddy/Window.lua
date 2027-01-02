@@ -89,7 +89,7 @@ end
 
 local function CreateWindow()
     if Window.frame then return end
-    local frame = Theme.Window(nil, WIDTH, HEIGHT, "BattleBuddy", UIParent, "SecureHandlerStateTemplate")
+    local frame = Theme.Window("BattleBuddyMainWindow", WIDTH, HEIGHT, "BattleBuddy", UIParent, "SecureHandlerStateTemplate")
     Window.frame = frame
     frame:SetFrameRef("journal", PetJournal)
     -- Secure descendants protect their ancestors; combat visibility must change securely.

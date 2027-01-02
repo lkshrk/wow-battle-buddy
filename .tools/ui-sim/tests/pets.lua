@@ -286,3 +286,23 @@ K.Test("a pet that is being caged cannot be put in a slot", function()
     K.True(not BattleBuddyLoadout.DropPet(1, cat), "the pet was put in the slot")
     K.Equal(K.Pet("Mechanical Squirrel"), K.Slot(1), "the slot")
 end)
+
+K.Test("hurt, dead and wrapped pets are marked in the list", function()
+    Open()
+    local health = { [K.Pet("Cat")] = 0, [K.Pet("Bombay Cat")] = 1 }
+    local stats = C_PetJournal.GetPetStats
+    K.Stub(C_PetJournal, "GetPetStats", function(id)
+        local now, maximum, power, speed, rarity = stats(id)
+        return health[id] or now, maximum, power, speed, rarity
+    end)
+    K.Stub(C_PetJournal, "PetNeedsFanfare", function(id) return id == K.Pet("Iron Starlette") end)
+    BattleBuddyPetList.Refresh()
+    K.Pump()
+    K.True(Row("Cat").dead:IsShown() and not Row("Cat").injured:IsShown(), "the dead pet")
+    K.True(Row("Bombay Cat").injured:IsShown() and not Row("Bombay Cat").dead:IsShown(), "the hurt pet")
+    K.True(not Row("Anubisath Idol").dead:IsShown() and not Row("Anubisath Idol").injured:IsShown(), "the healthy pet is marked")
+    local gift = UIParent:CreateTexture()
+    gift:SetTexture(COLLECTIONS_FANFARE_ICON)
+    K.Equal(gift:GetTexture(), Row("Iron Starlette").icon:GetTexture(), "the wrapped pet's icon")
+    K.True(Row("Anubisath Idol").icon:GetTexture() ~= gift:GetTexture(), "another pet is shown wrapped")
+end)

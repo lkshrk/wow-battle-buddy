@@ -75,7 +75,7 @@ C_PetJournal = {
     SetAbility = function(slot, tier, ability) chosen[slot][tier] = ability end,
 }
 for _, file in ipairs({ "Compatibility", "Store", "Persistence", "Teams", "Script/Parser", "Script/Share", "TeamStrings",
-    "Alternatives", "RandomPet", "TeamMenus", "TeamsPanel" }) do
+    "Alternatives", "RandomPet", "SpecialSlots", "TeamMenus", "TeamsPanel" }) do
     dofile(root .. "/BattleBuddy/" .. file .. ".lua")
 end
 local enterWorld
@@ -213,9 +213,9 @@ Equal(T.FindByName(caged, "Caged").pets[1], "BattlePet-gone", "loading must not 
 local special = Store()
 assert(T.CreateTeam(special, { name = "Special", pets = { 0, "random:3", "BattlePet-gone" },
     tags = { { speciesID = 10 }, { speciesID = 20 }, {} } }))
-local unfillable = "BattleBuddy does not fill these slots yet: "
+local unfillable = "The leveling queue has no pet for "
 Equal(Load(special, "Special"), "Missing pets: BattlePet-gone (slot 3); " .. unfillable
-    .. "leveling pet (slot 1)", "leveling and untagged slots take no substitute")
+    .. "slot 1", "leveling and untagged slots take no substitute")
 Equal(loaded[1], nil)
 Equal(loaded[2], "BattlePet-third", "the random slot prefers the requested family")
 
@@ -227,7 +227,7 @@ local requeued = Store()
 message = Restore(requeued, assert(X.ExportBackup(queued)))
 assert(message:find("0 unresolved pets", 1, true), message)
 Equal(Load(requeued, "Queued", { nil, "BattlePet-only", "BattlePet-third" }),
-    unfillable .. "leveling pet (slot 2)", "restored leveling and random slots")
+    unfillable .. "slot 2", "restored leveling and random slots")
 Equal(attached, T.FindByName(requeued, "Queued").teamID, "script of a team with leveling slots")
 Equal(loaded[2], "BattlePet-only", "a leveling slot keeps its pet")
 Equal(loaded[3], "BattlePet-solo", "a random slot gets a pet")
@@ -350,7 +350,7 @@ local function Saved(pets)
     return store
 end
 for _, left in ipairs({ "ignored", "empty", 0 }) do
-    local second = left == 0 and "; " .. unfillable .. "leveling pet (slot 2)" or ""
+    local second = left == 0 and "; " .. unfillable .. "slot 2" or ""
     Equal(Load(Saved({ "BattlePet-gone", left }), "Kept", { X1, solo }),
         "Missing pets: Species 90 (slot 1)" .. second, "stand-in beside " .. left)
     Slots(X1, solo, nil, "beside " .. left)
@@ -405,8 +405,8 @@ Equal(attached, nil, "missing saved ability script")
 Fails({}, { "BattlePet-barred", "random:0", "ignored" }, {}, "This pet is unavailable for battles.",
     "failing load with a random slot")
 Slots(nil, nil, nil, "failing load with a random slot")
-Fails({ nil, solo }, { 0, "BattlePet-barred", "ignored" }, {}, "This pet is unavailable for battles.; " .. unfillable
-    .. "leveling pet (slot 1)", "failing load with a leveling slot")
+Fails({ nil, solo }, { 0, "BattlePet-barred", "ignored" }, {}, "This pet is unavailable for battles.",
+    "failing load with a leveling slot")
 
 do
     local store = Store()

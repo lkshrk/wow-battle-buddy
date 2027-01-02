@@ -286,9 +286,10 @@ function Queue.SetDefaultPreferences(store, preferences)
     return true
 end
 
+-- Takes a team ID, or a team that is not saved.
 function Queue.EffectivePreferences(store, teamID)
     local result = {}
-    local team = teamID and store.teamsByID[teamID]
+    local team = type(teamID) == "table" and teamID or teamID and store.teamsByID[teamID]
     local group = team and team.groupID and store.groupsByID[team.groupID]
     Overlay(result, State(store).preferences)
     Overlay(result, group and group.preferences)
@@ -334,8 +335,9 @@ function Queue.List(store, pets, teamID)
     return rows
 end
 
+-- Also returns which of the picks miss the preferences.
 function Queue.Pick(store, pets, count, teamID, exclude)
-    local picks, used, rows = {}, {}, Queue.List(store, pets, teamID)
+    local picks, others, used, rows = {}, {}, {}, Queue.List(store, pets, teamID)
     exclude = C.PublicValueOfType(exclude, "table") or {}
     for index = 1, #exclude do
         local petID = Field(exclude, index, "string")
@@ -345,10 +347,11 @@ function Queue.Pick(store, pets, count, teamID, exclude)
         for _, row in ipairs(rows) do
             if #picks < count and row.available and row.preferred == preferred and not used[row.petID] then
                 picks[#picks + 1] = row.petID
+                others[row.petID] = not preferred or nil
             end
         end
     end
-    return picks
+    return picks, others
 end
 
 local function FindCopy(state, pets, entry)

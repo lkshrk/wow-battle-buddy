@@ -115,14 +115,14 @@ local function DrawPet(family, team, pets)
 end
 
 -- A slot this load will not fill keeps its pet, so no stand-in may come from it.
-local function StandIns(team, pets, wanted, random, collect)
+local function StandIns(team, pets, wanted, refilled, collect)
     local find, kept = BattleBuddyAlternatives.Resolver(collect), {}
     local function Keep(index)
         local id = SlottedPet(index)
         if id then kept[id] = true end
     end
     for index = 1, 3 do
-        if not wanted[index] and not random[index] and not (pets[index] and pets[index].id) then Keep(index) end
+        if not wanted[index] and not refilled[index] and not (pets[index] and pets[index].id) then Keep(index) end
     end
     local picks, unfilled
     repeat
@@ -157,14 +157,14 @@ local function Apply(team, store, teamID, keepDrawn)
     end
     local before = { SlottedPet(1) or false, SlottedPet(2) or false, SlottedPet(3) or false }
     local missing, lacking, failures, changedSlots = {}, {}, {}, 0
-    local pets, wanted, random, unfilled, locks = {}, {}, {}, {}, {}
+    local pets, wanted, random, leveling, locks = {}, {}, {}, {}, {}
     for index = 1, 3 do
         local id = team.pets[index]
         local _, _, _, _, locked = Read(C_PetJournal.GetPetLoadOutInfo, index)
         if locked == true and id and id ~= "empty" and id ~= "ignored" then
             locks[#locks + 1] = "slot " .. index
         elseif id == 0 then
-            unfilled[#unfilled + 1] = "leveling pet (slot " .. index .. ")"
+            leveling[#leveling + 1] = index
         elseif RandomFamily(id) then
             random[index] = RandomFamily(id)
         elseif id and id ~= "empty" and id ~= "ignored" then
@@ -176,7 +176,7 @@ local function Apply(team, store, teamID, keepDrawn)
         end
     end
     local lockNote = "Not unlocked yet: " .. table.concat(locks, ", ")
-    if #locks > 0 and #unfilled == 0 and not next(pets) and not next(random) then return Report(lockNote) end
+    if #locks > 0 and #leveling == 0 and not next(pets) and not next(random) then return Report(lockNote) end
 
     local function Fill(index, petID, substituted)
         local pet, tag = pets[index], team.tags[index] or {}
@@ -206,14 +206,35 @@ local function Apply(team, store, teamID, keepDrawn)
     for index = 1, 3 do
         if pets[index] and pets[index].id then Fill(index, pets[index].id) end
     end
+    local function Reserved()
+        local reserved = {}
+        for index = 1, 3 do
+            local id, slotted = team.pets[index], SlottedPet(index)
+            if type(id) == "string" then reserved[#reserved + 1] = id end
+            local redrawn = random[index] and not (keepDrawn and before[index] == slotted)
+            if id ~= 0 and not redrawn then reserved[#reserved + 1] = slotted end
+        end
+        return reserved
+    end
+    local refilled = {}
+    for index in pairs(random) do refilled[index] = true end
+    if #leveling > 0 and next(wanted) and #failures == 0
+        and BattleBuddySpecialSlots.CanFill(#leveling, teamID or team, Reserved()) then
+        for _, index in ipairs(leveling) do refilled[index] = true end
+    end
     -- Stand-ins follow the saved pets and can move pets, so a failing load takes none.
-    local picks = #failures == 0 and StandIns(team, pets, wanted, random, Collect) or {}
+    local picks = #failures == 0 and StandIns(team, pets, wanted, refilled, Collect) or {}
     for index = 1, 3 do
         if pets[index] and not pets[index].id then
             if picks[index] then Fill(index, picks[index], true) else missing[index] = pets[index].label end
         end
     end
-    local undrawn = {}
+    local notes, undrawn = {}, {}
+    if #leveling > 0 and #failures == 0 then
+        local ok, result = BattleBuddySpecialSlots.Fill(leveling, teamID or team, Reserved())
+        if ok then notes, changedSlots = result, changedSlots + 1
+        else failures[#failures + 1], changedSlots = result, changedSlots + 1 end
+    end
     for index = 1, 3 do
         local kept = keepDrawn and before[index] and before[index] == SlottedPet(index)
         if random[index] and #failures == 0 and not kept then
@@ -225,14 +246,11 @@ local function Apply(team, store, teamID, keepDrawn)
             else undrawn[#undrawn + 1] = RandomLabel(random[index], index) end
         end
     end
-    local notes, absent = {}, {}
+    local absent = {}
     for index = 1, 3 do absent[#absent + 1] = missing[index] end
-    if #absent > 0 then notes[#notes + 1] = "Missing pets: " .. table.concat(absent, ", ") end
+    if #absent > 0 then table.insert(notes, 1, "Missing pets: " .. table.concat(absent, ", ")) end
     if #lacking > 0 then notes[#notes + 1] = "Missing abilities: " .. table.concat(lacking, ", ") end
     if #locks > 0 then notes[#notes + 1] = lockNote end
-    if #unfilled > 0 then
-        notes[#notes + 1] = "BattleBuddy does not fill these slots yet: " .. table.concat(unfilled, ", ")
-    end
     if #undrawn > 0 then notes[#notes + 1] = "No pet available: " .. table.concat(undrawn, ", ") end
     if not teamID and team.script then notes[#notes + 1] = "Paste it again and press Continue to save its script" end
     if #failures > 0 then
@@ -246,6 +264,10 @@ local function Apply(team, store, teamID, keepDrawn)
     end
     BattleBuddyScript.SetLoadedTeam(store, teamID)
     loadedStore, loadedID = store, teamID
+    for index = 1, 3 do
+        local id = team.pets[index]
+        if not teamID and (id == 0 or id == "ignored" or random[index]) then BattleBuddyLoadout.SetMark(index, id) end
+    end
     if type(P.afterLoad) == "function" then
         local ok, reason = P.afterLoad()
         if not ok then

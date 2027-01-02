@@ -5,7 +5,7 @@ local Compatibility = BattleBuddyCompatibility
 local Public, Field = Compatibility.PublicValueOfType, Compatibility.ReadField
 local QUESTION_MARK = "Interface\\Icons\\INV_Misc_QuestionMark"
 local host, loadedStore, loadedID, target, allyID, registeredDev
-local leveling, kept = {}, {}
+local kept = {}
 local inWorld = false
 local families = { "Humanoid", "Dragon", "Flying", "Undead", "Critter", "Magical", "Elemental", "Beast", "Water", "Mechanical" }
 local rarityColors = { { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 } }
@@ -75,6 +75,11 @@ function Loadout.KeptSlot(slot)
     return team and Pet(slot).locked and team.pets[slot] or nil
 end
 
+function Loadout.Mark(slot) return kept[slot] end
+
+--- Takes 0 for leveling, "ignored", "random:n" or nil, without touching the pet in the slot.
+function Loadout.SetMark(slot, mark) kept[slot] = mark end
+
 --- keepMark is for swaps the player did not make, such as a healthier copy of the same pet.
 function Loadout.DropPet(slot, petID, keepMark)
     slot, petID = Index(slot), Public(petID, "string")
@@ -104,10 +109,9 @@ function Loadout.DropPet(slot, petID, keepMark)
     end
     if Read(C_PetJournal.GetPetLoadOutInfo, slot) ~= petID then return Report("The journal has not confirmed this pet change.") end
     if from then
-        leveling[slot], leveling[from] = leveling[from], leveling[slot]
         kept[slot], kept[from] = kept[from], kept[slot]
     elseif not keepMark then
-        leveling[slot], kept[slot] = nil, nil
+        kept[slot] = nil
     end
     Report(nil)
     Loadout.Refresh()
@@ -300,10 +304,27 @@ local function SlotProblem(slot)
     end
 end
 
+local function ChangeMark(slot, mark)
+    local reason = LockReason(slot)
+    if reason then return Report(reason) end
+    Loadout.SetMark(slot, mark)
+    local ok, notes = true, {}
+    if mark == 0 then ok, notes = BattleBuddySpecialSlots.FillMarked(loadedID) end
+    Loadout.Refresh()
+    if not ok then return Report(notes) end
+    Report(#notes > 0 and table.concat(notes, "; ") or nil)
+    return true
+end
+
 local function SlotMenu(owner, slot)
     if Read(InCombatLockdown) ~= false then return end
     MenuUtil.CreateContextMenu(owner, function(_, root)
         root:CreateTitle("Battle Pet Slot " .. slot)
+        local leveling, ignored = kept[slot] == 0, kept[slot] == "ignored"
+        root:CreateButton(leveling and "Stop Leveling This Slot" or "Put Leveling Pet Here",
+            function() ChangeMark(slot, not leveling and 0 or nil) end)
+        root:CreateButton(ignored and "Stop Ignoring This Slot" or "Ignore This Slot",
+            function() ChangeMark(slot, not ignored and "ignored" or nil) end)
         local problem = SlotProblem(slot)
         local button = root:CreateButton("Find Alternatives", function()
             local opened, reason = BattleBuddyAlternativesView.Open(loadedStore, loadedID, slot)
@@ -414,6 +435,7 @@ function Loadout.SaveTarget()
             end
             draft.tags[slot] = { speciesID = pet.species, abilities = choices }
         end
+        if kept[slot] and kept[slot] ~= "empty" then draft.pets[slot], draft.tags[slot] = kept[slot], {} end
     end
     return OpenSaveTeam("saveAs", { store = BattleBuddyDB, draft = draft })
 end
@@ -528,8 +550,10 @@ function Loadout.Refresh()
         slot.breed:SetText("")
         slot.favorite:SetShown(pet.favorite == true)
         slot.dead:SetShown(pet.health == 0)
-        slot.leveling:SetShown(leveling[index] == true)
-        slot.back:SetVertexColor(leveling[index] and 0.5 or 1, leveling[index] and 0.75 or 1, 1)
+        local leveling, ignored = kept[index] == 0, kept[index] == "ignored"
+        slot.leveling:SetShown(leveling)
+        slot.ignored:SetShown(ignored)
+        slot.back:SetVertexColor(leveling and 0.5 or 1, leveling and 0.75 or ignored and 0.5 or 1, ignored and 0.5 or 1)
         local health = ""
         if pet.health and pet.maximum and pet.maximum > 0 then
             health = pet.health == 0 and "Dead" or pet.health >= pet.maximum and tostring(pet.maximum)
@@ -703,6 +727,8 @@ function Loadout.Mount(frame)
         Animate(slot.flash, 0.35, 0, 0.5)
         slot.leveling = Texture(slot.pet, 19, 19, "TOPRIGHT", -1, -1, "OVERLAY")
         slot.leveling:SetTexture("Interface\\Buttons\\Arrow-Up-Up")
+        slot.ignored = Texture(slot.pet, 19, 19, "TOPRIGHT", -1, -1, "OVERLAY")
+        slot.ignored:SetTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
         slot.name = Label(slot, "GameFontNormal", "TOPLEFT", 70, -21)
         slot.name:SetWidth(194)
         slot.name:SetJustifyH("LEFT")
@@ -804,14 +830,13 @@ end
 if hooksecurefunc and BattleBuddyScript then
     hooksecurefunc(BattleBuddyScript, "SetLoadedTeam", function(store, id)
         if store == nil and id == nil then
-            loadedStore, loadedID, leveling, kept = nil, nil, {}, {}
+            loadedStore, loadedID, kept = nil, nil, {}
         elseif type(store) == "table" and type(id) == "string" then
             local team = BattleBuddyTeams.GetTeam(store, id)
             if not team then return end
-            loadedStore, loadedID, leveling, kept = store, id, {}, {}
+            loadedStore, loadedID, kept = store, id, {}
             for i = 1, 3 do
                 local pet = team.pets[i] or "empty"
-                leveling[i] = pet == 0
                 if pet == 0 or type(pet) == "string" and not pet:match("^BattlePet%-") then kept[i] = pet end
             end
         end

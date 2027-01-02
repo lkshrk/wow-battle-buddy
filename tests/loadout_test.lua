@@ -77,6 +77,7 @@ dofile(root .. "/BattleBuddy/Store.lua")
 dofile(root .. "/BattleBuddy/Teams.lua")
 BattleBuddyScript = {}
 dofile(root .. "/BattleBuddy/Script/Runtime.lua")
+BattleBuddyPetCard = { Attach = function() end }
 for _, name in ipairs({ "Theme", "EncounterCatalog", "EncounterContent", "TargetDetection", "Loadout", "Stage", "TopStrip" }) do
     dofile(root .. "/BattleBuddy/" .. name .. ".lua")
 end

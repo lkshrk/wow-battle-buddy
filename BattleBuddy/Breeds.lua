@@ -6,6 +6,8 @@ local BREEDS = {
     { 7, "H/P", 0.9, 0.9, 0 }, { 8, "P/S", 0, 0.9, 0.9 }, { 9, "H/S", 0.9, 0, 0.9 },
     { 10, "P/B", 0.4, 0.9, 0.4 }, { 11, "S/B", 0.4, 0.4, 0.9 }, { 12, "H/B", 0.9, 0.4, 0.4 },
 }
+Breeds.names = {}
+for index, breed in ipairs(BREEDS) do Breeds.names[index] = breed[2] end
 local QUALITY = { 1, 1.1, 1.2, 1.3, 1.4, 1.5 }
 
 local function Species(speciesID)

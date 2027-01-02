@@ -120,12 +120,11 @@ local function SetAbility(button, pet, position)
     PaintAbility(button)
 end
 
-local function Stat(card, x, left, top, what)
+local function Stat(card, x, what)
     local icon = card.filled:CreateTexture(nil, "ARTWORK")
     icon:SetSize(14, 14)
     icon:SetPoint("TOPLEFT", x, -65)
-    icon:SetTexture("Interface\\PetBattles\\PetBattle-StatIcons")
-    icon:SetTexCoord(left, left + 0.5, top, top + 0.5)
+    Theme.StatIcon(icon, what)
     local text = Theme.Text(card.filled, "GameFontHighlightSmall")
     text:SetPoint("LEFT", icon, "RIGHT", 3, 0)
     card[what] = text
@@ -179,8 +178,8 @@ local function Card(parent, slot)
     card.kind:SetPoint("TOPLEFT", 103, -31)
     card.health = Theme.HealthBar(card.filled, 224)
     card.health:SetPoint("TOPLEFT", 84, -46)
-    Stat(card, 84, 0, 0, "power")
-    Stat(card, 140, 0, 0.5, "speed")
+    Stat(card, 84, "power")
+    Stat(card, 140, "speed")
     card.xp = Theme.Text(card.filled, "GameFontHighlightSmall", "muted", 112, "RIGHT")
     card.xp:SetPoint("TOPRIGHT", -12, -66)
     card.abilities = {}
@@ -227,6 +226,7 @@ local function Card(parent, slot)
         surface:RegisterForDrag("LeftButton")
         surface:SetScript("OnDragStart", function() PickUp(slot) end)
     end
+    BattleBuddyPetCard.Attach(card.pet, function() return card.petID and BattleBuddyPetList.Find(card.petID) end)
     return card
 end
 

@@ -140,6 +140,18 @@ Scenes["alternatives"] = function()
     if first then first:Click() end
 end
 
+-- Scenes that need no sample teams behind them.
+local Bare = {
+    battle = function()
+        local battle = K.Battle()
+        battle.pets[1][1].health = 910
+        battle.pets[2][1].abilities[3].cooldown = 2
+        battle.Fire("PET_BATTLE_HEALTH_CHANGED", 1, 1, -490)
+        battle.Fire("PET_BATTLE_PET_ROUND_PLAYBACK_COMPLETE", 2)
+        StartSplashTexture:Hide()
+    end,
+}
+
 local function Windows()
     local found = {}
     local function Take(frame)
@@ -154,6 +166,7 @@ local function Windows()
     Take(BattleBuddyBattlePanel.preview)
     Take(BattleBuddyBattleStats.preview)
     Take(BattleBuddyEnemyAbilities.preview)
+    Take(PetBattleFrame)
     return found
 end
 
@@ -173,7 +186,9 @@ local function Alone(windows)
 end
 
 function K.Shot(view)
-    if view == "journal" or Scenes[view] then
+    if Bare[view] then
+        Bare[view]()
+    elseif view == "journal" or Scenes[view] then
         Sample()
         if Scenes[view] then Scenes[view]() end
         K.Pump()

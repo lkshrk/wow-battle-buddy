@@ -12,9 +12,7 @@ UI_CODE = re.compile(r"\bCreate(FontString|Texture)\(|\bCreateFrame\(\"(Button|C
 FUNCTION = re.compile(r"^function <.*:(\d+),\d+>", re.M)
 RAN = re.compile(r"^BBRAN (.+\.lua):(\d+)$", re.M)
 # file: (share it must keep, why it cannot reach LEAST)
-EXCEPTIONS = {
-    "BattlePanel.lua": (0.4, "its battle half needs pets in a battle, which the simulator cannot supply"),
-}
+EXCEPTIONS = {}
 
 
 def is_ui(source):

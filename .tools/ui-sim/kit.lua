@@ -217,3 +217,104 @@ function K.TeamRow(name, group)
     end
     return Find()
 end
+
+local ALLY, ENEMY = Enum.BattlePetOwner.Ally, Enum.BattlePetOwner.Enemy
+
+local function Fighter(name, extra)
+    local id = K.Pet(name)
+    local speciesID, _, level, _, _, _, _, _, icon, family = C_PetJournal.GetPetInfoByPetID(id)
+    local list = C_PetJournal.GetPetAbilityList(speciesID)
+    local pet = { name = name, speciesID = speciesID, level = level, icon = icon, family = family,
+        health = 1400, maximum = 1400, power = 300, speed = 250, xp = 40, maxXP = 100, abilities = {} }
+    for slot = 1, 3 do
+        local abilityID = list[slot]
+        local _, abilityName, abilityIcon, cooldown, _, turns, abilityFamily = C_PetBattles.GetAbilityInfoByID(abilityID)
+        pet.abilities[slot] = { id = abilityID, name = abilityName, icon = abilityIcon, maxCooldown = cooldown or 0,
+            turns = turns or 1, family = abilityFamily or family, usable = true, cooldown = 0, lockdown = 0 }
+    end
+    for key, value in pairs(extra or {}) do pet[key] = value end
+    return pet
+end
+
+--- Starts a pet battle on Blizzard's own battle frame and ends it with the test.
+--- The simulator has no battles, so the returned table answers for C_PetBattles; change it, then fire the event.
+function K.Battle(options)
+    local battle = { inBattle = true, npc = true, state = Enum.PetbattleState.WaitingForInput, select = false,
+        skip = true, remaining = 20, turn = 30, modifier = 1, used = {}, active = { [ALLY] = 1, [ENEMY] = 1 }, pets = {
+            [ALLY] = { Fighter("Mechanical Squirrel"), Fighter("Anubisath Idol"), Fighter("Iron Starlette") },
+            [ENEMY] = { Fighter("Cat", { power = 152, speed = 226 }), Fighter("Lil' Ragnaros") },
+        } }
+    for key, value in pairs(options or {}) do battle[key] = value end
+
+    local function Pet(owner, index) return battle.pets[owner] and battle.pets[owner][index] end
+    local function PetField(key, default)
+        return function(owner, index)
+            local pet = Pet(owner, index)
+            return pet and pet[key] or default
+        end
+    end
+    local function Ability(owner, index, slot)
+        local pet = Pet(owner, index)
+        return pet and pet.abilities[slot]
+    end
+    local api = {
+        IsInBattle = function() return battle.inBattle end,
+        GetBattleState = function() return battle.state end,
+        IsPlayerNPC = function(owner) return owner == ENEMY and battle.npc end,
+        IsWildBattle = function() return battle.npc end,
+        ShouldShowPetSelect = function() return battle.select end,
+        IsSkipAvailable = function() return battle.skip end,
+        IsWaitingOnOpponent = function() return battle.waiting == true end,
+        GetTurnTimeInfo = function() return battle.remaining, battle.turn end,
+        GetNumPets = function(owner) return #(battle.pets[owner] or {}) end,
+        GetActivePet = function(owner) return battle.active[owner] end,
+        CanActivePetSwapOut = function() return true end,
+        CanPetSwapIn = function(index) return index ~= battle.active[ALLY] end,
+        GetAttackModifier = function() return battle.modifier end,
+        GetName = function(owner, index)
+            local pet = Pet(owner, index)
+            if pet then return pet.name, pet.name end
+        end,
+        GetHealth = PetField("health", 0), GetMaxHealth = PetField("maximum", 1),
+        GetPower = PetField("power", 0), GetSpeed = PetField("speed", 0), GetLevel = PetField("level", 1),
+        GetIcon = PetField("icon", 134400), GetPetType = PetField("family", 1),
+        GetPetSpeciesID = PetField("speciesID", 0), GetBreedQuality = function() return 3 end,
+        GetXP = function(owner, index)
+            local pet = Pet(owner, index)
+            return pet and pet.xp or 0, pet and pet.maxXP or 0
+        end,
+        GetNumAuras = function() return 0 end,
+        GetStateValue = function() return 0 end,
+        GetSelectedAction = function() end,
+        GetAbilityInfo = function(owner, index, slot)
+            local ability = Ability(owner, index, slot)
+            if ability then
+                return ability.id, ability.name, ability.icon, ability.maxCooldown, "", ability.turns, ability.family, false
+            end
+        end,
+        GetAbilityState = function(owner, index, slot)
+            local ability = Ability(owner, index, slot)
+            if not ability then return false, 0, 0 end
+            return ability.usable, ability.cooldown, ability.lockdown
+        end,
+        UseAbility = function(slot) battle.used[#battle.used + 1] = "ability " .. slot end,
+        SkipTurn = function() battle.used[#battle.used + 1] = "pass" end,
+        ChangePet = function(index) battle.used[#battle.used + 1] = "pet " .. index end,
+    }
+    for name, answer in pairs(api) do K.Stub(C_PetBattles, name, answer) end
+
+    function battle.Fire(event, ...)
+        A_Admin.FireEvent(event, ...)
+        K.Pump()
+    end
+    function battle.Close()
+        if not battle.inBattle then return end
+        battle.Fire("PET_BATTLE_OVER")
+        battle.inBattle = false
+        battle.Fire("PET_BATTLE_CLOSE")
+    end
+    K.Later(battle.Close)
+    battle.Fire("PET_BATTLE_OPENING_START")
+    battle.Fire("PET_BATTLE_OPENING_DONE")
+    return battle
+end

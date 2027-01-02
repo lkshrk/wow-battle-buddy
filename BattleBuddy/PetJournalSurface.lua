@@ -192,9 +192,6 @@ function Surface.Render(input)
     local detail = view.selectionText
     if selected then
         detail = selected.label .. "\n" .. (selected.support or "unverified") .. " support · " .. (selected.availability or "unknown") .. " availability"
-        if BattleBuddyConfig and BattleBuddyConfig.GetSetting and BattleBuddyConfig.GetSetting("showRevisionDetails") then
-            detail = detail .. "\nRecord " .. tostring(selected.recordRevision or "?") .. " · Effective " .. tostring(selected.effectiveRecordRevision or "?")
-        end
     end
     Surface.detail:SetText(detail)
     Surface.workflow:SetText(view.workflowText)
@@ -264,9 +261,7 @@ function Surface.Open()
 
     SetCollectionsJournalShown(true, COLLECTIONS_JOURNAL_TAB_INDEX_PETS)
     Surface.Attach()
-    if Surface.frame and (not BattleBuddyConfig or not BattleBuddyConfig.GetSetting or BattleBuddyConfig.GetSetting("showPetJournalPanel")) then
-        SetShown(Surface.frame, true)
-    end
+    if Surface.frame then SetShown(Surface.frame, true) end
     return true
 end
 

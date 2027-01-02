@@ -145,6 +145,8 @@ local function Fields(value, allowed)
     return true
 end
 
+local Outcomes = { wins = true, losses = true, draws = true }
+
 local function NormalizeTeam(value)
     if not Fields(value, TeamFields) then return nil end
     local team = Copy(value)
@@ -203,7 +205,7 @@ local function NormalizeTeam(value)
     if team.winrecord ~= nil then
         if type(team.winrecord) ~= "table" then return nil end
         for key in pairs(team.winrecord) do
-            if key ~= "wins" and key ~= "losses" and key ~= "draws" and key ~= "battles" then return nil end
+            if not Outcomes[key] and key ~= "battles" and key ~= "pvp" then return nil end
         end
         local record = team.winrecord
         if record.battles ~= nil and not Integer(record.battles, 0) then return nil end
@@ -213,6 +215,16 @@ local function NormalizeTeam(value)
         end
         record.battles = record.wins + record.losses + record.draws
         if not Integer(record.battles, 0) then return nil end
+        if record.pvp ~= nil then
+            if not Fields(record.pvp, Outcomes) then return nil end
+            local pvp = 0
+            for key in pairs(Outcomes) do
+                if record.pvp[key] ~= nil and not Integer(record.pvp[key], 0) then return nil end
+                record.pvp[key] = math.min(record.pvp[key] or 0, record[key])
+                pvp = pvp + record.pvp[key]
+            end
+            if pvp == 0 then record.pvp = nil end
+        end
         if record.battles == 0 then team.winrecord = nil end
     end
     return team
@@ -358,6 +370,15 @@ function Teams.Initialize(rawStore)
     end
     Reconcile(store)
     return store, status
+end
+
+function Teams.SplitRecord(team)
+    local record, pve, pvp = team.winrecord or {}, {}, {}
+    for key in pairs(Outcomes) do
+        pvp[key] = record.pvp and record.pvp[key] or 0
+        pve[key] = (record[key] or 0) - pvp[key]
+    end
+    return pve, pvp
 end
 
 function Teams.GetTeam(store, id)

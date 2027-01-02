@@ -32,9 +32,7 @@ local Stats = BattleBuddyBattleStats
 local function Equal(actual, expected)
     assert(actual == expected, tostring(actual) .. " ~= " .. tostring(expected))
 end
-for _, key in ipairs({ "battleRound", "battleStats", "battleHealth" }) do
-    Equal(BattleBuddyConfig.GetSetting(key), true)
-end
+Equal(BattleBuddyConfig.GetSetting("battleInfo"), true)
 
 local function Formatted(health, maximum, power, speed)
     return Stats.FormatStats({ health = health, maximum = maximum, power = power, speed = speed })
@@ -119,7 +117,6 @@ end
 Event("PET_BATTLE_OPENING_START")
 local display = Stats.display
 assert(display)
-Equal(BattleBuddyConfig.GetSetting("battleHealthTicks"), true)
 local function TicksShown(side, expected)
     for _, tick in pairs(side.ticks) do Frames.AssertShown(tick, expected) end
 end
@@ -184,13 +181,13 @@ maximum[2] = 7000
 Event("PET_BATTLE_MAX_HEALTH_CHANGED")
 Frames.AssertShown(ally.ticks[40], false)
 maximum[2] = 923
-BattleBuddyConfig.SetSetting("battleHealthTicks", false)
+BattleBuddyConfig.SetSetting("battleInfo", false)
 Event("PET_BATTLE_HEALTH_CHANGED")
 TicksShown(ally, false)
 TicksShown(enemy, false)
 Frames.Fire(ally.hover, "OnEnter")
 TicksShown(ally, false)
-BattleBuddyConfig.SetSetting("battleHealthTicks", true)
+BattleBuddyConfig.SetSetting("battleInfo", true)
 Event("PET_BATTLE_HEALTH_CHANGED")
 TicksShown(ally, true)
 Frames.Fire(ally.hover, "OnLeave")
@@ -262,17 +259,20 @@ Event("PET_BATTLE_HEALTH_CHANGED")
 Frames.AssertText(display.round, "2")
 for _, event in ipairs({ "PET_BATTLE_AURA_APPLIED", "PET_BATTLE_AURA_CHANGED",
     "PET_BATTLE_AURA_CANCELED", "PET_BATTLE_OPENING_DONE" }) do Event(event) end
-for _, key in ipairs({ "battleRound", "battleStats", "battleHealth" }) do
-    assert(BattleBuddyConfig.SetSetting(key, false))
+local function InfoShown(shown)
     Event("PET_BATTLE_PET_CHANGED")
-    Frames.AssertShown(display.round, BattleBuddyConfig.GetSetting("battleRound"))
-    Frames.AssertShown(display.sides[1].row, BattleBuddyConfig.GetSetting("battleStats"))
-    Frames.AssertShown(PetBattleFrame.ActiveAlly.HealthText, BattleBuddyConfig.GetSetting("battleHealth"))
+    Frames.AssertShown(display.round, shown)
+    Frames.AssertShown(display.sides[1].row, shown)
+    Frames.AssertShown(display.sides[2].row, shown)
+    Frames.AssertShown(PetBattleFrame.TopVersusText, not shown)
 end
-Frames.AssertShown(PetBattleFrame.TopVersusText, true)
-for _, key in ipairs({ "battleRound", "battleStats", "battleHealth" }) do
-    BattleBuddyConfig.SetSetting(key, true)
-end
+local blizzardHealth = display.sides[1].healthShown
+InfoShown(true)
+Frames.AssertShown(PetBattleFrame.ActiveAlly.HealthText, true)
+assert(BattleBuddyConfig.SetSetting("battleInfo", false))
+InfoShown(false)
+Frames.AssertShown(PetBattleFrame.ActiveAlly.HealthText, blizzardHealth)
+assert(BattleBuddyConfig.SetSetting("battleInfo", true))
 Event("PET_BATTLE_PET_CHANGED")
 combat = true
 local before = reads

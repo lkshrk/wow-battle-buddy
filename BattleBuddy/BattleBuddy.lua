@@ -30,7 +30,6 @@ local targetModes = { on = "autoload", off = "none", prompt = "prompt" }
 local targetAnswers = {
     autoload = "Targeting an enemy loads its team.",
     prompt = "Targeting an enemy asks before loading its team.",
-    window = "Targeting an enemy with a saved team opens the window.",
     none = "Targeting an enemy does nothing.",
 }
 
@@ -41,7 +40,8 @@ local function SetAutoLoad(choice)
         return
     end
     if mode then
-        BattleBuddyConfig.SetSetting("onTarget", mode)
+        local setting = Settings.GetSetting and Settings.GetSetting("BattleBuddy_onTarget")
+        if setting then setting:SetValue(mode) else BattleBuddyConfig.SetSetting("onTarget", mode) end
         BattleBuddyAutoLoad.Cancel()
     end
     print("|cff00ff98BattleBuddy|r — " .. targetAnswers[BattleBuddyConfig.GetSetting("onTarget")])
@@ -51,17 +51,32 @@ local function RegisterSettings()
     local category = Settings.RegisterVerticalLayoutCategory(addonName)
     Settings.RegisterAddOnCategory(category)
 
-    if type(Settings.RegisterAddOnSetting) == "function" and type(Settings.CreateCheckbox) == "function"
-        and type(BattleBuddyDB) == "table" and type(BattleBuddyDB.settingOverrides) == "table" then
-        local panelSetting = Settings.RegisterAddOnSetting(category, "BattleBuddy_showPetJournalPanel", "showPetJournalPanel",
-            BattleBuddyDB.settingOverrides, Settings.VarType.Boolean, "Show BattleBuddy in the Pet Journal", true)
-        Settings.CreateCheckbox(category, panelSetting,
-            "Show the additive BattleBuddy encounter panel when /bb opens the Pet Journal. This never starts a battle or applies a team.")
-
-        local revisionSetting = Settings.RegisterAddOnSetting(category, "BattleBuddy_showRevisionDetails", "showRevisionDetails",
-            BattleBuddyDB.settingOverrides, Settings.VarType.Boolean, "Show encounter revision details", false)
-        Settings.CreateCheckbox(category, revisionSetting,
-            "Show source and effective encounter record revisions in BattleBuddy's selected-encounter summary.")
+    if type(Settings.RegisterAddOnSetting) == "function" and type(BattleBuddyDB) == "table"
+        and type(BattleBuddyDB.settingOverrides) == "table" then
+        local function Register(key, label)
+            local default = BattleBuddyConfig.Defaults[key]
+            local overrides = BattleBuddyDB.settingOverrides
+            if overrides[key] ~= BattleBuddyConfig.GetSetting(key) then overrides[key] = nil end
+            return Settings.RegisterAddOnSetting(category, "BattleBuddy_" .. key, key, overrides,
+                type(default) == "string" and Settings.VarType.String or Settings.VarType.Boolean, label, default)
+        end
+        Settings.CreateDropdown(category, Register("onTarget", "When you target an enemy with a saved team"), function()
+            local options = Settings.CreateControlTextContainer()
+            options:Add("autoload", "Load the team")
+            options:Add("prompt", "Ask first")
+            options:Add("none", "Do nothing")
+            return options:GetData()
+        end, "What happens when you target an enemy you saved a team for.")
+        for _, option in ipairs({
+            { "loadHealthiestPets", "Load the healthiest copy of a pet",
+                "If a pet of the team is hurt and you own a healthier copy, that copy is loaded instead." },
+            { "battleInfo", "Show battle info", "The round, health, power and speed in pet battles.", BattleBuddyBattleStats },
+            { "enemyAbilities", "Show enemy abilities", "The enemy pet's abilities with their cooldowns.", BattleBuddyEnemyAbilities },
+        }) do
+            local setting, display = Register(option[1], option[2]), option[4]
+            Settings.CreateCheckbox(category, setting, option[3])
+            if display then setting:SetValueChangedCallback(function() display.Refresh() end) end
+        end
     end
 
     _G.SLASH_BATTLEBUDDY1 = "/bb"

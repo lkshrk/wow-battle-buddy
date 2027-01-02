@@ -4,7 +4,6 @@ local A, T, D = BattleBuddyAutoLoad, BattleBuddyTeams, BattleBuddyTargetDetectio
 local Public = BattleBuddyCompatibility.PublicValueOfType
 local loadedStore, loadedID, lastKey, activeBattle
 local mutating, recording = 0, false
-local sources = { { "mouseover", "onMouseover" }, { "softinteract", "onSoftInteract" }, { "target", "onTarget" } }
 
 local function Setting(key) return BattleBuddyConfig.GetSetting(key) end
 
@@ -32,21 +31,7 @@ local function Candidate()
     if current.source == "npc" and Key(current) then
         actual, actualTeams = current, D.TeamsForCurrent(BattleBuddyDB)
     end
-    for _, source in ipairs(sources) do
-        local unit, mode = source[1], Setting(source[2])
-        if mode ~= "none" and (unit == "target" or Read(UnitExists, unit) ~= false) then
-            if unit == "target" then return actual, actualTeams, mode end
-            if not (Key(actual) and #actualTeams > 0) then
-                local target, teams = D.ForUnit(unit, BattleBuddyDB)
-                return target, teams, mode
-            end
-        end
-    end
-end
-
-local function OpenWindow()
-    if BattleBuddyWindow and BattleBuddyWindow.IsActive() then return true end
-    return BattleBuddyPetJournalSurface.Open()
+    return actual, actualTeams
 end
 
 function A.Cancel()
@@ -131,41 +116,23 @@ end
 function A.OnObservation(changed)
     if not BattleBuddyDB or mutating > 0 or recording then return end
     if Locked() then A.Cancel(); return end
-    local target, teams, mode = Candidate()
+    local target, teams = Candidate()
+    local mode = Setting("onTarget")
     local key = target and Key(target)
-    if not key or #teams == 0 then lastKey = nil; A.Cancel(); return end
+    if mode == "none" or not key or #teams == 0 then lastKey = nil; A.Cancel(); return end
     if A.prompt and (A.prompt.key ~= key or changed) then A.Cancel() end
     if changed and mode == "autoload" then lastKey = key; return end
-    if key == lastKey and not Setting("alwaysInteract") and not changed then return end
-    local preferred = teams[1]
-    if Setting("preferUninjuredTeams") then
-        for _, team in ipairs(teams) do
-            if BattleBuddyHealthiestPets.IsUninjured(team) then preferred = team; break end
-        end
-    end
+    if key == lastKey and not changed then return end
     for _, team in ipairs(teams) do
-        if loadedStore == BattleBuddyDB and loadedID == team.teamID then
-            if not (Setting("alwaysInteract") and Setting("evenIfTeamLoaded"))
-                or preferred.teamID == loadedID then lastKey = key; A.Cancel(); return end
-        end
+        if loadedStore == BattleBuddyDB and loadedID == team.teamID then lastKey = key; A.Cancel(); return end
     end
-    local interacted
+    lastKey = key
     if mode == "prompt" then
         ShowPrompt(target, teams)
-        interacted = true
-    elseif mode == "window" then
+    else
         A.Cancel()
-        interacted = OpenWindow()
-    elseif mode == "autoload" then
-        A.Cancel()
-        lastKey = key
-        interacted = BattleBuddyTeamsPanel.Load(preferred.teamID)
-        if interacted and Setting("showWindowAfterLoading")
-            and (not Setting("onlyWhenAnyPetsInjured") or BattleBuddyHealthiestPets.AnyInjured()) then
-            if OpenWindow() then BattleBuddyHealthiestPets.FlashInjured() end
-        end
+        BattleBuddyTeamsPanel.Load(teams[1].teamID)
     end
-    if interacted then lastKey = key end
 end
 
 local function AllDead(owner)
@@ -177,14 +144,20 @@ local function AllDead(owner)
     return true
 end
 
+local function AgainstNPC()
+    return Public(Read(C_PetBattles.IsPlayerNPC, 2), "boolean")
+end
+
 function A.OnEvent(event, winner)
     if event == "PLAYER_REGEN_DISABLED" then A.Cancel()
     elseif event == "PET_BATTLE_OPENING_START" then
         A.Cancel()
-        activeBattle = { store = loadedStore, id = loadedID,
-            eligible = Setting("autoTrackWinRecord") and (not Setting("forPVPBattlesOnly")
-                or Read(C_PetBattles.IsPlayerNPC, 2) == false) }
-    elseif event == "PET_BATTLE_FINAL_ROUND" and activeBattle and not activeBattle.finished then
+        activeBattle = { store = loadedStore, id = loadedID, npc = AgainstNPC() }
+    elseif event == "PET_BATTLE_FINAL_ROUND" and not (activeBattle and activeBattle.finished) then
+        -- After a /reload the start was missed, or came before the loaded team was restored.
+        activeBattle = activeBattle or {}
+        if not activeBattle.id then activeBattle.store, activeBattle.id = loadedStore, loadedID end
+        if activeBattle.npc == nil then activeBattle.npc = AgainstNPC() end
         activeBattle.finished = true
         winner = Public(winner, "number")
         if (winner == 0 or winner == 1 or winner == 2) and AllDead(1) and AllDead(2) then
@@ -194,25 +167,23 @@ function A.OnEvent(event, winner)
         end
     elseif event == "PET_BATTLE_OVER" and activeBattle then
         local result = activeBattle.result
-        if activeBattle.eligible and result and activeBattle.store and activeBattle.id then
+        if result and activeBattle.store and activeBattle.id then
             local team = T.GetTeam(activeBattle.store, activeBattle.id)
             if team then
                 local record = team.winrecord or { wins = 0, losses = 0, draws = 0 }
                 record[result] = record[result] + 1
+                if activeBattle.npc == false then
+                    record.pvp = record.pvp or {}
+                    record.pvp[result] = (record.pvp[result] or 0) + 1
+                end
                 recording = true
                 T.EditTeam(activeBattle.store, activeBattle.id, { winrecord = record })
                 recording = false
                 BattleBuddyTeamsPanel.Refresh()
             end
         end
-        activeBattle.eligible = false
-    elseif event == "PET_BATTLE_CLOSE" then
-        local finished = activeBattle
-        activeBattle = nil
-        if finished and finished.id and finished.store == loadedStore and finished.id == loadedID
-            and Setting("loadHealthiestPets") and Setting("afterPetBattlesToo") and not Locked() then
-            if not BattleBuddyHealthiestPets.Apply() then BattleBuddyScript.SetLoadedTeam(nil, nil) end
-        end
+        activeBattle.result = nil
+    elseif event == "PET_BATTLE_CLOSE" then activeBattle = nil
     end
 end
 

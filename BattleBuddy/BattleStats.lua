@@ -64,7 +64,7 @@ end
 local function RenderTicks(display, index)
     local side = display.sides[index]
     HideTicks(side)
-    if not side.hovered or not BattleBuddyConfig.GetSetting("battleHealthTicks") then return end
+    if not side.hovered or not BattleBuddyConfig.GetSetting("battleInfo") then return end
     local pet = display.pets and display.pets[index] or {}
     local opponent = display.pets and display.pets[3 - index] or {}
     local maximum, opposingMax = Number(pet.maximum), Number(opponent.maximum)
@@ -148,17 +148,17 @@ end
 
 local function Render(display, pets, round)
     display.pets = pets
-    local showRound = BattleBuddyConfig.GetSetting("battleRound")
+    local shown = BattleBuddyConfig.GetSetting("battleInfo")
     round = Number(round)
     display.round:SetText(round and ("%.0f"):format(round) or "?")
-    display.round:SetShown(showRound)
-    display.parent.TopVersusText:SetShown(not showRound and display.versusShown)
+    display.round:SetShown(shown)
+    display.parent.TopVersusText:SetShown(not shown and display.versusShown)
     for index, side in ipairs(display.sides) do
         side.hover:Show()
         RenderTicks(display, index)
         local values = Stats.FormatStats(pets[index])
-        side.row:SetShown(BattleBuddyConfig.GetSetting("battleStats"))
-        side.unit.HealthText:SetShown(BattleBuddyConfig.GetSetting("battleHealth"))
+        side.row:SetShown(shown)
+        side.unit.HealthText:SetShown(shown or side.healthShown)
         for _, key in ipairs(columns) do
             local stat = side[key]
             stat.text:SetText(values[key] or "")
@@ -253,6 +253,10 @@ local function OnEvent(_, event, value)
     local owners = Enum and Enum.BattlePetOwner
     local pets = owners and { Stats.ReadPet(owners.Ally), Stats.ReadPet(owners.Enemy) } or { {}, {} }
     Render(Stats.display, pets, currentRound)
+end
+
+function Stats.Refresh()
+    if Stats.display then OnEvent(nil, "SETTING_CHANGED") end
 end
 
 Stats.events = CreateFrame("Frame")

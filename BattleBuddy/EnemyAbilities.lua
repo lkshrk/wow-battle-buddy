@@ -31,6 +31,8 @@ local function Read(name, ...)
     if ok then return Public(a), Public(b), Public(c), Public(d) end
 end
 
+local SIZE, GAP, FONT = 42, 6, "Fonts\\FRIZQT__.TTF"
+
 local function CooldownText(rounds)
     if not rounds then return "?" end
     return rounds > 0 and tostring(rounds) or ""
@@ -126,28 +128,19 @@ local function CreateBar(parent)
 end
 
 local function Layout(frame)
-    local size = Setting("enemyAbilitySize", 16, 128)
-    local gap = Setting("enemyAbilitySpacing", 0, 32)
-    local fontSize = Setting("enemyAbilityFontSize", 6, 48)
-    local font = Public(BattleBuddyConfig.GetSetting("enemyAbilityFont"))
-    if type(font) ~= "string" or font == "" then font = BattleBuddyConfig.Defaults.enemyAbilityFont end
-    frame:SetSize(size * 3 + gap * 2, size)
+    frame:SetSize(SIZE * 3 + GAP * 2, SIZE)
     for slot, icon in ipairs(frame.icons) do
-        icon:SetSize(size, size)
+        icon:SetSize(SIZE, SIZE)
         icon:ClearAllPoints()
-        icon:SetPoint("LEFT", frame, "LEFT", (slot - 1) * (size + gap), 0)
-        if not icon.cooldown:SetFont(font, fontSize, "OUTLINE") then
-            icon.cooldown:SetFont(BattleBuddyConfig.Defaults.enemyAbilityFont, fontSize, "OUTLINE")
-        end
-        if not icon.maxCooldown:SetFont(font, 12, "OUTLINE") then
-            icon.maxCooldown:SetFont(BattleBuddyConfig.Defaults.enemyAbilityFont, 12, "OUTLINE")
-        end
+        icon:SetPoint("LEFT", frame, "LEFT", (slot - 1) * (SIZE + GAP), 0)
+        icon.cooldown:SetFont(FONT, 16, "OUTLINE")
+        icon.maxCooldown:SetFont(FONT, 12, "OUTLINE")
     end
 end
 
 function Abilities.Refresh()
     HideTooltip()
-    if finished or Read("IsInBattle") ~= true or Read("ShouldShowPetSelect") ~= false then
+    if finished or not BattleBuddyConfig.GetSetting("enemyAbilities") or Read("IsInBattle") ~= true or Read("ShouldShowPetSelect") ~= false then
         if Abilities.frame then Abilities.frame:Hide() end
         return
     end

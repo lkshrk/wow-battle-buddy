@@ -114,7 +114,8 @@ function Dialog.CanSave()
     if (p.minXP and p.maxXP and p.minXP > p.maxXP) or (p.minHP and p.maxHP and p.minHP > p.maxHP) then
         return false, "Minimum must not exceed maximum."
     end
-    for _, value in pairs(draft.winrecord or {}) do
+    for _, key in ipairs({ "wins", "losses", "draws" }) do
+        local value = draft.winrecord and draft.winrecord[key] or 0
         if not Number(value) or value % 1 ~= 0 then return false, "Records require whole, non-negative counts." end
     end
     return true
@@ -318,7 +319,7 @@ end
 local paired = { tags = "pets", targetNames = "targets" }
 
 -- Leaves out what the player did not touch, so that changes made elsewhere since the dialog opened stay.
-local function OnlyChanged(draft, scriptValid)
+local function OnlyChanged(draft, scriptValid, current)
     local stored, edited = Dialog.stored, Dialog.draft
     local changed = {}
     for key in pairs(draft) do
@@ -326,6 +327,13 @@ local function OnlyChanged(draft, scriptValid)
     end
     for key in pairs(draft) do
         if key ~= "name" and key ~= "script" and key ~= "scriptDraft" and not changed[paired[key] or key] then draft[key] = nil end
+    end
+    if draft.winrecord then
+        local now, before = current.winrecord or {}, stored.winrecord or {}
+        for _, key in ipairs({ "wins", "losses", "draws" }) do
+            draft.winrecord[key] = math.max(0, (now[key] or 0) + (edited.winrecord[key] or 0) - (before[key] or 0))
+        end
+        draft.winrecord.pvp = now.pvp
     end
     if Equal(edited.script, stored.script) and (scriptValid or Dialog.hasDraft) then draft.script, draft.scriptDraft = nil, nil end
 end
@@ -367,7 +375,7 @@ function Dialog.Save(choice)
         if active and #select(2, BattleBuddyScript.Parse(active)) > 0 then active = nil end
         draft.script, draft.scriptDraft = active or "", draft.script
     end
-    if destination and destination == Dialog.teamID and Dialog.stored then OnlyChanged(draft, scriptValid) end
+    if destination and destination == Dialog.teamID and Dialog.stored then OnlyChanged(draft, scriptValid, current) end
     -- Validate the complete transaction before deleting a collided identity.
     local trial = Teams.Initialize(Dialog.store)
     if not trial then return nil, "unavailable_store" end

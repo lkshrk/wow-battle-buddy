@@ -25,64 +25,6 @@ local function Collection()
     return pets, byID
 end
 
-function H.IsUninjured(team)
-    local _, byID = Collection()
-    local pets = C.ReadField(team, "pets")
-    for index = 1, 3 do
-        local id = C.PublicValueOfType(C.ReadField(pets, index), "string")
-        local pet = id and byID[id]
-        local health, maximum = Number(pet and pet.health), Number(pet and pet.maxHealth)
-        if not health or not maximum or maximum == 0 or health < maximum then return false end
-    end
-    return true
-end
-
-local function InjuredSlots()
-    local _, byID = Collection()
-    local injured = {}
-    for index = 1, 3 do
-        local id = C.PublicValueOfType(Read(C_PetJournal and C_PetJournal.GetPetLoadOutInfo, index), "string")
-        local pet = id and byID[id]
-        local health, maximum = Number(pet and pet.health), Number(pet and pet.maxHealth)
-        injured[index] = health ~= nil and maximum ~= nil and health < maximum
-    end
-    return injured
-end
-
-function H.AnyInjured()
-    local injured = InjuredSlots()
-    return injured[1] or injured[2] or injured[3]
-end
-
-local flashing
-function H.FlashInjured()
-    if Read(InCombatLockdown) ~= false then return end
-    flashing = true
-    local injured = InjuredSlots()
-    for index, slot in ipairs(BattleBuddyLoadout.slots or {}) do
-        if injured[index] then
-            if not slot.injuryFlash then
-                slot.injuryFlash = slot.health:CreateAnimationGroup()
-                local alpha = slot.injuryFlash:CreateAnimation("Alpha")
-                alpha:SetFromAlpha(1)
-                alpha:SetToAlpha(0.2)
-                alpha:SetDuration(0.6)
-                slot.injuryFlash:SetLooping("BOUNCE")
-            end
-            slot.injuryFlash:Play()
-        elseif slot.injuryFlash then
-            slot.injuryFlash:Stop()
-        end
-    end
-end
-
-if CreateFrame then
-    local events = CreateFrame("Frame")
-    events:RegisterEvent("PET_JOURNAL_LIST_UPDATE")
-    events:RegisterEvent("PLAYER_REGEN_ENABLED")
-    events:SetScript("OnEvent", function() if flashing then H.FlashInjured() end end)
-end
-
 function H.Apply()
     if BattleBuddyConfig.GetSetting("loadHealthiestPets") ~= true then return true end
     if Read(InCombatLockdown) ~= false then return false, "Loadout changes are unavailable in combat." end

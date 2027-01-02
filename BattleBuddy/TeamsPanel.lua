@@ -226,6 +226,10 @@ function P.LoadUnsaved(team)
     return Apply(team)
 end
 
+function P.ReloadIfLoaded(store, teamID)
+    if loadedStore == store and loadedID == teamID then return P.Load(teamID) end
+end
+
 function P.UnloadReplaced(store, teams)
     for _, team in ipairs(teams) do
         if loadedStore == store and loadedID == team.teamID then

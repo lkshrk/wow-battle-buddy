@@ -219,6 +219,29 @@ local function OpenSaveTeam(mode, opts)
     return true
 end
 
+local function SlotProblem(slot)
+    local team = loadedStore and BattleBuddyTeams.GetTeam(loadedStore, loadedID)
+    if not team then return "No saved team is loaded" end
+    local species = ((team.tags or {})[slot] or {}).speciesID
+    if species and species ~= Pet(slot).species then
+        return "This slot holds a different pet than the loaded team. Load the team again first."
+    end
+end
+
+local function SlotMenu(owner, slot)
+    if Read(InCombatLockdown) ~= false then return end
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+        root:CreateTitle("Battle Pet Slot " .. slot)
+        local problem = SlotProblem(slot)
+        local button = root:CreateButton("Find Alternatives", function()
+            local opened, reason = BattleBuddyAlternativesView.Open(loadedStore, loadedID, slot)
+            if not opened then Report(reason) end
+        end)
+        button:SetEnabled(not problem)
+        if problem then button:SetTooltip(function(tooltip) tooltip:AddLine(problem) end) end
+    end)
+end
+
 local function TargetKey()
     if Public(Field(target, "state"), "string") == "ambiguous" then return end
     local key = Field(target, "key")
@@ -634,7 +657,10 @@ function Loadout.Mount(frame)
         slot.lock.text:SetWordWrap(true)
         for _, surface in ipairs({ slot, slot.pet }) do
             surface:SetScript("OnReceiveDrag", function() CursorDrop(i) end)
-            surface:SetScript("OnClick", function() CursorDrop(i) end)
+            surface:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+            surface:SetScript("OnClick", function(self, button)
+                if button == "RightButton" then SlotMenu(self, i) else CursorDrop(i) end
+            end)
         end
     end
     Loadout.flyout = CreateFrame("Frame", nil, host.loadout, "BackdropTemplate")

@@ -1,4 +1,4 @@
--- luacheck: globals BattleBuddyTeams BattleBuddyTeamStrings BattleBuddyAlternatives BattleBuddyCompatibility BattleBuddyScript BattleBuddySaveTeamDialog BattleBuddyTeamsPanel BattleBuddyTeamDialogs BattleBuddyLoadout BattleBuddyEncounterContent BattleBuddyConfig C_PetJournal InCombatLockdown CreateFrame UIParent Menu MenuUtil
+-- luacheck: globals BattleBuddyTeams BattleBuddyTeamStrings BattleBuddyAlternatives BattleBuddyAlternativesView BattleBuddyCompatibility BattleBuddyScript BattleBuddySaveTeamDialog BattleBuddyTeamsPanel BattleBuddyTeamDialogs BattleBuddyLoadout BattleBuddyEncounterContent BattleBuddyConfig InCombatLockdown CreateFrame UIParent Menu MenuUtil
 BattleBuddyTeamMenus = {}
 
 local M, T, X = BattleBuddyTeamMenus, BattleBuddyTeams, BattleBuddyTeamStrings
@@ -196,13 +196,7 @@ local function Export(callbacks, title, generate, message)
 end
 
 local function PlainText(team, options)
-    options.petName = function(species)
-        local api = BattleBuddyCompatibility.ReadField(C_PetJournal, "GetPetInfoBySpeciesID")
-        if type(api) ~= "function" then return end
-        local ok, name = pcall(api, species)
-        name = ok and BattleBuddyCompatibility.PublicValueOfType(name, "string")
-        return name and name ~= "" and name or nil
-    end
+    options.petName = BattleBuddyAlternatives.SpeciesName
     options.familyName = function(family) return _G["BATTLE_PET_NAME_" .. family] end
     return X.PlainText(team, options)
 end
@@ -404,14 +398,16 @@ function M.TeamEntries(store, id, callbacks)
         Unavailable("Send Team"), Entry("Cancel"),
     })
     entries[#entries + 1] = Entry("Duplicate Team", Action(callbacks, function() return T.DuplicateTeam(store, id) end))
-    if callbacks.alternatives then
-        local slots = {}
-        for index = 1, 3 do
-            local slot = index
-            slots[#slots + 1] = Entry("Slot " .. slot, function() callbacks.alternatives(slot, id) end)
-        end
-        entries[#entries + 1] = Entry("Find Alternatives", nil, nil, slots)
-    else entries[#entries + 1] = Unavailable("Find Alternatives") end
+    local slots = {}
+    for slot = 1, 3 do
+        local pet, species = team.pets[slot], (team.tags[slot] or {}).speciesID
+        local specific = type(pet) == "number" and pet > 0 or type(pet) == "string" and pet:match("^BattlePet%-") ~= nil
+        local name = specific and BattleBuddyAlternatives.SpeciesName(species or type(pet) == "number" and pet or nil)
+        slots[slot] = Entry("Slot " .. slot .. (name and ": " .. name or ""), function()
+            return BattleBuddyAlternativesView.Open(store, id, slot)
+        end, not specific and "This slot has no pet to replace" or nil)
+    end
+    entries[#entries + 1] = Entry("Find Alternatives", nil, nil, slots)
     entries[#entries + 1] = Entry("Edit Script", function()
         return BattleBuddySaveTeamDialog.Open("save", { teamID = id, store = store, tab = "script" })
     end)

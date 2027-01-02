@@ -172,6 +172,74 @@ assert(not A.Apply(team, 1, 42, true))
 assert(not A.Apply(team, 1, secret, true))
 assert(not A.Apply({}, 1, "BattlePet-new", true))
 assert(edits == 1)
+
+local journal = {
+    ["BattlePet-old"] = { 1, 25, 4 }, ["BattlePet-copy"] = { 1, 24, 4 }, ["BattlePet-mate"] = { 1, 25, 4 },
+    ["BattlePet-cousin"] = { 2, 25, 3 }, ["BattlePet-baby"] = { 1, 3, 4 }, ["BattlePet-gone"] = { 1, 25, 4 },
+    ["BattlePet-stranger"] = { 3, 25, 4 },
+}
+local lists = { { 10, 20, 30, 40, 50, 60 }, { 70, 50, 30, 10, 80, 90 }, { 91, 92, 93, 94, 95, 96 } }
+local levels = { 1, 2, 4, 10, 15, 20 }
+local order = { "stranger", "gone", "baby", "cousin", "mate", "copy", "old" }
+C_PetJournal = {
+    GetOwnedPetIDs = function()
+        local ids = {}
+        for index, name in ipairs(order) do ids[index] = "BattlePet-" .. name end
+        return ids
+    end,
+    GetPetInfoTableByPetID = function(id)
+        return { speciesID = journal[id][1], petLevel = journal[id][2], petType = journal[id][1] == 3 and 7 or 2, canBattle = true }
+    end,
+    GetPetInfoByPetID = function(id) if journal[id] then return journal[id][1], nil, journal[id][2] end end,
+    GetPetInfoBySpeciesID = function(species) return "Species " .. species, 1, species == 3 and 7 or 2 end,
+    GetPetStats = function(id) return 100, 100, 10, 10, journal[id][3] end,
+    GetPetAbilityListTable = function(species)
+        local list = {}
+        for index, id in ipairs(lists[species]) do list[index] = { abilityID = id, level = levels[index] } end
+        return list
+    end,
+    GetPetAbilityList = function(species) return lists[species], levels end,
+    GetPetAbilityInfo = function(id) return "Ability " .. id, 1, id > 90 and 9 or 2 end,
+    PetIsRevoked = function(id) return id == "BattlePet-gone" end,
+    PetIsLockedForConvert = function() return false end,
+}
+local squad = assert(T.CreateTeam(BattleBuddyDB, { name = "Squad", pets = { "BattlePet-old", "BattlePet-mate", 1 },
+    tags = { { speciesID = 1, abilities = { 2, 2, 1 } }, { speciesID = 1, abilities = { 1, 1, 1 } }, { speciesID = 1, abilities = { 1, 0, 0 } } } }))
+local list, slotted = A.ForSlot(BattleBuddyDB, squad.teamID, 1)
+assert(slotted.petID == "BattlePet-old" and table.concat(slotted.abilities, ",") == "40,50,30")
+assert(IDs(list) == "BattlePet-copy,BattlePet-baby,BattlePet-cousin", IDs(list))
+assert(table.concat(Difference(list[3], "missingAbilities").abilityIDs, ",") == "40")
+list, slotted = A.ForSlot(BattleBuddyDB, squad.teamID, 3)
+assert(slotted.petID == nil and slotted.speciesID == 1)
+assert(IDs(list) == "BattlePet-copy,BattlePet-baby,BattlePet-cousin", IDs(list))
+for _, special in ipairs({ 0, "empty", "ignored", "random:3" }) do
+    local other = assert(T.CreateTeam(BattleBuddyDB, { name = "Special", pets = { special }, tags = { {} } }))
+    local none, reason = A.ForSlot(BattleBuddyDB, other.teamID, 1)
+    assert(none == nil and reason == "This slot has no pet to replace.")
+    T.DeleteTeam(BattleBuddyDB, other.teamID, true)
+end
+assert(not A.ForSlot(BattleBuddyDB, "team:999", 1) and not A.ForSlot(BattleBuddyDB, squad.teamID, 4))
+
+local swapped = assert(A.Apply(squad, 1, "BattlePet-cousin", true))
+assert(swapped.tags[1].speciesID == 2 and table.concat(swapped.tags[1].abilities, "") == "011", "Shared abilities stay chosen")
+assert(swapped.tags[2].speciesID == 1 and swapped.pets[2] == "BattlePet-mate" and swapped.pets[3] == 1)
+assert(T.EditTeam(BattleBuddyDB, squad.teamID, { pets = squad.pets, tags = squad.tags }))
+swapped = assert(A.Apply(squad, 1, "BattlePet-copy", true))
+assert(table.concat(swapped.tags[1].abilities, "") == "221")
+assert(T.EditTeam(BattleBuddyDB, squad.teamID, { pets = squad.pets, tags = squad.tags }))
+swapped = assert(A.Apply(squad, 1, "BattlePet-baby", true))
+assert(table.concat(swapped.tags[1].abilities, "") == "000", "An ability above the pet's level would fail the load")
+assert(not A.Apply(swapped, 1, "BattlePet-mate", true), "One pet cannot fill two slots")
+
+BATTLE_PET_NAME_2, BATTLE_PET_NAME_7 = "Dragonkin", "Elemental"
+BATTLE_PET_BREED_QUALITY3, BATTLE_PET_BREED_QUALITY4 = "Uncommon", "Rare"
+assert(A.Describe({ pet = { level = 25 }, differences = {} }) == "No differences")
+assert(A.Describe({ pet = { level = 25 }, differences = {
+    { kind = "level", expected = 25, actual = 3 }, { kind = "quality", expected = 4, actual = 3 },
+    { kind = "family", expected = 2, actual = 7 }, { kind = "missingAbilities", abilityIDs = { 40, 50 } }, { kind = "injured" } } })
+    == "Level 3 instead of 25, Uncommon instead of Rare, Elemental instead of Dragonkin, lacks Ability 40, Ability 50, injured")
+assert(A.Describe({ pet = {}, differences = { { kind = "dead" } } }) == "Level unknown, dead")
+
 BattleBuddyDB = nil
 assert(not A.Apply(team, 1, "BattlePet-new", true))
 print("alternatives_test: ok")

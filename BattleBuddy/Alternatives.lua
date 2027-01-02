@@ -199,6 +199,91 @@ function Alternatives.Resolver()
     end
 end
 
+function Alternatives.SpeciesName(speciesID)
+    local name = speciesID and Compatibility.PublicValueOfType(Journal("GetPetInfoBySpeciesID", speciesID), "string")
+    return name ~= "" and name or nil
+end
+
+local function ChosenAbilities(tag, speciesID)
+    local list, ids = speciesID and Journal("GetPetAbilityList", speciesID), {}
+    for tier, choice in ipairs(tag.abilities or {}) do
+        local id = choice > 0 and Number(Field(list, tier + (choice - 1) * 3))
+        if id then ids[#ids + 1] = id end
+    end
+    return ids
+end
+
+local function IsPet(value)
+    return type(value) == "number" and value > 0 or type(value) == "string" and value:match("^BattlePet%-.+") ~= nil
+end
+
+function Alternatives.ForSlot(store, teamID, slotIndex)
+    local team = BattleBuddyTeams.GetTeam(store, teamID)
+    if not team then return nil, "This team no longer exists." end
+    local id, tag = team.pets[slotIndex], team.tags[slotIndex] or {}
+    if not IsPet(id) then return nil, "This slot has no pet to replace." end
+    local taken, slot, candidates = {}, nil, {}
+    for _, member in ipairs(team.pets) do taken[member] = true end
+    for _, pet in ipairs(Alternatives.Collect()) do
+        if pet.petID == id then slot = pet
+        elseif not taken[pet.petID] and Journal("PetIsRevoked", pet.petID) ~= true
+            and Journal("PetIsLockedForConvert", pet.petID) ~= true then candidates[#candidates + 1] = pet end
+    end
+    if not slot then
+        local species = tag.speciesID or type(id) == "number" and id or nil
+        local _, _, family = Journal("GetPetInfoBySpeciesID", species)
+        slot = { speciesID = species, family = Number(family) }
+    end
+    slot.abilities, slot.abilityTypes = ChosenAbilities(tag, slot.speciesID), {}
+    for _, ability in ipairs(slot.abilities) do
+        local _, _, kind = Journal("GetPetAbilityInfo", ability)
+        slot.abilityTypes[ability] = Number(kind)
+    end
+    slot.abilitiesUnknown = false
+    return Alternatives.Find(slot, candidates), slot
+end
+
+function Alternatives.Describe(result)
+    local texts = {}
+    if not result.pet.level then texts[1] = "level unknown" end
+    for _, difference in ipairs(result.differences) do
+        local kind, text = difference.kind
+        if kind == "level" then text = "level " .. difference.actual .. " instead of " .. difference.expected
+        elseif kind == "quality" or kind == "family" then
+            local prefix = kind == "quality" and "BATTLE_PET_BREED_QUALITY" or "BATTLE_PET_NAME_"
+            text = (_G[prefix .. difference.actual] or "?") .. " instead of " .. (_G[prefix .. difference.expected] or "?")
+        elseif kind == "missingAbilities" then
+            local names = {}
+            for index, id in ipairs(difference.abilityIDs) do
+                names[index] = Compatibility.PublicValueOfType(Journal("GetPetAbilityInfo", id), "string") or "unknown ability"
+            end
+            text = "lacks " .. table.concat(names, ", ")
+        else text = kind end
+        texts[#texts + 1] = text
+    end
+    if #texts == 0 then return "No differences" end
+    return (table.concat(texts, ", "):gsub("^%l", string.upper))
+end
+
+local function Retag(tag, petID)
+    local species, _, level = Journal("GetPetInfoByPetID", petID)
+    species, level = Number(species), Number(level)
+    if not species or species == 0 then return {} end
+    local old = tag.speciesID
+    local list, levels = Journal("GetPetAbilityList", species)
+    local choices = { 0, 0, 0 }
+    for _, ability in ipairs(ChosenAbilities(tag, old)) do
+        for position = 1, 6 do
+            local tier, required = (position - 1) % 3 + 1, Number(Field(levels, position))
+            if choices[tier] == 0 and Number(Field(list, position)) == ability and level and required and level >= required then
+                choices[tier] = position > 3 and 2 or 1
+                break
+            end
+        end
+    end
+    return { speciesID = species, abilities = choices }
+end
+
 function Alternatives.Apply(team, slotIndex, petID, confirmed)
     if Compatibility.PublicValue(confirmed) ~= true then return nil, "confirmation_required" end
     slotIndex = Number(slotIndex)
@@ -212,7 +297,10 @@ function Alternatives.Apply(team, slotIndex, petID, confirmed)
     local current = BattleBuddyTeams.GetTeam(BattleBuddyDB, teamID)
     if not current then return nil, "unknown_team" end
     if not current.pets[slotIndex] then return nil, "invalid_slot_or_pet" end
+    for index, member in ipairs(current.pets) do
+        if index ~= slotIndex and member == petID then return nil, "pet_already_in_team" end
+    end
     current.pets[slotIndex] = petID
-    current.tags[slotIndex] = {}
+    current.tags[slotIndex] = Retag(current.tags[slotIndex] or {}, petID)
     return BattleBuddyTeams.EditTeam(BattleBuddyDB, teamID, { pets = current.pets, tags = current.tags })
 end

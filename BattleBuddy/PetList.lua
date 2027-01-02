@@ -38,6 +38,72 @@ function List.Summon(petID)
     return (pcall(C_PetJournal.SummonPetByGUID, petID))
 end
 
+local function PetsInTeams()
+    local used = {}
+    for _, team in pairs(BattleBuddyDB and BattleBuddyDB.teamsByID or {}) do
+        for _, id in ipairs(team.pets or {}) do
+            id = BattleBuddyCompatibility.PublicValue(id)
+            if type(id) == "string" or type(id) == "number" then used[id] = true end
+        end
+    end
+    return used
+end
+
+local function MenuButton(root, text, problem, action)
+    local button = root:CreateButton(text, function() if not InCombat() then action() end end)
+    button:SetEnabled(not problem)
+    if problem then button:SetTooltip(function(tooltip) tooltip:AddLine(problem) end) end
+    return button
+end
+
+local function PetMenu(row)
+    local pet = row.pet
+    local id, name = pet.petID, pet.name or pet.speciesName or "Unknown pet"
+    local teams = PetsInTeams()
+    local used, anyOfSpecies = id ~= nil and teams[id], teams[pet.speciesID]
+    MenuUtil.CreateContextMenu(row, function(_, root)
+        root:CreateTitle(name)
+        local owned = pet.owned == true and id ~= nil
+        if owned then
+            local label, _, reason = List.SummonState(id)
+            MenuButton(root, label, reason, function() List.Summon(id) end)
+        end
+        MenuButton(root, "Find Teams", not (used or anyOfSpecies) and "No team uses this pet." or nil, function()
+            BattleBuddyWindow.SelectView("teams")
+            BattleBuddyTeamsPanel.Search(used and id or pet.speciesName or name)
+        end)
+        if not owned or Journal("PetNeedsFanfare", id) ~= false or Journal("PetIsRevoked", id) ~= false
+            or Journal("PetIsLockedForConvert", id) ~= false then return end
+        local locked = Journal("IsJournalUnlocked") ~= true and "The pet journal is locked." or nil
+        MenuButton(root, "Rename", locked, function() StaticPopup_Show("BATTLE_PET_RENAME", nil, nil, id) end)
+        local favorite = Journal("PetIsFavorite", id) == true
+        MenuButton(root, favorite and "Remove Favorite" or "Set Favorite", locked, function()
+            C_PetJournal.SetFavorite(id, favorite and 0 or 1)
+        end)
+        local battle = BattleBuddyCompatibility.ReadField(C_PetBattles, "IsInBattle")
+        local known, fighting = pcall(battle)
+        local kept = (not known or BattleBuddyCompatibility.PublicValue(fighting) ~= false) and "Not during a pet battle."
+            or Journal("PetIsSlotted", id) ~= false and "This pet is in a battle pet slot." or nil
+        local function Warn(button)
+            if used then button:SetTooltip(function(tooltip) tooltip:AddLine("A saved team uses this pet.") end) end
+        end
+        if Journal("PetCanBeReleased", id) == true then
+            local problem = locked or kept
+            local button = MenuButton(root, "Release", problem, function()
+                StaticPopup_Show("BATTLE_PET_RELEASE", name, nil, id)
+            end)
+            if not problem then Warn(button) end
+        end
+        if Journal("PetIsTradable", id) == true then
+            local problem = locked or kept or Journal("PetIsHurt", id) ~= false and "Heal this pet first." or nil
+            local button = MenuButton(root, "Cage", problem, function()
+                StaticPopup_Show("BATTLE_PET_PUT_IN_CAGE", nil, nil, id)
+            end)
+            if not problem then Warn(button) end
+        end
+    end)
+end
+
 local function Restricted(value)
     local _, state = BattleBuddyCompatibility.PublicValue(value)
     return state ~= "usable"
@@ -107,14 +173,15 @@ function List.BindRow(row, pet)
         row.selected:SetAllPoints()
         row.selected:SetColorTexture(0.5, 0.4, 0.1, 0.3)
         row:RegisterForDrag("LeftButton")
-        row:RegisterForClicks("LeftButtonUp")
+        row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         row:SetScript("OnDragStart", function(self)
             if not InCombat() and self.pet.owned == true and self.pet.petID then
                 BattleBuddyCompatibility.PickupPet(self.pet.petID)
             end
         end)
-        row:SetScript("OnClick", function(self)
+        row:SetScript("OnClick", function(self, button)
             if InCombat() then return end
+            if button == "RightButton" then return PetMenu(self) end
             List.selectedPetID = self.pet.petID or self.pet.speciesID
             List.frame.scrollBox:ForEachFrame(Selection)
             if List.onSelectionChanged then List.onSelectionChanged() end
@@ -197,16 +264,10 @@ end
 function List.Refresh()
     if not List.frame or not List.frame:IsVisible() or InCombat() then return end
     collection = BattleBuddyCompatibility.ReadPetCollection() or {}
-    duplicates, inTeams = {}, {}
+    duplicates, inTeams = {}, PetsInTeams()
     for _, pet in ipairs(collection) do
         if pet.owned == true and pet.speciesID then
             duplicates[pet.speciesID] = (duplicates[pet.speciesID] or 0) + 1
-        end
-    end
-    for _, team in pairs(BattleBuddyDB and BattleBuddyDB.teamsByID or {}) do
-        for _, id in ipairs(team.pets or {}) do
-            id = BattleBuddyCompatibility.PublicValue(id)
-            if type(id) == "string" or type(id) == "number" then inTeams[id] = true end
         end
     end
     List.ApplyFilters(true)

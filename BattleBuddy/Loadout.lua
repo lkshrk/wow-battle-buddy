@@ -85,6 +85,11 @@ function Loadout.DropPet(slot, petID)
         or Read(C_PetJournal.PetIsLockedForConvert, petID) ~= false then
         return Report("This pet is unavailable for battles.")
     end
+    if Read(PetJournal_IsPendingCage, petID) then return Report("This pet is being put in a cage.") end
+    if StaticPopup_Hide then
+        StaticPopup_Hide("BATTLE_PET_RELEASE", petID)
+        StaticPopup_Hide("BATTLE_PET_PUT_IN_CAGE", petID)
+    end
     if type(C_PetJournal.SetPetLoadOutInfo) ~= "function" or not pcall(C_PetJournal.SetPetLoadOutInfo, slot, petID) then
         return Report("The journal could not change this slot.")
     end

@@ -17,3 +17,9 @@ Visual authority: [journal](../screenshots/rematch-journal-teams.png), [filter](
 ## Acceptance and gaps
 
 Match screenshot row spacing, icon/badge anchors, text clipping, scrollbar, stat inputs, and family bar. Exercise empty search, no results, combined text/stat/family filters, invalid stat expressions, owned versus unowned rows, card selection, summon, and drag. Refresh/filtering itself must not summon or change the loadout. Compact rows, empty-state copy, and precise invalid-input styling require additional visual confirmation; do not invent exact pixel values from source units.
+
+## BattleBuddy today
+
+- Order: favorites, other owned pets, unowned pets; by name within each.
+- The pet menu has Summon or Dismiss, Find Teams, Rename, Set or Remove Favorite, Release and Cage. Notes, tags, Find Similar, Find Moveset, hiding pets and the leveling queue entries wait for those features.
+- Ability tooltips in the loadout are Blizzard's own, with the required level added for abilities the pet cannot use yet.

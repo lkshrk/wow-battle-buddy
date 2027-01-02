@@ -24,7 +24,7 @@ local function Open()
 end
 
 local function Counts(number)
-    K.Equal("Leveling Pets: |cffffffff" .. number .. "|r", Panel.frame.count:GetText(), "the top bar")
+    K.Equal("Leveling queue (" .. number .. ")", BattleBuddyWindow.frame.tabs.queue:GetText(), "the tab")
 end
 
 local function Names()
@@ -78,16 +78,11 @@ K.Test("the menu moves and removes queued pets", function()
     local names = Young(2)
     Open()
     for _, name in ipairs(names) do Drop(name) end
-    Menu(2, "Move To Top Of Queue")
+    Menu(2, "Move to the top")
     K.Equal(names[2] .. ", " .. names[1], Names(), "after Move To Top")
-    Menu(1, "Move To End Of Queue")
+    Menu(1, "Move to the end")
     K.Equal(names[1] .. ", " .. names[2], Names(), "after Move To End")
-    Menu(2, "Remove from Leveling Queue")
-    K.Equal(names[1] .. ", " .. names[2], Names(), "before the confirmation")
-    local _, popup = StaticPopup_Visible("BATTLEBUDDY_QUEUE_REMOVE")
-    K.True(popup, "nothing asks before removing")
-    K.Button(popup, YES):Click()
-    K.Pump()
+    Menu(2, "Remove from the queue")
     K.Equal(names[1], Names(), "after Remove")
 end)
 
@@ -145,30 +140,56 @@ K.Test("events in one frame read the journal once", function()
     K.Equal(1, reads, "journal readings")
 end)
 
-K.Test("a confirmed removal also works in combat", function()
-    local names = Young(1)
+K.Test("a queue row shows its place, its slot and the way to level 25", function()
+    local names = Young(2)
     Open()
-    Drop(names[1])
-    Menu(1, "Remove from Leveling Queue")
-    local _, popup = StaticPopup_Visible("BATTLEBUDDY_QUEUE_REMOVE")
-    K.Stub(_G, "InCombatLockdown", function() return true end)
-    K.Button(popup, YES):Click()
-    K.Equal(0, #BattleBuddyDB.levelingQueue.entries, "entries after Yes")
+    K.Later(function() K.FillSlots("Cat") end)
+    for _, name in ipairs(names) do Drop(name) end
+    K.FillSlots(names[2], "Iron Starlette")
+    Panel.Refresh()
+    local rows = K.Rows(Panel.frame.scrollBox)
+    K.Equal("1", rows[1].place:GetText(), "the first place")
+    K.Equal("2", rows[2].place:GetText(), "the second place")
+    K.Equal("In slot 1", rows[2].slot:GetText(), "the slot of the second pet")
+    K.Equal("", rows[1].slot:GetText() or "", "the slot of the first pet")
+    K.Equal("Level " .. rows[1].pet.level, rows[1].level:GetText(), "the level")
+    K.True(rows[1].percent:GetText():match("^%d+%%$"), "the experience")
 end)
 
-K.Test("only one of the two lists shows the selected pet", function()
+K.Test("the X removes a pet and a dropped row changes the order", function()
     local names = Young(2)
     Open()
     for _, name in ipairs(names) do Drop(name) end
-    local List = BattleBuddyPetList
-    K.Later(function() List.selectedPetID = nil end)
-    local queued = K.Rows(Panel.frame.scrollBox)[1]
-    queued:GetScript("OnClick")(queued, "LeftButton")
-    K.True(queued.selected:IsShown(), "the queued pet is not selected")
-    for _, row in ipairs(K.Rows(List.frame.scrollBox)) do
-        if row.pet.petID ~= queued.petID then row:GetScript("OnClick")(row, "LeftButton") break end
+    local first, second = unpack(K.Rows(Panel.frame.scrollBox))
+    K.Later(ClearCursor)
+    second:GetScript("OnDragStart")(second)
+    first:GetScript("OnReceiveDrag")(first)
+    K.Pump()
+    K.Equal(names[2] .. ", " .. names[1], Names(), "after dragging the second row onto the first")
+    K.Equal(nil, (GetCursorInfo()), "the cursor after the drop")
+    K.Rows(Panel.frame.scrollBox)[1].remove:Click()
+    K.Pump()
+    K.Equal(names[1], Names(), "after the X")
+    Counts(1)
+end)
+
+K.Test("a right click on a pet puts it in the queue", function()
+    local names, grown = Young(1)
+    Open()
+    K.Later(function() _G.Menu.GetManager():CloseMenus() end)
+    local function Choose(name, entry)
+        for _, row in ipairs(K.Rows(BattleBuddyPetList.frame.scrollBox)) do
+            if row.name:GetText() == name then row:Click("RightButton") end
+        end
+        K.Pump()
+        if entry then K.Choose(entry) end
     end
-    K.True(not queued.selected:IsShown(), "the queued pet stayed selected")
+    Choose(names[1], "Add to Queue")
+    K.Equal(names[1], Names(), "the queue")
+    Choose(names[1], "Remove from Queue")
+    K.Equal("", Names(), "the queue after removing it")
+    Choose(grown)
+    K.True(not K.Texts(_G.Menu.GetManager():GetOpenMenu()):find("Queue", 1, true), "a level 25 pet can be queued")
 end)
 
 K.Test("dropping a pet on a row does not select that row", function()

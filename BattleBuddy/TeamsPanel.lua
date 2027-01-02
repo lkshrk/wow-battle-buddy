@@ -1,7 +1,9 @@
--- luacheck: globals BattleBuddyCompatibility BattleBuddyTeams BattleBuddyAlternatives BattleBuddyRandomPet BattleBuddyDB BattleBuddyLoadout BattleBuddyScript BattleBuddyTeamMenus BattleBuddySaveTeamDialog BattleBuddyWindow BattleBuddyTeamTabs C_PetJournal C_PetBattles InCombatLockdown CreateFrame CreateDataProvider CreateScrollBoxListLinearView ScrollUtil Menu GameTooltip UIErrorsFrame GetCursorPosition hooksecurefunc
 BattleBuddyTeamsPanel = {}
 
-local P, T, C = BattleBuddyTeamsPanel, BattleBuddyTeams, BattleBuddyCompatibility
+local P, T, C, Theme = BattleBuddyTeamsPanel, BattleBuddyTeams, BattleBuddyCompatibility, BattleBuddyTheme
+local TEAM_HEIGHT, GROUP_HEIGHT = 40, 22
+local BANDAGE, TARGET, SCRIPT = "Interface\\Icons\\INV_Misc_Bandage_15", "Interface\\MINIMAP\\TRACKING\\Target", "Interface\\Icons\\INV_Scroll_03"
+local EMPTY = { ["group:favorites"] = "No favorite teams", ["group:none"] = "No ungrouped teams" }
 local query, loadedID, loadedStore = "", nil, nil
 local drag, previewStore
 
@@ -23,7 +25,10 @@ local function Store() return P.preview and previewStore or BattleBuddyDB end
 
 local function Report(message)
     P.message = message or ""
-    if P.frame then P.frame.message:SetText(P.message) end
+    if P.frame then
+        P.frame.message:SetText(P.message)
+        P.frame.scrollBox:SetPoint("BOTTOMRIGHT", -7, P.message ~= "" and 32 or 3)
+    end
     if message and UIErrorsFrame then UIErrorsFrame:AddMessage(message, 1, 0.7, 0.2) end
     return false, message
 end
@@ -353,7 +358,7 @@ function P.Move(teamID, groupID, targetID, after)
 end
 
 local function Callbacks()
-    return { refresh = P.Refresh, load = P.Load, loadedTeamID = loadedStore == Store() and loadedID or nil,
+    return { refresh = P.Refresh, toggleAll = P.ToggleAll, loadedTeamID = loadedStore == Store() and loadedID or nil,
         unload = function()
             if Combat() then return Report("Teams cannot be unloaded in combat.") end
             BattleBuddyScript.SetLoadedTeam(nil, nil)
@@ -425,20 +430,6 @@ function P.ShowGroup(groupID)
     end)
 end
 
-local function Label(parent, font)
-    local text = parent:CreateFontString(nil, "OVERLAY", font or "GameFontNormal")
-    text:SetJustifyH("LEFT")
-    text:SetWordWrap(false)
-    return text
-end
-
-local function Icon(parent, width, height, point, x, y)
-    local texture = parent:CreateTexture(nil, "ARTWORK")
-    texture:SetSize(width, height)
-    texture:SetPoint(point, parent, point, x, y)
-    return texture
-end
-
 local function Injuries(team)
     local hurt, dead = {}, {}
     for index = 1, 3 do
@@ -457,202 +448,187 @@ local function Injuries(team)
     return #lines > 0 and table.concat(lines, "\n") or nil
 end
 
-local function Tip(owner, text)
-    if not GameTooltip then return end
-    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-    GameTooltip:SetText(text)
-    GameTooltip:Show()
+local function HasScript(team)
+    return ((team.script or "") .. (team.scriptDraft or "")):match("%S") ~= nil
 end
 
-local function Button(parent, width, height, point, x, y)
-    local button = CreateFrame("Button", nil, parent)
-    button:SetSize(width, height)
-    button:SetPoint(point, parent, point, x, y)
-    return button
+local function Note(team) return (team.notes or ""):gsub("%s+", " "):match("^ ?(.-) ?$") end
+
+local function Describe(data)
+    if data.kind ~= "team" then return end
+    local team, lines = data.team, {}
+    if Note(team) ~= "" then lines[1] = team.notes end
+    local targets = {}
+    for _, id in ipairs(team.targets or {}) do targets[#targets + 1] = BattleBuddyTeamMenus.TargetName(team, id) end
+    if #targets > 0 then lines[#lines + 1] = "Target: " .. table.concat(targets, ", ") end
+    if HasScript(team) then lines[#lines + 1] = team.scriptDraft and "Has a script with errors" or "Has a script" end
+    lines[#lines + 1] = Injuries(team)
+    return team.name, #lines > 0 and table.concat(lines, "\n") or nil
+end
+
+local function OpenMenu(row)
+    local data = row.data
+    if data.kind == "group" then BattleBuddyTeamMenus.Group(row, Store(), data.groupID, Callbacks())
+    elseif data.kind == "team" then BattleBuddyTeamMenus.Team(row, Store(), data.teamID, Callbacks()) end
+end
+
+local function PaintRow(row)
+    local data = row.data
+    local loaded = data.kind == "team" and loadedStore == Store() and loadedID == data.teamID
+    row.bar:SetShown(loaded)
+    Theme.Paint(row.fill, loaded and "picked" or row.hovered and "hover" or data.kind == "group" and "group" or "row")
+    if data.kind == "team" then Theme.Paint(row.name, loaded and "accent" or "text") end
+end
+
+local function Mark(row, x, texture)
+    local mark = row.marks:CreateTexture(nil, "ARTWORK")
+    mark:SetSize(16, 16)
+    mark:SetPoint("TOPLEFT", x, -12)
+    mark:SetTexture(texture)
+    return mark
+end
+
+local function CreateRow(row)
+    row.fill = Theme.Fill(row, "row")
+    row.bar = row:CreateTexture(nil, "BORDER")
+    row.bar:SetWidth(3)
+    row.bar:SetPoint("TOPLEFT")
+    row.bar:SetPoint("BOTTOMLEFT")
+    Theme.Paint(row.bar, "accent")
+    row.pets = {}
+    for index = 1, 3 do
+        row.pets[index] = Theme.Icon(row, 30, 1)
+        row.pets[index]:SetPoint("TOPLEFT", 8 + (index - 1) * 31, -5)
+    end
+    row.marks = CreateFrame("Frame", nil, row)
+    row.marks:SetAllPoints()
+    row.sign = row.marks:CreateTexture(nil, "ARTWORK")
+    row.sign:SetSize(12, 12)
+    row.sign:SetPoint("LEFT", 6, 0)
+    row.sign:SetAtlas("common-dropdown-icon-next")
+    row.icon = Theme.Icon(row, 16, 1)
+    row.icon:SetPoint("LEFT", 24, 0)
+    row.name = Theme.Text(row, "GameFontNormal")
+    row.subtitle = Theme.Text(row, "GameFontHighlightSmall", "muted", 208)
+    row.subtitle:SetPoint("TOPLEFT", 108, -23)
+    row.injured, row.target, row.script = Mark(row, 322, BANDAGE), Mark(row, 344, TARGET), Mark(row, 366, SCRIPT)
+    row.pve = Theme.Text(row, "GameFontHighlightSmall", "text", 72, "RIGHT")
+    row.pve:SetPoint("TOPRIGHT", -8, -7)
+    row.pvp = Theme.Text(row, "GameFontHighlightSmall", "muted", 72, "RIGHT")
+    row.pvp:SetPoint("TOPRIGHT", -8, -23)
+    row.count = Theme.Text(row, "GameFontHighlightSmall", "muted", 72, "RIGHT")
+    row.count:SetPoint("RIGHT", -8, 0)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:RegisterForDrag("LeftButton")
+    row:SetScript("OnClick", function(self, button)
+        if self.dropClick then self.dropClick = nil; return end
+        local data = self.data
+        if drag and not Combat() then
+            if button == "RightButton" then drag = nil; P.Refresh() else Drop(self) end
+        elseif button == "RightButton" then
+            if not Combat() then OpenMenu(self) end
+        elseif data.kind == "group" then P.Toggle(data.groupID)
+        elseif data.kind == "team" and P.herding and not Combat() then
+            if not P.herd then Report("Choose a group first.")
+            elseif data.groupID ~= P.herd then P.Move(data.teamID, P.herd) end
+        elseif data.kind == "team" then BattleBuddyLoadout.RequestLoad(data.teamID) end
+    end)
+    row:SetScript("OnDragStart", function(self)
+        if Combat() or self.noPickup or self.data.kind == "empty"
+            or (self.data.kind == "group" and self.data.group.meta) then return end
+        drag = { teamID = self.data.teamID, groupID = self.data.groupID }
+        query = ""
+        if P.frame then P.frame.search:SetText("") end
+        CloseMenus()
+        P.Refresh()
+    end)
+    row:SetScript("OnDragStop", function()
+        if not drag then return end
+        local destination = drag.over
+        if destination then Drop(destination) else drag = nil; P.Refresh() end
+    end)
+    row:SetScript("OnMouseUp", function(self, button)
+        if drag and button == "LeftButton" then
+            self.dropClick = true
+            Drop(self)
+        end
+    end)
+    row:SetScript("OnReceiveDrag", Drop)
+    row:SetScript("OnEnter", function(self)
+        P.DragOver(self)
+        self.hovered = true
+        PaintRow(self)
+    end)
+    row:SetScript("OnLeave", function(self)
+        P.DragOut(self)
+        self.dropClick, self.hovered = nil, false
+        PaintRow(self)
+    end)
+    Theme.Tooltip(row, function() return Describe(row.data) end)
+end
+
+local function Score(label, record)
+    if record.wins + record.losses + record.draws == 0 then return "" end
+    return label .. " " .. record.wins .. "-" .. record.losses .. (record.draws > 0 and "-" .. record.draws or "")
+end
+
+local function BindTeam(row, team)
+    row.name:SetPoint("TOPLEFT", 108, Note(team) ~= "" and -6 or -14)
+    row.name:SetWidth(208)
+    row.name:SetText(team.name)
+    row.subtitle:SetText(Note(team))
+    for index, face in ipairs(row.pets) do
+        local pet = Pet(team, index)
+        local special = team.pets[index] == 0 and "Interface\\Icons\\INV_Pet_BattlePetTraining"
+            or RandomFamily(team.pets[index]) and "Interface\\Icons\\INV_Misc_Dice_01"
+        face:SetShown(special ~= false or pet.species ~= nil)
+        face.texture:SetTexture(special or pet.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+        face.texture:SetDesaturated(not special and pet.id == nil)
+    end
+    local pve, pvp = T.SplitRecord(team)
+    row.pve:SetText(Score("PvE", pve))
+    row.pvp:SetText(Score("PvP", pvp))
+    local both = Score("PvE", pve) ~= "" and Score("PvP", pvp) ~= ""
+    row.pve:SetPoint("TOPRIGHT", -8, both and -7 or -15)
+    row.pvp:SetPoint("TOPRIGHT", -8, both and -23 or -15)
+end
+
+local function BindGroup(row, group, expanded)
+    row.name:SetPoint("TOPLEFT", 46, -5)
+    row.name:SetWidth(300)
+    row.name:SetText(group.name)
+    local color = group.color
+    Theme.Paint(row.name, color and { tonumber(color:sub(1, 2), 16) / 255, tonumber(color:sub(3, 4), 16) / 255,
+        tonumber(color:sub(5, 6), 16) / 255 } or "accent")
+    row.sign:SetRotation(expanded and -math.pi / 2 or 0)
+    row.sign:SetDesaturated(query ~= "" or drag ~= nil)
+    row.icon.texture:SetTexture(group.icon or "Interface\\Icons\\INV_Pet_BattlePetTraining")
+    row.count:SetText(#group.teams == 1 and "1 team" or #group.teams .. " teams")
 end
 
 function P.BindRow(row, data)
     if Combat() then return end
-    if not row.pets then
-        row.background = row:CreateTexture(nil, "BACKGROUND")
-        row.background:SetColorTexture(0.03, 0.03, 0.03, 0.9)
-        row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-        row.name, row.subtitle = Label(row), Label(row, "GameFontNormalSmall")
-        row.pets, row.petButtons = {}, {}
-        for index = 1, 3 do
-            local pet = Icon(row, 28, 40, "TOPLEFT", 2 + (index - 1) * 29, -2)
-            pet:SetTexCoord(0.203125, 0.796875, 0.078125, 0.921875)
-            row.pets[index] = pet
-            local hit = Button(row, 28, 40, "TOPLEFT", 2 + (index - 1) * 29, -2)
-            hit:SetScript("OnEnter", function(self)
-                if drag then P.DragOver(row); return end
-                local info = Pet(row.data.team, index)
-                local injuries = Injuries(row.data.team)
-                Tip(self, (info.name or "Unknown pet") .. (injuries and "\n" .. injuries or ""))
-            end)
-            hit:SetScript("OnLeave", function()
-                P.DragOut(row)
-                if GameTooltip then GameTooltip:Hide() end
-            end)
-            hit:SetMouseClickEnabled(false)
-            row.petButtons[index] = hit
-        end
-        row.glyph = Icon(row, 20, 20, "LEFT", 3, 0)
-        row.favorite = Icon(row, 21, 21, "TOPLEFT", -5, 3)
-        row.favorite:SetAtlas("PetJournal-FavoritesIcon")
-        row.options = Button(row, 20, 20, "RIGHT", -4, 0)
-        row.options:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
-        row.options:SetScript("OnClick", function()
-            if Combat() then return end
-            local d = row.data
-            if d.kind == "group" then BattleBuddyTeamMenus.Group(row.options, Store(), d.groupID, Callbacks())
-            elseif d.kind == "team" then BattleBuddyTeamMenus.Team(row.options, Store(), d.teamID, Callbacks()) end
-        end)
-        row.options:SetScript("OnEnter", function() P.DragOver(row) end)
-        row.options:SetScript("OnLeave", function() P.DragOut(row) end)
-        row.script = Button(row, 18, 18, "TOPRIGHT", -26, -3)
-        row.script:SetNormalTexture("Interface\\Icons\\INV_Scroll_03")
-        row.script:SetScript("OnEnter", function(self)
-            if drag then P.DragOver(row) else Tip(self, "Edit Script") end
-        end)
-        row.script:SetScript("OnLeave", function()
-            P.DragOut(row)
-            if GameTooltip then GameTooltip:Hide() end
-        end)
-        row.script:SetScript("OnClick", function()
-            if Combat() or row.data.kind ~= "team" then return end
-            BattleBuddySaveTeamDialog.Open("save", { store = Store(), teamID = row.data.teamID, tab = "script" })
-        end)
-        row.notes = Icon(row, 14, 14, "TOPRIGHT", -46, -5)
-        row.notes:SetTexture("Interface\\Icons\\INV_Misc_Note_01")
-        row.target = Icon(row, 14, 14, "BOTTOMRIGHT", -26, 4)
-        row.target:SetTexture("Interface\\Icons\\Ability_Hunter_SniperShot")
-        row.injured = row:CreateTexture(nil, "OVERLAY")
-        row.injured:SetSize(16, 16)
-        row.injured:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 2, 2)
-        row.injured:SetTexture("Interface\\Icons\\INV_Misc_Bandage_15")
-        row.preferences = row:CreateTexture(nil, "ARTWORK")
-        row.preferences:SetSize(14, 14)
-        row.preferences:SetAtlas("bags-greenarrow")
-        row.wins = Label(row, "GameFontHighlightSmall")
-        row.wins:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -44, 4)
-        row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        row:RegisterForDrag("LeftButton")
-        row:SetScript("OnClick", function(self, button)
-            if self.dropClick then self.dropClick = nil; return end
-            if Combat() then
-                if button == "LeftButton" and self.data.kind == "team" then P.Load(self.data.teamID) end
-                return
-            end
-            if drag then
-                if button == "RightButton" then drag = nil; P.Refresh() else Drop(self) end
-                return
-            end
-            if button == "RightButton" then
-                if self.data.kind == "group" then BattleBuddyTeamMenus.Group(self, Store(), self.data.groupID, Callbacks())
-                elseif self.data.kind == "team" then BattleBuddyTeamMenus.Team(self, Store(), self.data.teamID, Callbacks()) end
-            elseif self.data.kind == "group" then P.Toggle(self.data.groupID)
-            elseif self.data.kind == "team" and P.herding then
-                if not P.herd then Report("Choose a group in Team Herder first.")
-                elseif self.data.groupID ~= P.herd then P.Move(self.data.teamID, P.herd) end
-            elseif self.data.kind == "team" then P.Load(self.data.teamID) end
-        end)
-        row:SetScript("OnDragStart", function(self)
-            if Combat() or self.noPickup or self.data.kind == "empty"
-                or (self.data.kind == "group" and self.data.group.meta) then return end
-            drag = { teamID = self.data.teamID, groupID = self.data.groupID }
-            query = ""
-            if P.frame then P.frame.search:SetText("") end
-            CloseMenus()
-            P.Refresh()
-        end)
-        row:SetScript("OnDragStop", function()
-            if not drag then return end
-            local destination = drag.over
-            if destination then Drop(destination) else drag = nil; P.Refresh() end
-        end)
-        row:SetScript("OnMouseUp", function(self, button)
-            if drag and button == "LeftButton" then
-                self.dropClick = true
-                Drop(self)
-            end
-        end)
-        row:SetScript("OnReceiveDrag", Drop)
-        row:SetScript("OnEnter", function(self)
-            if drag then drag.over = self end
-            local d = self.data
-            local injuries = d.team and Injuries(d.team)
-            Tip(self, (d.team and d.team.name or d.group and d.group.name or "Drop a team here")
-                .. (injuries and "\n" .. injuries or ""))
-        end)
-        row:SetScript("OnLeave", function(self)
-            if drag and drag.over == self then drag.over = nil end
-            self.dropClick = nil
-            if GameTooltip then GameTooltip:Hide() end
-        end)
-    end
+    if not row.pets then CreateRow(row) end
     row.data = data
-    local isTeam, isGroup = data.kind == "team", data.kind == "group"
-    row:SetHeight(isTeam and 44 or 26)
-    row.background:ClearAllPoints()
-    row.background:SetPoint("TOPLEFT", row, "TOPLEFT", isTeam and 91 or 0, -1)
-    row.background:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
-    local selected = isTeam and loadedStore == Store() and loadedID == data.teamID
-    row.background:SetColorTexture(selected and 0.3 or 0.03, selected and 0.24 or 0.025, 0.015, 0.9)
-    row.name:ClearAllPoints()
-    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", isTeam and 97 or 27, isTeam and -4 or -5)
-    local preferences = (data.team or data.group or {}).preferences ~= nil
-    row.name:SetPoint("RIGHT", row, "RIGHT", (isTeam and -62 or -26) - (preferences and 16 or 0), 0)
-    row.preferences:SetShown(preferences)
-    row.preferences:ClearAllPoints()
-    row.preferences:SetPoint("TOPRIGHT", row, "TOPRIGHT", isTeam and -62 or -26, isTeam and -5 or -6)
-    row.name:SetTextColor(1, 0.82, 0)
-    row.subtitle:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -1)
-    row.subtitle:SetPoint("RIGHT", row, "RIGHT", -62, 0)
-    row.subtitle:SetText("")
-    row.subtitle:SetShown(isTeam)
-    row.options:SetShown(isTeam or isGroup)
-    row.glyph:SetShown(isGroup)
-    row.glyph:SetTexture(data.expanded and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
-    row.glyph:SetDesaturated(query ~= "" or drag ~= nil)
-    row.favorite:SetShown(isTeam and data.team.favorite == true)
-    row.script:SetShown(isTeam and ((data.team.script or "") .. (data.team.scriptDraft or "")):match("%S") ~= nil)
-    row.notes:SetShown(isTeam and data.team.notes ~= nil)
-    row.target:SetShown(isTeam and data.team.targets ~= nil)
-    row.injured:SetShown(isTeam and Injuries(data.team) ~= nil)
-    row.wins:SetText("")
-    for index, icon in ipairs(row.pets) do
-        icon:SetShown(isTeam)
-        row.petButtons[index]:SetShown(isTeam)
-        if isTeam then
-            local pet = Pet(data.team, index)
-            icon:SetTexture(pet.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-            icon:SetDesaturated(pet.id == nil)
-        end
-    end
-    if isTeam then
-        row.name:SetText(data.team.name)
-        local target = data.team.targets and data.team.targets[1]
-        local name = target and data.team.targetNames and data.team.targetNames[target]
-        row.subtitle:SetText(name ~= data.team.name and name or "")
-        local record = data.team.winrecord
-        if record and record.battles > 0 then
-            local percent = math.floor(record.wins / record.battles * 100 + 0.5)
-            row.wins:SetText(percent .. "%")
-            row.wins:SetTextColor(percent >= 60 and 0.25 or 1, percent <= 40 and 0.25 or 0.75, 0.25)
-        end
-    elseif isGroup then
-        row.name:SetText(data.group.name)
-        local color = data.group.color
-        if color then row.name:SetTextColor(tonumber(color:sub(1, 2), 16) / 255,
-            tonumber(color:sub(3, 4), 16) / 255, tonumber(color:sub(5, 6), 16) / 255) end
-        row.options:SetNormalTexture(data.group.icon or "Interface\\Buttons\\UI-OptionsButton")
+    local team, group = data.kind == "team" and data.team or nil, data.kind == "group" and data.group or nil
+    row:SetHeight(team and TEAM_HEIGHT or GROUP_HEIGHT)
+    for _, face in ipairs(row.pets) do face:SetShown(team ~= nil) end
+    for _, part in ipairs({ row.sign, row.icon, row.count }) do part:SetShown(group ~= nil) end
+    row.subtitle:SetShown(team ~= nil and Note(team) ~= "")
+    row.pve:SetShown(team ~= nil)
+    row.pvp:SetShown(team ~= nil)
+    row.injured:SetShown(team ~= nil and Injuries(team) ~= nil)
+    row.target:SetShown(team ~= nil and #(team.targets or {}) > 0)
+    row.script:SetShown(team ~= nil and HasScript(team))
+    if team then BindTeam(row, team)
+    elseif group then BindGroup(row, group, data.expanded)
     else
-        row.name:SetText(data.groupID == "group:favorites" and "No favorite teams"
-            or data.groupID == "group:none" and "No ungrouped teams" or "No teams in this group")
-        row.name:SetTextColor(0.5, 0.5, 0.5)
+        row.name:SetPoint("TOPLEFT", 46, -5)
+        row.name:SetWidth(300)
+        row.name:SetText(EMPTY[data.groupID] or "No teams in this group")
+        Theme.Paint(row.name, "dim")
     end
-    if isTeam then row.options:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton") end
+    PaintRow(row)
 end
 
 function P.Refresh()
@@ -671,14 +647,6 @@ function P.Refresh()
     local groups = store and store.groupsByID and T.ListGroups(store) or {}
     frame.scrollBox.data = #groups > 0 and { kind = "empty", groupID = groups[#groups].groupID } or nil
     if BattleBuddyTeamTabs then BattleBuddyTeamTabs.Refresh(store and store.groupsByID and store) end
-    frame.search.placeholder:SetShown(query == "")
-    frame.all:SetEnabled(query == "" and not drag)
-    local any = false
-    if store and store.groupsByID then
-        for _, group in ipairs(T.ListGroups(store)) do if group.isExpanded then any = true end end
-    end
-    frame.all.glyph:SetTexture(any and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
-    frame.all.glyph:SetDesaturated(query ~= "" or drag ~= nil)
 end
 
 function P.SelectView(name)
@@ -707,56 +675,24 @@ function P.Mount(parent)
     local frame = CreateFrame("Frame", nil, parent)
     P.frame = frame
     frame:SetAllPoints()
-    frame.top = CreateFrame("Frame", nil, frame, "InsetFrameTemplate")
-    frame.top:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    frame.top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-    frame.top:SetHeight(29)
-    frame.all = CreateFrame("Button", nil, frame.top, "UIPanelButtonTemplate")
-    frame.all:SetSize(64, 24)
-    frame.all:SetPoint("TOPLEFT", frame.top, "TOPLEFT", 3, -3)
-    frame.all:SetText("All")
-    frame.all.glyph = Icon(frame.all, 16, 16, "LEFT", 2, 0)
-    frame.all:SetScript("OnClick", P.ToggleAll)
-    frame.menu = CreateFrame("Button", nil, frame.top, "UIPanelButtonTemplate")
-    frame.menu:SetSize(80, 24)
-    frame.menu:SetPoint("TOPRIGHT", frame.top, "TOPRIGHT", -3, -3)
-    frame.menu:SetText("Teams  |TInterface\\Buttons\\UI-SpellbookIcon-NextPage-Up:12|t")
-    frame.menu:SetScript("OnClick", function(self)
-        if not Combat() and Store() then BattleBuddyTeamMenus.Teams(self, Store(), Callbacks()) end
-    end)
-    frame.search = CreateFrame("EditBox", nil, frame.top, "SearchBoxTemplate")
-    frame.search:SetPoint("LEFT", frame.all, "RIGHT", -1, 0)
-    frame.search:SetPoint("RIGHT", frame.menu, "LEFT", 1, 0)
-    frame.search:SetHeight(24)
-    frame.search:SetAutoFocus(false)
-    frame.search:SetMaxLetters(128)
-    frame.search:SetTextInsets(24, 19, 0, 0)
-    frame.search:SetFontObject("GameFontHighlightSmall")
-    if frame.search.searchIcon then
-        frame.search.searchIcon:ClearAllPoints()
-        frame.search.searchIcon:SetPoint("LEFT", frame.search, "LEFT", 6, 0)
-    end
-    frame.search.placeholder = frame.search.Instructions or Label(frame.search, "GameFontDisableSmall")
-    frame.search.placeholder:ClearAllPoints()
-    frame.search.placeholder:SetPoint("LEFT", frame.search, "LEFT", 24, 0)
-    frame.search.placeholder:SetText("Search Teams")
+    frame.search = Theme.Search(frame, 340, "Search teams, pets and targets")
+    frame.search:SetPoint("TOPLEFT", 12, -4)
     frame.search:HookScript("OnTextChanged", function(self)
         query = C.PublicValueOfType(self:GetText(), "string") or ""
-        local gray = query:lower():match("^battlepet%-.+") and 0.5 or 1
-        self:SetTextColor(gray, gray, gray)
+        Theme.Paint(self, query:lower():match("^battlepet%-.+") and "dim" or "text")
         P.Refresh()
     end)
     frame.search:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus(); query = ""; P.Refresh() end)
-    frame.scrollBox = CreateFrame("Frame", nil, frame, "WowScrollBoxList")
-    frame.scrollBox:SetPoint("TOPLEFT", frame.top, "BOTTOMLEFT", 0, -2)
-    frame.scrollBox:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -18, 0)
-    frame.scrollBar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
-    frame.scrollBar:SetPoint("TOPLEFT", frame.scrollBox, "TOPRIGHT", 3, 0)
-    frame.scrollBar:SetPoint("BOTTOMLEFT", frame.scrollBox, "BOTTOMRIGHT", 3, 0)
-    local view = CreateScrollBoxListLinearView()
+    frame.menu = Theme.ArrowButton(frame, "Teams menu", 112, 26, function(_, root)
+        if not Combat() and Store() then BattleBuddyTeamMenus.Teams(root, Store(), Callbacks()) end
+    end)
+    frame.menu:SetPoint("TOPLEFT", 360, -2)
+    local view = CreateScrollBoxListLinearView(0, 0, 0, 0, 1)
     view:SetElementInitializer("Button", P.BindRow)
-    view:SetElementExtentCalculator(function(_, data) return data.kind == "team" and 44 or 26 end)
-    ScrollUtil.InitScrollBoxListWithScrollBar(frame.scrollBox, frame.scrollBar, view)
+    view:SetElementExtentCalculator(function(_, data) return data.kind == "team" and TEAM_HEIGHT or GROUP_HEIGHT end)
+    frame.scrollBox, frame.scrollBar = Theme.ScrollList(frame, view)
+    frame.scrollBox:SetPoint("TOPLEFT", 4, -34)
+    frame.scrollBox:SetPoint("BOTTOMRIGHT", -7, 3)
     frame.scrollBox:RegisterCallback("OnScroll", CloseMenus, P)
     frame.scrollBox:SetScript("OnReceiveDrag", function()
         if not drag or not drag.teamID then return end
@@ -769,11 +705,10 @@ function P.Mount(parent)
         if button == "RightButton" then drag = nil; P.Refresh()
         elseif drag and self.data then Drop(self) end
     end)
-    frame.message = Label(frame, "GameFontHighlightSmall")
-    frame.message:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 4, 2)
-    frame.message:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -20, 2)
+    frame.message = Theme.Text(frame, "GameFontHighlightSmall", "hurt", 456)
+    frame.message:SetPoint("BOTTOMLEFT", 8, 4)
     frame.message:SetWordWrap(true)
-    frame.message:SetText("")
+    frame.message:SetMaxLines(2)
     frame:SetScript("OnShow", P.Refresh)
     frame:SetScript("OnHide", function() P.preview, drag = nil, nil; CloseMenus() end)
     P.SelectView(BattleBuddyWindow.view or "teams")

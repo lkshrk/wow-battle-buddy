@@ -1,4 +1,3 @@
--- luacheck: globals BattleBuddyTeams BattleBuddyTeamStrings BattleBuddyAlternatives BattleBuddyAlternativesView BattleBuddyCompatibility BattleBuddyScript BattleBuddySaveTeamDialog BattleBuddyTeamsPanel BattleBuddyTeamDialogs BattleBuddyLoadout BattleBuddyEncounterContent BattleBuddyConfig InCombatLockdown CreateFrame UIParent Menu MenuUtil
 BattleBuddyTeamMenus = {}
 
 local M, T, X = BattleBuddyTeamMenus, BattleBuddyTeams, BattleBuddyTeamStrings
@@ -382,17 +381,21 @@ local function Entry(label, action, disabled, children)
     return { label = label, action = guarded, disabled = disabled, children = children }
 end
 
-local function Unavailable(label)
-    return Entry(label, nil, "Not available yet")
+local DIVIDER = { divider = true }
+
+local function Danger(label, action)
+    local entry = Entry(label, action)
+    entry.danger = true
+    return entry
 end
 
 local function NewGroup(store, callbacks)
-    return Dialog(callbacks, "Create New Group", "", Action(callbacks, function(name)
+    return Dialog(callbacks, "New Group", "", Action(callbacks, function(name)
         return T.CreateGroup(store, { name = name })
     end))
 end
 
-local function TargetName(team, id)
+function M.TargetName(team, id)
     local name = (team.targetNames or {})[id]
     if name then return name end
     if type(id) == "string" then return id:sub(6) end
@@ -404,87 +407,61 @@ local function TargetName(team, id)
     return "NPC " .. id
 end
 
-local function TargetEntry(team, label, action)
-    local children = {}
-    for index, id in ipairs(team.targets) do
-        local name = TargetName(team, id)
-        children[index] = Entry(name, function() return action(id, name) end)
+--- Shows the enemy in the top strip and opens the teams saved for it.
+local function TargetEntry(store, id, team, callbacks)
+    if not team.targets or #team.targets == 0 then
+        return Entry("Target", function()
+            return BattleBuddySaveTeamDialog.Open("save", { teamID = id, store = store, tab = "Targets" })
+        end)
     end
-    local first = children[1].action
-    children[#children + 1] = Entry("Cancel")
-    return Entry(label, first, nil, children)
+    local children = {}
+    for index, target in ipairs(team.targets) do
+        local name = M.TargetName(team, target)
+        children[index] = Entry(name, function()
+            BattleBuddyTopStrip.SetTarget({ key = target, npcID = type(target) == "number" and target or nil, name = name })
+            BattleBuddyTeamDialogs.EditTarget(store, target, name, callbacks.refresh)
+        end)
+    end
+    return Entry("Target", children[1].action, nil, #children > 1 and children or nil)
 end
 
 function M.TeamEntries(store, id, callbacks)
     callbacks = callbacks or {}
     local team = T.GetTeam(store, id)
     if not team then return {} end
-    local entries = {}
-    if callbacks.loadedTeamID == id then
-        entries[#entries + 1] = Entry("Unload Team", callbacks.unload, not callbacks.unload and "Not available yet" or nil)
-    end
-    entries[#entries + 1] = Entry("Edit Team", function()
-        return BattleBuddySaveTeamDialog.Open("save", { teamID = id, store = store })
-    end)
-    entries[#entries + 1] = Entry("Rename Team", function()
-        Dialog(callbacks, "Rename Team", team.name, Action(callbacks, function(name) return T.EditTeam(store, id, { name = name }) end))
-    end)
-    entries[#entries + 1] = Entry("Set Notes", function()
-        Dialog(callbacks, "Set Notes", team.notes or "", Action(callbacks, function(notes) return T.EditTeam(store, id, { notes = notes }) end))
-    end)
     local destinations = {}
     for _, group in ipairs(T.ListGroups(store)) do
-        local destination = group.groupID
-        destinations[#destinations + 1] = Entry(group.name, Action(callbacks, function() return T.MoveTeam(store, id, destination) end))
+        if group.groupID ~= team.groupID then
+            destinations[#destinations + 1] = Entry(group.name,
+                Action(callbacks, function() return T.MoveTeam(store, id, group.groupID) end))
+        end
     end
-    entries[#entries + 1] = Entry("Move Team", nil, nil, destinations)
-    entries[#entries + 1] = Entry(team.favorite and "Remove Favorite" or "Set Favorite",
-        Action(callbacks, function() return T.SetFavorite(store, id, not team.favorite) end))
-    if team.targets and #team.targets > 0 then
-        entries[#entries + 1] = TargetEntry(team, "Load Target", function(target, name)
-            BattleBuddyTopStrip.SetTarget({ key = target, npcID = type(target) == "number" and target or nil, name = name })
-        end)
-        entries[#entries + 1] = TargetEntry(team, "Edit Target", function(target, name)
-            BattleBuddyTeamDialogs.EditTarget(store, target, name, callbacks.refresh)
-        end)
-    end
-    entries[#entries + 1] = Entry("Share", nil, nil, {
-        Entry("Plain Text", function() Export(callbacks, "Plain Text",
-            function(options) return PlainText(team, options) end, "Readable text to share. It cannot be imported again.") end),
-        Entry("Export Team", function() Export(callbacks, "Export Team", function(options) return X.ExportTeam(store, id, options) end, ExportWarning({ team })) end),
-        Unavailable("Send Team"), Entry("Cancel"),
-    })
-    entries[#entries + 1] = Entry("Duplicate Team", Action(callbacks, function() return T.DuplicateTeam(store, id) end))
-    local slots = {}
-    for slot = 1, 3 do
-        local pet, species = team.pets[slot], (team.tags[slot] or {}).speciesID
-        local specific = type(pet) == "number" and pet > 0 or type(pet) == "string" and pet:match("^BattlePet%-") ~= nil
-        local name = specific and BattleBuddyAlternatives.SpeciesName(species or type(pet) == "number" and pet or nil)
-        slots[slot] = Entry("Slot " .. slot .. (name and ": " .. name or ""), function()
-            return BattleBuddyAlternativesView.Open(store, id, slot)
-        end, not specific and "This slot has no pet to replace" or nil)
-    end
-    entries[#entries + 1] = Entry("Find Alternatives", nil, nil, slots)
-    entries[#entries + 1] = Entry("Edit Script", function()
-        return BattleBuddySaveTeamDialog.Open("save", { teamID = id, store = store, tab = "script" })
-    end)
-    entries[#entries + 1] = Entry("Delete Team", function()
-        Dialog(callbacks, "Delete Team", nil, Action(callbacks, function() return T.DeleteTeam(store, id, true) end),
-            "Delete " .. team.name .. "? This cannot be undone.", "Delete")
-    end)
-    entries[#entries + 1] = Entry("Cancel")
-    return entries
+    return {
+        callbacks.loadedTeamID == id and Entry("Unload", callbacks.unload)
+            or Entry("Load", function() return BattleBuddyLoadout.RequestLoad(id) end),
+        Entry("Edit", function() return BattleBuddySaveTeamDialog.Open("save", { teamID = id, store = store }) end),
+        TargetEntry(store, id, team, callbacks),
+        Entry("Move to group", nil, nil, destinations),
+        Entry("Export", nil, nil, {
+            Entry("To import again", function() Export(callbacks, "Export Team",
+                function(options) return X.ExportTeam(store, id, options) end, ExportWarning({ team })) end),
+            Entry("As readable text", function() Export(callbacks, "Plain Text",
+                function(options) return PlainText(team, options) end, "Readable text to share. It cannot be imported again.") end),
+        }),
+        Entry("Duplicate", Action(callbacks, function() return T.DuplicateTeam(store, id) end)),
+        DIVIDER,
+        Danger("Delete", function()
+            Dialog(callbacks, "Delete Team", nil, Action(callbacks, function() return T.DeleteTeam(store, id, true) end),
+                "Delete " .. team.name .. "? This cannot be undone.", "Delete")
+        end),
+    }
 end
 
-function M.GroupEntries(store, id, callbacks)
-    callbacks = callbacks or {}
-    local group = T.GetGroup(store, id)
-    if not group then return {} end
-    local protected = group.meta and "System groups cannot be changed" or nil
-    local edits = {}
-    for _, field in ipairs({ { "Name", "name" }, { "Color (RGB hex)", "color" }, { "Icon (file ID)", "icon" } }) do
+local function EditEntries(store, id, group, callbacks)
+    local entries = {}
+    for index, field in ipairs({ { "Name", "name" }, { "Color (RGB hex)", "color" }, { "Icon (file ID)", "icon" } }) do
         local label, key = field[1], field[2]
-        edits[#edits + 1] = Entry(label, function()
+        entries[index] = Entry(label, function()
             Dialog(callbacks, label, tostring(group[key] or ""), Action(callbacks, function(value)
                 if key == "icon" and value ~= "" then
                     value = tonumber(value)
@@ -494,69 +471,73 @@ function M.GroupEntries(store, id, callbacks)
             end))
         end)
     end
-    for _, sort in ipairs({ { "By Name", "alpha" }, { "By Wins", "wins" }, { "Custom Sort", "custom" } }) do
-        local mode = sort[2]
-        edits[#edits + 1] = Entry(sort[1], Action(callbacks, function() return T.EditGroup(store, id, { sortMode = mode }) end))
-    end
-    edits[#edits + 1] = Entry("Leveling Preferences", function()
-        BattleBuddyTeamDialogs.Preferences(store, id, callbacks.refresh)
-    end)
-    local tabs = 0
-    for _, other in ipairs(T.ListGroups(store)) do if other.showTab then tabs = tabs + 1 end end
-    local noTab = protected or not group.showTab and tabs >= 16 and "16 of 16 tabs are in use" or nil
-    local moves = {}
-    for index, destination in ipairs(T.ListGroups(store)) do
-        if not destination.meta then
-            local position = index
-            moves[#moves + 1] = Entry(destination.name, Action(callbacks, function() return T.MoveGroup(store, id, position) end))
+    return entries
+end
+
+--- System groups only offer what they allow.
+function M.GroupEntries(store, id, callbacks)
+    callbacks = callbacks or {}
+    local group = T.GetGroup(store, id)
+    if not group then return {} end
+    local entries = {}
+    local function Add(...) entries[#entries + 1] = Entry(...) end
+    if not group.meta then
+        local sorts, tabs = {}, 0
+        for index, sort in ipairs({ { "By name", "alpha" }, { "By wins", "wins" }, { "My order", "custom" } }) do
+            sorts[index] = Entry(sort[1], Action(callbacks, function() return T.EditGroup(store, id, { sortMode = sort[2] }) end))
         end
+        for _, other in ipairs(T.ListGroups(store)) do if other.showTab then tabs = tabs + 1 end end
+        Add("Edit", nil, nil, EditEntries(store, id, group, callbacks))
+        Add("Sort", nil, nil, sorts)
+        Add(group.showTab and "Hide side tab" or "Show as side tab", Action(callbacks, function()
+            return T.EditGroup(store, id, { showTab = not group.showTab })
+        end), not group.showTab and tabs >= 16 and "16 of 16 tabs are in use" or nil)
     end
-    return {
-        Entry("Create New Group", function() NewGroup(store, callbacks) end),
-        Entry("Edit Group", nil, protected, edits),
-        Entry("Move Group", nil, protected, moves),
-        Entry("Delete Group", function()
+    Add("Export", function() Export(callbacks, "Export Group",
+        function(options) return X.ExportGroup(store, id, options) end, ExportWarning(T.ListTeams(store, id))) end)
+    Add("Import into this group", function() M.Import(store, callbacks, id) end)
+    if group.meta and #group.teams == 0 then return entries end
+    entries[#entries + 1] = DIVIDER
+    if not group.meta then
+        entries[#entries + 1] = Danger("Delete group", function()
             Dialog(callbacks, "Delete Group", nil, Action(callbacks, function(_, deleteTeams)
                 return T.DeleteGroup(store, id, true, deleteTeams)
             end), "Delete this group? Teams move to Ungrouped unless you also choose to delete them.", "Delete", false)
-        end, group.meta and "System groups cannot be deleted" or nil),
-        Entry("Export Group", function() Export(callbacks, "Export Group", function(options) return X.ExportGroup(store, id, options) end, ExportWarning(T.ListTeams(store, id))) end),
-        Entry("Import Teams", function() M.Import(store, callbacks, id) end),
-        Entry("Delete Teams", function()
+        end)
+    end
+    if #group.teams > 0 then
+        entries[#entries + 1] = Danger("Delete its teams", function()
             Dialog(callbacks, "Delete Teams", nil, Action(callbacks, function()
                 for _, member in ipairs(T.ListTeams(store, id)) do T.DeleteTeam(store, member.teamID, true) end
                 return true
             end), "Delete all teams in " .. group.name .. "? This cannot be undone.", "Delete")
-        end, #group.teams == 0 and "This group has no teams" or nil),
-        Entry(group.showTab and "Hide Tab" or "Show Tab", Action(callbacks, function()
-            return T.EditGroup(store, id, { showTab = not group.showTab })
-        end), noTab),
-        Entry("Cancel"),
-    }
+        end)
+    end
+    return entries
 end
 
 function M.TeamsEntries(store, callbacks)
     callbacks = callbacks or {}
+    local open = false
+    for _, group in ipairs(T.ListGroups(store)) do open = open or group.isExpanded == true end
     return {
-        Entry("Create New Group", function() NewGroup(store, callbacks) end),
-        Entry("Team Herder", function() BattleBuddyTeamDialogs.Herder(store) end),
-        Entry("Import Teams", function() M.Import(store, callbacks) end),
-        Entry("Backup All Teams", function() Export(callbacks, "Backup All Teams", function(options) return X.ExportBackup(store, options) end, ExportWarning(T.ListTeams(store))) end),
-        Entry("Help", function()
-            Dialog(callbacks, "Teams", nil, function() return true end,
-                "Click a team to load it. Drag teams between groups or onto another team to reorder. Right-click teams and groups for more actions.", "Okay")
-        end),
-        Entry("Okay"),
+        Entry("Import teams", function() M.Import(store, callbacks) end),
+        Entry("New group", function() NewGroup(store, callbacks) end),
+        Entry("Move several teams", function() BattleBuddyTeamDialogs.Herder(store) end),
+        Entry("Back up all teams", function() Export(callbacks, "Backup All Teams",
+            function(options) return X.ExportBackup(store, options) end, ExportWarning(T.ListTeams(store))) end),
+        Entry(open and "Collapse all groups" or "Expand all groups", callbacks.toggleAll),
     }
 end
 
 local function Populate(root, entries)
     for _, entry in ipairs(entries) do
-        local button = root:CreateButton(entry.label, entry.action and function()
+        local button = not entry.divider and root:CreateButton(entry.danger and "|cffff5a4d" .. entry.label .. "|r" or entry.label, entry.action and function()
             entry.action()
             if entry.children then Menu.GetManager():CloseMenus() end
         end)
-        if entry.disabled then
+        if entry.divider then root:CreateDivider()
+        elseif entry.disabled then
             button:SetEnabled(false)
             button:SetTooltip(function(tooltip) tooltip:AddLine(entry.disabled) end)
         elseif entry.children then
@@ -588,8 +569,9 @@ function M.Group(owner, store, id, callbacks)
     end)
 end
 
-function M.Teams(owner, store, callbacks)
+--- Fills the menu of the Teams button.
+function M.Teams(root, store, callbacks)
     if Combat() then return end
     if dialogFrame then dialogFrame:Hide() end
-    return MenuUtil.CreateContextMenu(owner, function(_, root) Populate(root, M.TeamsEntries(store, callbacks)) end)
+    Populate(root, M.TeamsEntries(store, callbacks))
 end

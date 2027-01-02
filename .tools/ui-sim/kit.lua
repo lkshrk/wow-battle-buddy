@@ -108,7 +108,7 @@ function K.Button(root, text)
         if frame:IsObjectType("Button") then
             if frame.label and frame.GetText and frame:GetText() == text then return frame end
             for _, own in ipairs(OwnTexts(frame)) do
-                if own == text then return frame end
+                if own:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == text then return frame end
             end
         end
     end

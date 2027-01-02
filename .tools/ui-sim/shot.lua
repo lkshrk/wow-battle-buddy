@@ -96,13 +96,13 @@ end
 
 -- Pictures of dialogs that need the sample teams behind them.
 local Scenes = {
-    ["team-plain-text"] = function() Menu(Entries("Dragon breaker"), "Share", "Plain Text") end,
+    ["team-plain-text"] = function() Menu(Entries("Dragon breaker"), "Export", "As readable text") end,
     ["team-import"] = function()
-        Menu(BattleBuddyTeamMenus.TeamsEntries(BattleBuddyDB, {}), "Import Teams")
+        Menu(BattleBuddyTeamMenus.TeamsEntries(BattleBuddyDB, {}), "Import teams")
         TextDialog().load:Click()
     end,
     ["team-import-conflicts"] = function()
-        Menu(BattleBuddyTeamMenus.TeamsEntries(BattleBuddyDB, {}), "Import Teams")
+        Menu(BattleBuddyTeamMenus.TeamsEntries(BattleBuddyDB, {}), "Import teams")
         TextDialog().edit:SetText(BattleBuddyTeamStrings.ExportBackup(BattleBuddyDB))
         TextDialog().accept:Click()
     end,
@@ -176,6 +176,30 @@ Scenes["pet-chips"] = function()
     BattleBuddyPetList.SetFilter("strong", { [5] = true })
     BattleBuddyPetList.SetFilter("owned", true)
     BattleBuddyPetList.SetFilter("level", "max")
+end
+
+Scenes["pet-card-shift"] = function()
+    IsShiftKeyDown = function() return true end
+    for _, row in ipairs(K.Rows(BattleBuddyPetList.frame.scrollBox)) do
+        if row.pet.name == "Iron Starlette" then row:GetScript("OnEnter")(row) end
+    end
+    K.Pump(0.5)
+end
+
+Scenes["team-menu"] = function()
+    for _, team in ipairs(BattleBuddyTeams.ListTeams(BattleBuddyDB)) do
+        BattleBuddyTeams.AttachTarget(BattleBuddyDB, team.teamID, { npcID = 11, name = "Aki the Chosen" })
+    end
+    Groups(3)
+    K.TeamRow("Dragon breaker"):Click("RightButton")
+    K.Pump()
+end
+
+Scenes["queue-filled"] = function()
+    BattleBuddyWindow.SelectView("queue")
+    for _, name in ipairs({ "Cat", "Bombay Cat" }) do BattleBuddyQueuePanel.Add(K.Pet(name)) end
+    K.FillSlots("Bombay Cat")
+    BattleBuddyQueuePanel.Refresh()
 end
 
 Scenes["alternatives"] = function()

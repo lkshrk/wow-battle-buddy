@@ -7,7 +7,9 @@
 - The top of the window shows your target and the team you saved for it, ready to load with one click.
 - Every pet shows its breed, such as P/S, without another addon.
 - Search your pets by name, ability or stats, such as level=25 health>1400. The filters fold out, every active one can be removed on its own, and Reset clears them all.
-- Rest the mouse on a pet to see its stats, breed, source, whether it can be traded, strengths, weaknesses, all its abilities and the teams that use it.
+- Rest the mouse on a pet to see its stats, breed, source, whether it can be traded, strengths, weaknesses, all its abilities and the teams that use it. Hold Shift to read what the abilities do.
+- Every team in the list shows its note, its target and script, and its record against the game and against players. A right-click holds everything you can do with it.
+- Line up pets for leveling in the queue, change the order by dragging, and see how far each one is.
 - Organize saved teams in groups, and import or export them as Rematch team strings.
 - Targeting an enemy loads the team you saved for it. If your slots have unsaved changes, it asks first. Turn this off with /bb autoload off, or use /bb autoload prompt to be asked first.
 - Wins, losses and draws of every team are counted automatically, separately for battles against NPCs and players.

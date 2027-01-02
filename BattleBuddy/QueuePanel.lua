@@ -1,7 +1,8 @@
 BattleBuddyQueuePanel = {}
 
 local Panel = BattleBuddyQueuePanel
-local Queue, List, C = BattleBuddyQueue, BattleBuddyPetList, BattleBuddyCompatibility
+local Queue, List, C, Theme = BattleBuddyQueue, BattleBuddyPetList, BattleBuddyCompatibility, BattleBuddyTheme
+local HINT = "Drag a pet here to add it. Drag a row to change the order."
 local ROW_HEIGHT, CONFIRM_SECONDS = 38, 3
 local confirming, refreshing, droppedAt
 local added = {}
@@ -16,7 +17,10 @@ local function CursorPet()
 end
 
 local function Report(text)
-    if Panel.frame then Panel.frame.message:SetText(text or "") end
+    if Panel.frame then
+        Panel.frame.message:SetText(text or HINT)
+        Theme.Paint(Panel.frame.message, text and "hurt" or "muted")
+    end
     return text == nil
 end
 
@@ -32,66 +36,132 @@ local function Change(callback, ...)
     Panel.Refresh()
 end
 
-local function Drop()
-    local id = CursorPet()
-    if not id or Combat() or not Store() then return false end
-    droppedAt = GetTime()
-    if Queue.Contains(Store(), id) then return Report("This pet is already in the queue.") end
+--- Adds a pet, at the end unless a place is given.
+function Panel.Add(id, position)
+    if Combat() or not Store() then return false end
     local pets = Queue.ReadPets(Store(), id)
-    if not Queue.Add(Store(), pets, id) then return Report("This pet cannot be leveled.") end
+    if not Queue.Add(Store(), pets, id, position) then return Report("This pet cannot be leveled.") end
     if not Panel.settled then added[id] = true end
-    if ClearCursor then ClearCursor() end
     Report(nil)
     Panel.Refresh(pets)
     return true
 end
 
-StaticPopupDialogs["BATTLEBUDDY_QUEUE_REMOVE"] = {
-    text = "Remove %s from the leveling queue?",
-    button1 = YES,
-    button2 = NO,
-    OnAccept = function(_, petID) Change(Queue.Remove, petID) end,
-    timeout = 0,
-    whileDead = true,
-    hideOnEscape = true,
-}
+function Panel.Remove(id) Change(Queue.Remove, id) end
+
+local function Drop(position)
+    local id = CursorPet()
+    if not id or Combat() or not Store() then return false end
+    droppedAt = GetTime()
+    if Queue.Contains(Store(), id) then
+        if not position then return Report("This pet is already in the queue.") end
+        Change(Queue.Move, id, position)
+    elseif not Panel.Add(id, position) then return false end
+    if ClearCursor then ClearCursor() end
+    return true
+end
 
 local function RowMenu(row)
-    local id, name = row.petID, row.pet.name or "this pet"
+    local id = row.petID
     MenuUtil.CreateContextMenu(row, function(_, root)
-        root:CreateTitle(name)
-        root:CreateButton("Move To Top Of Queue", function() Change(Queue.MoveToTop, id) end)
-        root:CreateButton("Move To End Of Queue", function() Change(Queue.Move, id, math.huge) end)
+        root:CreateTitle(row.pet.name or "Unknown pet")
+        root:CreateButton("Move to the top", function() Change(Queue.MoveToTop, id) end)
+        root:CreateButton("Move to the end", function() Change(Queue.Move, id, math.huge) end)
         local label, allowed, reason = List.SummonState(id)
         local summon = root:CreateButton(label, function() List.Summon(id) end)
         summon:SetEnabled(allowed)
         if reason then summon:SetTooltip(function(tooltip) tooltip:AddLine(reason) end) end
-        root:CreateButton("Remove from Leveling Queue", function() StaticPopup_Show("BATTLEBUDDY_QUEUE_REMOVE", name, nil, id) end)
+        root:CreateButton("Remove from the queue", function() Panel.Remove(id) end)
     end)
+end
+
+local function Small(row, color, x, y, width, align)
+    local text = Theme.Text(row, "GameFontHighlightSmall", color, width, align)
+    text:SetPoint("TOPLEFT", x, y)
+    return text
+end
+
+local function CreateRow(row)
+    row.cardSide = "left"
+    row.fill = Theme.Fill(row, "row")
+    row.place = Theme.Text(row, "GameFontNormal", "muted", 22, "CENTER")
+    row.place:SetPoint("LEFT", 4, 0)
+    row.face = Theme.Icon(row, 32, 2)
+    row.face:SetPoint("LEFT", 30, 0)
+    row.name = Theme.Text(row, "GameFontNormal", nil, 166)
+    row.name:SetPoint("TOPLEFT", 70, -6)
+    row.family = row:CreateTexture(nil, "ARTWORK")
+    row.family:SetSize(13, 13)
+    row.family:SetPoint("TOPLEFT", 70, -21)
+    row.kind = Small(row, "muted", 87, -23, 150)
+    row.slot = Small(row, "good", 240, -13, 52)
+    row.level = Small(row, "text", 298, -7, 70)
+    row.percent = Small(row, "muted", 368, -7, 60, "RIGHT")
+    row.bar = CreateFrame("StatusBar", nil, row)
+    row.bar:SetSize(130, 7)
+    row.bar:SetPoint("TOPLEFT", 298, -23)
+    row.bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    row.bar:SetStatusBarColor(0.25, 0.5, 0.9)
+    Theme.Fill(row.bar, "window")
+    row.remove = CreateFrame("Button", nil, row)
+    row.remove:SetSize(20, 20)
+    row.remove:SetPoint("RIGHT", -6, 0)
+    row.remove.sign = row.remove:CreateTexture(nil, "ARTWORK")
+    row.remove.sign:SetSize(13, 13)
+    row.remove.sign:SetPoint("CENTER")
+    row.remove.sign:SetAtlas("common-search-clearbutton")
+    row.remove:SetScript("OnClick", function() if not Combat() then Panel.Remove(row.petID) end end)
+    Theme.Tooltip(row.remove, function() return "Remove from the queue" end)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:RegisterForDrag("LeftButton")
+    row:SetScript("OnEnter", function() Theme.Paint(row.fill, "hover") end)
+    row:SetScript("OnLeave", function() Theme.Paint(row.fill, "row") end)
+    row:SetScript("OnDragStart", function() if not Combat() then C.PickupPet(row.petID) end end)
+    row:SetScript("OnReceiveDrag", function() Drop(row.position) end)
+    row:SetScript("OnClick", function(_, button)
+        if Combat() or droppedAt == GetTime() then return end
+        if CursorPet() then
+            if button == "RightButton" then ClearCursor() else Drop(row.position) end
+        elseif button == "RightButton" then RowMenu(row) end
+    end)
+    BattleBuddyPetCard.Attach(row, function() return row.pet.speciesID and row.pet end)
+end
+
+local function SlotOf(petID)
+    for slot = 1, 3 do if BattleBuddyLoadout.Pet(slot).id == petID then return slot end end
 end
 
 function Panel.BindRow(row, data)
     if Combat() then return end
-    local fresh = not row.face
-    row.cardSide = "left"
-    List.BindRow(row, data.pet)
-    row.petID = data.petID
+    if not row.face then CreateRow(row) end
+    local pet, slot = data.pet, SlotOf(data.petID)
+    row.pet, row.petID, row.position = pet, data.petID, data.position
     row:SetAlpha(data.preferred and 1 or 0.65)
-    if not fresh then return end
-    local select = row:GetScript("OnClick")
-    row:SetScript("OnClick", function(self, button)
-        if Combat() or droppedAt == GetTime() then return end
-        if CursorPet() then
-            if button == "RightButton" then ClearCursor() else Drop() end
-        elseif button == "RightButton" then RowMenu(self)
-        else select(self, button) end
-    end)
-    row:SetScript("OnReceiveDrag", Drop)
+    Theme.Paint(row.fill, "row")
+    local quality = Theme.qualities[pet.quality]
+    local color = quality and quality[2] or "dim"
+    row.place:SetText(tostring(data.position))
+    row.face.texture:SetTexture(pet.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+    row.face.texture:SetDesaturated(pet.currentHealth == 0)
+    Theme.Paint(row.face.rim, color)
+    row.name:SetText(pet.name or "Unknown pet")
+    Theme.Paint(row.name, color)
+    row.family:SetTexture(Theme.FamilyIcon(pet.petType))
+    row.kind:SetText((quality and quality[1] .. " " or "") .. (Theme.families[pet.petType] or ""))
+    row.slot:SetText(slot and "In slot " .. slot or "")
+    row.level:SetText(pet.level and "Level " .. pet.level or "")
+    local share = pet.xp and pet.maxXP and pet.maxXP > 0 and math.min(pet.xp / pet.maxXP, 1) or nil
+    row.percent:SetText(share and math.floor(share * 100) .. "%" or "")
+    row.bar:SetShown(share ~= nil)
+    row.bar:SetMinMaxValues(0, 1)
+    row.bar:SetValue(share or 0)
+    BattleBuddyPetCard.Update(row, pet.speciesID and pet)
 end
 
 local function Rows(store, pets)
     local rows = Queue.List(store, pets, LoadedTeam())
-    for _, row in ipairs(rows) do
+    for index, row in ipairs(rows) do
+        row.position = index
         row.pet = row.pet and row.pet.source or { petID = row.petID, name = "Unavailable pet" }
     end
     return rows
@@ -123,7 +193,6 @@ function Panel.Refresh(pets)
     local absent = Queue.Absent(store, pets)
     if absent then Confirm(pets) elseif absent == false then Panel.settled = true end
     local rows = Rows(store, pets)
-    frame.count:SetText("Leveling Pets: |cffffffff" .. #rows .. "|r")
     frame.empty:SetShown(#rows == 0)
     frame.scrollBox:SetDataProvider(CreateDataProvider(rows), true)
 end
@@ -153,25 +222,17 @@ function Panel.Mount(parent)
     local frame = CreateFrame("Frame", nil, parent)
     Panel.frame = frame
     frame:SetAllPoints()
-    frame.top = CreateFrame("Frame", nil, frame, "InsetFrameTemplate")
-    frame.top:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    frame.top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-    frame.top:SetHeight(29)
-    frame.count = frame.top:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    frame.count:SetPoint("LEFT", frame.top, "LEFT", 8, 0)
-    frame.scrollBox = CreateFrame("Frame", nil, frame, "WowScrollBoxList")
-    frame.scrollBox:SetPoint("TOPLEFT", frame.top, "BOTTOMLEFT", 0, -2)
-    frame.scrollBox:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -18, 20)
-    frame.scrollBar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
-    frame.scrollBar:SetPoint("TOPLEFT", frame.scrollBox, "TOPRIGHT", 3, 0)
-    frame.scrollBar:SetPoint("BOTTOMLEFT", frame.scrollBox, "BOTTOMRIGHT", 3, 0)
-    local view = CreateScrollBoxListLinearView()
+    frame.about = Theme.Text(frame, "GameFontHighlightSmall", "muted", 460)
+    frame.about:SetPoint("TOPLEFT", 8, -4)
+    frame.about:SetText("The first pet that fits fills a leveling slot. It leaves the queue at level 25.")
+    local view = CreateScrollBoxListLinearView(0, 0, 0, 0, 1)
     view:SetElementInitializer("Button", Panel.BindRow)
     view:SetElementExtent(ROW_HEIGHT)
-    ScrollUtil.InitScrollBoxListWithScrollBar(frame.scrollBox, frame.scrollBar, view)
+    frame.scrollBox, frame.scrollBar = Theme.ScrollList(frame, view)
+    frame.scrollBox:SetPoint("TOPLEFT", 4, -22)
+    frame.scrollBox:SetPoint("BOTTOMRIGHT", -7, 22)
     frame.scrollBox:EnableMouse(true)
-    table.insert(List.selectionBoxes, frame.scrollBox)
-    frame.scrollBox:SetScript("OnReceiveDrag", Drop)
+    frame.scrollBox:SetScript("OnReceiveDrag", function() Drop() end)
     frame.scrollBox:SetScript("OnMouseUp", function(_, button)
         if button == "RightButton" and CursorPet() then ClearCursor() else Drop() end
     end)
@@ -179,14 +240,12 @@ function Panel.Mount(parent)
     frame.drop:SetAllPoints(frame.scrollBox)
     frame.drop:SetColorTexture(1, 0.82, 0, 0.12)
     frame.drop:Hide()
-    frame.empty = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    frame.empty = Theme.Text(frame, "GameFontHighlight", "muted", 260, "CENTER")
     frame.empty:SetPoint("CENTER", frame.scrollBox, "CENTER", 0, 16)
-    frame.empty:SetWidth(200)
-    frame.empty:SetTextColor(0.75, 0.75, 0.75)
-    frame.empty:SetText("Drag pets below level 25 here to line them up for leveling.\n\nA pet leaves the queue when it reaches level 25.")
-    frame.message = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    frame.message:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 4, 4)
-    frame.message:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -20, 4)
+    frame.empty:SetWordWrap(true)
+    frame.empty:SetText("The queue is empty.\n\nRight-click a pet below level 25 and choose Add to Queue.")
+    frame.message = Theme.Text(frame, "GameFontHighlightSmall", "muted", 460, "CENTER")
+    frame.message:SetPoint("BOTTOM", 0, 5)
     frame:SetScript("OnShow", function() Panel.Refresh() end)
     Panel.SelectView(BattleBuddyWindow.view)
 end

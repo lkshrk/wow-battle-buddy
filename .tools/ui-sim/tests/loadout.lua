@@ -232,7 +232,7 @@ K.Test("right-clicking the team's name opens its menu", function()
     BattleBuddyTeamsPanel.Load(team.teamID)
     frame.stage.title:Click("RightButton")
     K.Pump()
-    K.Choose("Unload Team")
+    K.Choose("Unload")
     K.Sees(frame.stage, "No team loaded", "the stage")
 end)
 

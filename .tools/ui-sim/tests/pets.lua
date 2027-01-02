@@ -699,3 +699,25 @@ K.Test("the buttons beside the target and the loaded team line up", function()
         K.Equal(math.floor(pair[1]:GetHeight() + 0.5), math.floor(pair[2]:GetHeight() + 0.5), "the height")
     end
 end)
+
+K.Test("Shift adds what the abilities do to the card", function()
+    Open()
+    local held = false
+    K.Stub(_G, "IsShiftKeyDown", function() return held end)
+    local card = Hover(Row("Iron Starlette"))
+    local width = card:GetWidth()
+    K.Sees(card, "Hold Shift", "the card")
+    K.True(not K.Texts(card):find("Rams the target", 1, true), "the small card explains abilities")
+    held = true
+    A_Admin.FireEvent("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+    K.Sees(card, "50% Hit Chance. Rams the target", "the card with Shift")
+    K.True(not K.Texts(card):find("100%% Hit Chance"), "the card says that abilities always hit")
+    local shelf = BattleBuddyWindow.frame.shelf
+    K.True(card:GetRight() <= shelf:GetRight() + 1 and card:GetBottom() >= shelf:GetBottom() - 1, "the card leaves the shelf")
+    for _, cell in ipairs(card.abilities) do
+        K.True(cell.text:GetBottom() >= cell:GetBottom() - 1, cell.name:GetText() .. "'s text leaves its box")
+    end
+    held = false
+    A_Admin.FireEvent("MODIFIER_STATE_CHANGED", "LSHIFT", 0)
+    K.Equal(width, card:GetWidth(), "the width without Shift")
+end)

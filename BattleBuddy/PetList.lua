@@ -76,6 +76,12 @@ local function PetMenu(row)
             BattleBuddyWindow.SelectView("teams")
             BattleBuddyTeamsPanel.Search(used and id or pet.speciesName or name)
         end)
+        if owned and pet.level and pet.level < 25 and pet.canBattle and type(BattleBuddyDB) == "table" then
+            local queued = BattleBuddyQueue.Contains(BattleBuddyDB, id)
+            MenuButton(root, queued and "Remove from Queue" or "Add to Queue", nil, function()
+                if queued then BattleBuddyQueuePanel.Remove(id) else BattleBuddyQueuePanel.Add(id) end
+            end)
+        end
         if not owned or Journal("PetNeedsFanfare", id) ~= false or Journal("PetIsRevoked", id) ~= false
             or Journal("PetIsLockedForConvert", id) ~= false then return end
         local locked = Journal("IsJournalUnlocked") ~= true and "The pet journal is locked." or nil

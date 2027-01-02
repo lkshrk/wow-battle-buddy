@@ -55,7 +55,7 @@ Shift-drag moves the bar; Ctrl-wheel changes its scale by 1%, bounded to 50–20
 
 ## Battle panel
 
-The compact dark battle panel keeps Blizzard’s ability, swap, trap, Pass and single-confirmation Forfeit controls. Autobattle advances the loaded team’s script once per click or fresh key press; its default battle-only key is **A**. Hold repeats never advance it. Missing scripts and reloads during battle disable Autobattle with a visible reason; manual controls remain available, and script execution resumes at the next battle start.
+The compact dark battle panel keeps Blizzard’s ability, swap, trap, Pass and single-confirmation Forfeit controls. Autobattle advances the loaded team’s script once per click or fresh key press, against NPCs and players; against a player it does nothing while the opponent is still choosing; its default battle-only key is **A**. Hold repeats never advance it. Missing scripts and reloads during battle disable Autobattle with a visible reason; manual controls remain available, and script execution resumes at the next battle start.
 
 Use **+** to capture a keyboard binding (Escape cancels), or right-click **+** to clear it. Blizzard’s Key Bindings also lists Autobattle, Pass and three swap bindings. Captured keys override their normal actions only during battle; binding changes wait out combat lockdown. Shift-drag moves the panel; Ctrl-wheel scales it by 1%, within 50–200%, with placement and scale saved. XP, PvP time and effectiveness hints use readable public facts; unknown numbers remain blank. Battle Data shows a small current-facts view. `/bb dev on`, then `/bb dev shots`, includes the `battle-panel` stub preview.
 

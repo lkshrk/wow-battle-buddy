@@ -86,41 +86,6 @@ K.Test("a shots run steps through every view and puts them away", function()
     end
 end)
 
-K.Test("the Pet Journal panel lists encounters while the window is off", function()
-    local window = K.Open()
-    K.Later(function()
-        if BattleBuddyWindow.toggle:IsVisible() and not BattleBuddyWindow.toggle:GetChecked() then
-            BattleBuddyWindow.toggle:Click()
-        end
-    end)
-    window.cog:Click()
-    BattleBuddySettingsWindow.frame.journal:Click()
-    SlashCmdList.BATTLEBUDDY("")
-    K.Pump()
-    local surface = BattleBuddyPetJournalSurface
-    local panel = surface.frame
-    K.True(panel:IsVisible(), "the panel is not shown")
-    K.Equal(PetJournal, panel:GetParent(), "the panel's parent")
-    K.Sees(panel, "Encounter content", "the panel")
-    local first = surface.rows[1]
-    K.True(first:IsShown() and first.encounterID, "no encounter is listed")
-    local label = first.label:GetText()
-    first:Click()
-    K.Pump()
-    K.Sees(panel, label .. "\n", "the panel's detail text")
-    K.Type(surface.search, "no such encounter")
-    K.True(not first:IsShown(), "the search left rows")
-    K.Type(surface.search, "")
-    K.True(first:IsShown(), "clearing the search brought nothing back")
-    for _, expected in ipairs({ "Available", "Supported", "All" }) do
-        surface.filterButton:Click()
-        K.Equal(expected, surface.filterButton:GetText(), "the filter")
-    end
-    panel:Hide()
-    surface.opener:Click()
-    K.True(panel:IsShown(), "the button did not reopen the panel")
-end)
-
 K.Test("the battle panel preview has Autobattle and binding off and opens its battle data", function()
     K.Later(BattleBuddyBattlePanel.HidePreview)
     K.True(BattleBuddyBattlePanel.ShowPreview(), "the preview did not open")

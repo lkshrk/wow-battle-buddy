@@ -3,24 +3,17 @@ local secret = setmetatable({}, { __tostring = function() error("secret string")
 issecretvalue = function(value) return rawequal(value, secret) end
 canaccessvalue = function() return true end
 dofile(root .. "/BattleBuddy/Compatibility.lua")
-dofile(root .. "/BattleBuddy/EncounterCatalog.lua")
 dofile(root .. "/BattleBuddy/Store.lua")
 dofile(root .. "/BattleBuddy/Teams.lua")
 dofile(root .. "/BattleBuddy/TargetDetection.lua")
 
-local function record(id, npc, name, hints)
-    return { encounterID = "shipped." .. id, origin = "shipped", recordRevision = 1,
-        selectors = {{ npcID = npc }}, display = { fallbackLabel = name, aliases = { "Shared" } },
-        content = { gossipHints = hints, enemyPets = {{ speciesID = npc + 1000 }} },
-        support = { state = "unverified" } }
+BattleBuddyDB = assert(BattleBuddyTeams.Initialize(nil))
+for index, target in ipairs({ { 101, "Alpha" }, { 102, "Beta" }, { 103, "Gamma" }, { 104, "Delta" }, { 105, "Shared" }, { 106, "Shared" } }) do
+    assert(BattleBuddyTeams.CreateTeam(BattleBuddyDB, { name = "Known " .. index, targets = { { npcID = target[1], name = target[2] } } }))
 end
-local catalog = BattleBuddyEncounterCatalog.BuildView({ schemaVersion = 1, catalogRevision = 1,
-    records = {record("first", 101, "Alpha", {"Copper console"}), record("second", 102, "Beta"),
-        record("third", 103, "Gamma"), record("fourth", 104, "Delta")} })
-local guid, name, species, gossip = "Creature-0-1-2-3-101-123", "Beta", nil, nil
+local guid, name, gossip = "Creature-0-1-2-3-101-123", "Beta", nil
 UnitGUID = function() return guid end
 UnitName = function() return name end
-UnitBattlePetSpeciesID = function() return species end
 GetLocale = function() return "enUS" end
 C_GossipInfo = { GetText = function() return gossip end, GetOptions = function() return {} end }
 local calls = 0
@@ -32,9 +25,9 @@ CreateFrame = function()
         SetScript = function(_, script, fn) assert(script == "OnEvent"); handler = fn end }
 end
 local detection = BattleBuddyTargetDetection
-detection.Start(catalog)
+detection.Start()
 assert(detection.Refresh().npcID == 101)
-guid, name, gossip = secret, secret, "Copper console"
+guid, name, gossip = secret, secret, "Speak with Alpha."
 handler(nil, "GOSSIP_SHOW")
 assert(detection.GetCurrent().npcID == 101)
 gossip, name = nil, "Beta!"
@@ -45,17 +38,16 @@ name = "Unknown"
 assert(detection.Refresh().key == "name:unknown")
 guid, name = "Creature-0-1-2-3-999-123", "Alpha"
 assert(detection.Refresh().key == 999)
-guid, name, species = secret, secret, 1102
-assert(detection.Refresh().npcID == 102)
-species, C_GossipInfo, C_Scenario = secret, nil, nil
+guid, name = secret, secret
+C_GossipInfo, C_Scenario = nil, nil
 assert(detection.Refresh().state == "unresolved")
 assert(events.PLAYER_TARGET_CHANGED and events.GOSSIP_SHOW and events.NAME_PLATE_UNIT_ADDED)
 assert(calls == 0)
 
 UnitIsUnit = function() return false end
-guid, name, species = secret, "Unknown", nil
+guid, name = secret, "Unknown"
 UnitName = function() return name end
-C_GossipInfo = { GetText = function() return "Copper console" end }
+C_GossipInfo = { GetText = function() return "Speak with Alpha." end }
 handler(nil, "GOSSIP_SHOW")
 assert(detection.GetCurrent().npcID == 101)
 assert(detection.Refresh("mouseover").key == "name:unknown", "gossip belongs only to its NPC")
@@ -135,9 +127,9 @@ assert(detection.GetCurrent().npcID == 101)
 handler(nil, "NAME_PLATE_UNIT_ADDED", secret)
 assert(detection.GetCurrent().npcID == 101)
 local copy = detection.GetCurrent()
-copy.encounter.display.fallbackLabel = "changed"
-assert(detection.GetCurrent().encounter.display.fallbackLabel == "Alpha")
-C_GossipInfo = { GetText = function() return "Copper console" end }
+copy.name, copy.candidateIDs[1] = "changed", 1
+assert(detection.GetCurrent().name == "Alpha" and #detection.GetCurrent().candidateIDs == 0)
+C_GossipInfo = { GetText = function() return "Speak with Alpha." end }
 handler(nil, "GOSSIP_SHOW")
 assert(detection.GetCurrent().npcID == 101)
 handler(nil, "GOSSIP_CLOSED")
@@ -162,8 +154,7 @@ guid, name = secret, "my opponent!"
 assert(detection.Refresh().key == 901)
 assert(detection.TeamsForCurrent(store)[1].script == "ability(1)")
 name = "Beta"
-assert(detection.Refresh().key == 102)
-assert(detection.Current().encounterID == "shipped.second")
+assert(detection.Refresh().key == "name:beta")
 assert(#detection.TeamsForCurrent(store) == 0)
 name = "Uncatalogued"
 assert(detection.Refresh().key == "name:uncatalogued")
@@ -194,7 +185,7 @@ assert(detection.Refresh().ambiguous and detection.Current().key == nil)
 assert(#detection.TeamsForCurrent(store) == 0)
 assert(teams.AttachTarget(store, other.teamID, { npcID = 903, name = "Beta" }))
 name = "Beta"
-assert(detection.Refresh().key == 903, "saved names precede the catalogue")
+assert(detection.Refresh().key == 903, "a saved name gives the target its ID")
 name = secret
 TargetFrame = font("My Opponent")
 assert(detection.Refresh().ambiguous)

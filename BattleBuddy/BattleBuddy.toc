@@ -27,11 +27,7 @@ Script/Evaluate.lua
 Script/Share.lua
 Script/Runtime.lua
 WorkflowState.lua
-EncounterCatalog.lua
-EncounterContent.lua
 TargetDetection.lua
-EncounterBrowser.lua
-PetJournalSurface.lua
 Loadout.lua
 PetQuery.lua
 PetCard.lua

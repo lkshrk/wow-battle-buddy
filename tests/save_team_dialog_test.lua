@@ -52,7 +52,7 @@ hooksecurefunc = function(object, key, callback)
         return result, reason
     end
 end
-for _, file in ipairs({ "Store", "Teams", "Compatibility", "EncounterContent", "Script/Parser", "Script/Share", "Theme", "Alternatives", "SaveTeamDialog", "EditWindow" }) do
+for _, file in ipairs({ "Store", "Teams", "Compatibility", "Script/Parser", "Script/Share", "Theme", "Alternatives", "SaveTeamDialog", "EditWindow" }) do
     dofile(root .. "/BattleBuddy/" .. file .. ".lua")
 end
 local D, T = BattleBuddySaveTeamDialog, BattleBuddyTeams
@@ -162,9 +162,11 @@ assert(not D.frame:IsShown()); eq(T.GetTeam(store, second).name, "Kept")
 assert(T.EditTeam(store, second, {name = "renamed"}))
 open(); D.AddTarget({npcID = 456, name = "Other"}); D.AddTarget({npcID = 456}); eq(#D.draft.targets, 2)
 eq(D.draft.targets[2], 456); D.RemoveTarget(1); eq(D.draft.targets[1], 456)
+local hunted = assert(T.CreateTeam(store, {name = "Hunter", targets = {{npcID = 79179, name = "Squirt"}}}))
 local squirt
-for _, choice in ipairs(D.TargetChoices()) do if choice.name:find("Squirt", 1, true) then squirt = choice end end
-D.AddTarget(squirt.target); eq(D.draft.targets[#D.draft.targets], 79179)
+for _, choice in ipairs(D.TargetChoices()) do if choice.name == "Squirt" then squirt = choice end end
+eq(squirt.group, "Targets of your teams"); D.AddTarget(squirt.target); eq(D.draft.targets[#D.draft.targets], 79179)
+T.DeleteTeam(store, hunted.teamID, true)
 D.Close(); target = {name = "Unknown"}; open(); eq(D.draft.targets[1], "name:unknown")
 D.Close(); target = {npcID = secret, name = secret}; open(); eq(#D.draft.targets, 0)
 D.Close(); D.RegisterDev(); assert(views["save-team-dialog"]); views["save-team-dialog"](); assert(D.frame:IsShown())

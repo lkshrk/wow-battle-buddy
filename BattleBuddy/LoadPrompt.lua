@@ -66,15 +66,10 @@ local function Build()
     sign:SetSize(22, 22)
     sign:SetPoint("TOPLEFT", 18, -38)
     sign:SetTexture("Interface\\MINIMAP\\TRACKING\\Target")
-    frame.target = Theme.Text(frame, "GameFontNormalLarge", "accent", 220)
+    frame.target = Theme.Text(frame, "GameFontNormalLarge", "accent", 350)
     frame.target:SetPoint("TOPLEFT", 48, -34)
-    frame.detail = Theme.Text(frame, "GameFontHighlightSmall", "muted", 226)
+    frame.detail = Theme.Text(frame, "GameFontHighlightSmall", "muted", 350)
     frame.detail:SetPoint("TOPLEFT", 48, -54)
-    frame.enemies = {}
-    for index = 1, 3 do
-        frame.enemies[index] = BattleBuddyTopStrip.EnemyIcon(frame, 32)
-        frame.enemies[index]:SetPoint("TOPLEFT", 280 + (index - 1) * 42, -35)
-    end
     frame.rows = {}
     for index = 1, VISIBLE do frame.rows[index] = Row(index) end
     frame:EnableMouseWheel(true)
@@ -109,7 +104,6 @@ function Prompt.Show(prompt)
         or count == 1 and "You have a team for this target"
         or "You have " .. count .. " teams for this target" .. (count > VISIBLE and ", scroll for more" or ""))
     Theme.Paint(frame.detail, prompt.unsaved and "hurt" or "muted")
-    BattleBuddyTopStrip.PaintEnemies(frame.enemies, prompt.target)
     for index, row in ipairs(frame.rows) do BindRow(row, prompt.teams[frame.offset + index], frame.offset + index) end
     frame:Show()
 end

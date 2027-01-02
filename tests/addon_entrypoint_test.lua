@@ -12,29 +12,12 @@ EventUtil = {
         loadCallback = callback
     end,
 }
-local openCalls = 0
-BattleBuddyPetJournalSurface = {
-    Open = function()
-        openCalls = openCalls + 1
-        return false
-    end,
-}
 local loadCalls = 0
 BattleBuddyPersistence = { Load = function() loadCalls = loadCalls + 1 end }
 BattleBuddyDB = { encounterOverrides = { { targetEncounterID = "shipped.example" } },
     settingOverrides = { onTarget = "window", battleInfo = false } }
-local capturedCatalogInput
-BattleBuddyEncounterContent = { BuildCatalogInput = function() return { schemaVersion = 1, catalogRevision = 1, records = {} } end }
-BattleBuddyEncounterCatalog = {
-    BuildView = function(input)
-        capturedCatalogInput = input
-        return { state = "ready", records = {}, recordsByID = {} }
-    end,
-    BuildBrowserInput = function() return {} end,
-}
-BattleBuddyPetJournalSurface.SetEncounterBrowserInput = function() end
-local detectionCatalog
-BattleBuddyTargetDetection = { Start = function(catalog) detectionCatalog = catalog end }
+local started = 0
+BattleBuddyTargetDetection = { Start = function() started = started + 1 end }
 
 local settingsOpenID
 local registeredSettings, targetOptions = {}, nil
@@ -67,8 +50,7 @@ dofile(sourceRoot .. "/BattleBuddy/Config.lua")
 dofile(sourceRoot .. "/BattleBuddy/BattleBuddy.lua")
 loadCallback("BattleBuddy")
 AssertEqual(loadCalls, 1)
-AssertEqual(capturedCatalogInput.overrides, BattleBuddyDB.encounterOverrides)
-AssertEqual(detectionCatalog, BattleBuddyEncounterCatalog.Current)
+AssertEqual(started, 1)
 local offered = {}
 for index, setting in ipairs(registeredSettings) do
     offered[index] = setting.key
@@ -82,7 +64,6 @@ AssertEqual(#targetOptions, 3)
 for index, value in ipairs({ "autoload", "prompt", "none" }) do AssertEqual(targetOptions[index].value, value) end
 
 SlashCmdList.BATTLEBUDDY("")
-AssertEqual(openCalls, 1)
 AssertEqual(settingsOpenID, "101")
 
 settingsOpenID = nil
@@ -91,8 +72,15 @@ AssertEqual(settingsOpenID, "101")
 
 settingsOpenID = nil
 SlashCmdList.BATTLEBUDDY(nil)
-AssertEqual(openCalls, 2)
 AssertEqual(settingsOpenID, "101")
+
+local tab
+settingsOpenID, COLLECTIONS_JOURNAL_TAB_INDEX_PETS = nil, 2
+SetCollectionsJournalShown = function(shown, index) tab = shown and index end
+SlashCmdList.BATTLEBUDDY("")
+AssertEqual(tab, 2)
+AssertEqual(settingsOpenID, nil)
+SetCollectionsJournalShown = nil
 
 local cancelled, printed, chat = 0, {}, print
 BattleBuddyAutoLoad = { Cancel = function() cancelled = cancelled + 1 end }
@@ -112,7 +100,6 @@ Say("AutoLoad  Prompt", "prompt", "asks")
 Say("autoload on", "autoload", "loads its team")
 AssertEqual(BattleBuddyDB.settingOverrides.onTarget, nil)
 Say("autoload maybe", "autoload", "/bb autoload on, off or prompt")
-AssertEqual(openCalls, 2)
 printed = {}
 SlashCmdList.BATTLEBUDDY("help")
 assert(table.concat(printed, "\n"):find("/bb autoload", 1, true))

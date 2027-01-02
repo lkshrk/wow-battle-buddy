@@ -16,7 +16,6 @@ dofile(root .. "/BattleBuddy/Config.lua")
 dofile(root .. "/BattleBuddy/Store.lua")
 dofile(root .. "/BattleBuddy/Teams.lua")
 dofile(root .. "/BattleBuddy/TeamStrings.lua")
-dofile(root .. "/BattleBuddy/EncounterCatalog.lua")
 dofile(root .. "/BattleBuddy/TargetDetection.lua")
 UIParent = CreateFrame("Frame")
 local combat, battle, pvp, dead = false, false, false, false
@@ -33,7 +32,7 @@ UnitGUID = function(unit)
     return id and ("Creature-0-1-2-3-" .. id .. "-123")
 end
 UnitName = function(unit) return units[unit] == secret and secret or units[unit] and ("NPC " .. units[unit]) end
-local loads, opens, loaded = {}, 0
+local loads, loaded = {}, nil
 BattleBuddyScript = { SetLoadedTeam = function(_, id) loaded = id; return true end }
 local unsaved = false
 BattleBuddyLoadout = { HasChanges = function() return unsaved end }
@@ -43,7 +42,6 @@ BattleBuddyTeamsPanel = { Load = function(id)
     BattleBuddyScript.SetLoadedTeam(BattleBuddyDB, id)
     return true
 end, Refresh = function() end }
-BattleBuddyPetJournalSurface = { Open = function() opens = opens + 1; return true end }
 BattleBuddyWindow = { IsActive = function() return false end }
 local dev = {}
 BattleBuddyDev = { RegisterView = function(name, show, hide) dev[name] = { show, hide } end }
@@ -60,7 +58,7 @@ CreateFrame = function(...)
     detectionFrame = createFrame(...)
     return detectionFrame
 end
-BattleBuddyTargetDetection.Start(BattleBuddyEncounterCatalog.BuildView({ schemaVersion = 1, catalogRevision = 1, records = {} }))
+BattleBuddyTargetDetection.Start()
 CreateFrame = createFrame
 BattleBuddyLoadPrompt = { Show = function() end, Hide = function() end }
 dofile(root .. "/BattleBuddy/AutoLoad.lua")
@@ -72,12 +70,12 @@ local function reset()
     A.OnObservation()
     BattleBuddyScript.SetLoadedTeam(nil, nil)
     BattleBuddyDB.settingOverrides = {}
-    loads, opens, combat, battle = {}, 0, false, false
+    loads, combat, battle = {}, false, false
 end
 assert(BattleBuddyConfig.GetSetting("onTarget") == "autoload")
 units.target = 101
 Frames.Fire(detectionFrame, "OnEvent", "PLAYER_TARGET_CHANGED")
-assert(#loads == 1 and loaded == first.teamID and not A.prompt and opens == 0)
+assert(#loads == 1 and loaded == first.teamID and not A.prompt)
 reset()
 unsaved = true
 units.target = 101

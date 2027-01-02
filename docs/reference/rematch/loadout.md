@@ -254,7 +254,7 @@ Mini cards retain icon/border/favourite/level/status, pet-card click/hover, drag
 
 - The team strip has a script button in place of the Notes button; notes are in the team menu.
 - Right-clicking the team name opens the regular Team menu with Unload Team. Its Share entries export the saved team, not the slotted pets.
-- Enemy pets come only from `EncounterContent.lua`. Other targets show none, and a level is shown only when known.
+- Enemy pets are not shown, because the addon has no list of enemies.
 - A slot's right-click menu has only Find Alternatives so far. It needs a loaded saved team, because the replacement is saved there.
 - Random and Edit Target are missing until the Targets panel exists.
 - The ally pager is two stacked 20×20 arrows, because 24×24 ones would overlap the medium Load button.

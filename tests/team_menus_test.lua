@@ -53,7 +53,7 @@ for _, label in ipairs({ "New group", "Move several teams", "Import teams", "Bac
 do
     local calls, shown = {}, nil
     BattleBuddyTopStrip = { SetTarget = function(value) shown = value end }
-    BattleBuddyEncounterContent = { Records = { { selectors = { { npcID = 55 } }, display = { fallbackLabel = "Known Trainer" } } } }
+    BattleBuddyCompatibility.CreatureName = function(id) return id == 55 and "Known Trainer" or nil end
     BattleBuddyTeamDialogs = {}
     for _, name in ipairs({ "Herder", "Preferences", "EditTarget" }) do
         BattleBuddyTeamDialogs[name] = function(...) calls[name] = { ... } end

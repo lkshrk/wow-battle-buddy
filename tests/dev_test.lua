@@ -106,8 +106,8 @@ local function InstallSlash(s)
     InCombatLockdown = s.options.inCombat
     EventUtil = { ContinueOnAddOnLoaded = function(_, fn) fn() end }
     BattleBuddyPersistence = { Load = function() end }
-    BattleBuddyEncounterContent = nil
-    BattleBuddyPetJournalSurface = { Open = function() s.opened = true; return false end }
+    BattleBuddyTargetDetection = { Start = function() end }
+    SetCollectionsJournalShown = function() s.opened = true end
     Settings = {
         RegisterVerticalLayoutCategory = function() return { GetID = function() return 1 end } end,
         RegisterAddOnCategory = noop,
@@ -152,7 +152,7 @@ for _, capture in ipairs({ false, function() error("unavailable") end }) do
     AssertEqual(BattleBuddyDB.settingOverrides.devTools, nil)
     SlashCmdList.BATTLEBUDDY("")
     AssertEqual(state.opened, true)
-    AssertEqual(state.settings, true)
+    AssertEqual(state.settings, nil)
     state.settings = false
     SlashCmdList.BATTLEBUDDY("config")
     AssertEqual(state.settings, true)

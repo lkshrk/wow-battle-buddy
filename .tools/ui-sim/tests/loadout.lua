@@ -182,18 +182,11 @@ K.Test("one click loads the preferred team for the target", function()
     local target = { { npcID = 79179, name = "Squirt" } }
     K.Team("First", { "Mechanical Squirrel" }, { targets = target })
     K.Team("Second", { "Clockwork Gnome" }, { targets = target })
-    local lookup = C_PetJournal.GetPetInfoBySpeciesID
-    K.Stub(C_PetJournal, "GetPetInfoBySpeciesID", function(id)
-        if id >= 1400 and id <= 1402 then return "Enemy " .. id, 132599, 2 end
-        return lookup(id)
-    end)
     Aim(79179, "Squirt")
-    K.True(strip.enemies[3]:IsVisible(), "the enemy pets are hidden")
-    K.True(strip.enemies[3].badge:IsShown(), "the enemy's family is hidden")
     K.Sees(strip, "Team for this target", "the strip")
     K.True(strip.pets[1]:IsVisible(), "the team's pets are hidden")
     K.Equal("Mechanical Squirrel", strip.pets[1].petName, "the team's first pet")
-    K.True(strip.enemies[3]:GetRight() < strip.arrow:GetLeft() and strip.arrow:GetRight() < strip.pets[1]:GetLeft(),
+    K.True(strip.name:GetRight() < strip.arrow:GetLeft() and strip.arrow:GetRight() < strip.pets[1]:GetLeft(),
         "the arrow is not between the target and its team")
     K.Later(function() GameTooltip:Hide() end)
     strip.more:GetScript("OnEnter")(strip.more)

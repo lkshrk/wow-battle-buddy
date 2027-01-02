@@ -484,36 +484,28 @@ function Dialog.Open(mode, opts)
     return Dialog.frame
 end
 
---- Enemies to choose from: seen lately, known to the addon, or used by other teams.
+--- Enemies to choose from: seen lately, or used by other teams.
 function Dialog.TargetChoices()
-    local result, seen = {}, {}
+    local result, seen, names = {}, {}, {}
+    local teams = Teams.ListTeams(Dialog.store)
+    for _, team in ipairs(teams) do
+        for id, name in pairs(team.targetNames or {}) do names[id] = names[id] or name end
+    end
     local function Add(value, group)
         local id, name = Target(value)
         if id and not seen[id] then
             seen[id] = true; result[#result + 1] = { name = name, group = group, target = { npcID = type(id) == "number" and id or nil, name = name } }
         end
     end
-    local known = {}
-    for _, record in ipairs(BattleBuddyEncounterContent and BattleBuddyEncounterContent.Records or {}) do
-        for _, selector in ipairs(record.selectors) do known[selector.npcID] = record end
-    end
     if BattleBuddyTargetDetection then
-        Add(BattleBuddyTargetDetection.Current(), "Recent Targets")
+        Add(BattleBuddyTargetDetection.Current(), "Recent targets")
         for _, id in ipairs(BattleBuddyTargetDetection.GetRecent()) do
-            local record = known[id]
-            Add({npcID = id, name = record and record.display.fallbackLabel}, "Recent Targets")
+            Add({npcID = id, name = Compatibility.CreatureName(id) or names[id]}, "Recent targets")
         end
     end
-    seen = {}
-    for _, record in ipairs(BattleBuddyEncounterContent and BattleBuddyEncounterContent.Records or {}) do
-        for _, selector in ipairs(record.selectors) do
-            Add({npcID = selector.npcID, name = record.display.fallbackLabel}, record.content.zone or "Known Targets")
-        end
-    end
-    for _, team in ipairs(Teams.ListTeams(Dialog.store)) do
+    for _, team in ipairs(teams) do
         for _, id in ipairs(team.targets or {}) do
-            Add({npcID = type(id) == "number" and id or nil, name = (team.targetNames or {})[id]
-                or (type(id) == "string" and id:sub(6))}, "Saved Targets")
+            Add({npcID = type(id) == "number" and id or nil, name = Teams.TargetName(team, id)}, "Targets of your teams")
         end
     end
     return result

@@ -1,12 +1,9 @@
 local addonName = ...
 
 local function OpenPetJournal()
-    local opened = BattleBuddyPetJournalSurface.Open()
-    if opened then
-        return true
-    end
-
-    return false
+    if type(SetCollectionsJournalShown) ~= "function" then return false end
+    SetCollectionsJournalShown(true, COLLECTIONS_JOURNAL_TAB_INDEX_PETS)
+    return true
 end
 
 local function OpenSettings(category)
@@ -111,20 +108,7 @@ local function Initialize()
     end
     RegisterSettings()
 
-    if type(BattleBuddyEncounterContent) ~= "table" or type(BattleBuddyEncounterCatalog) ~= "table" then
-        return
-    end
-
-    local catalogInput = BattleBuddyEncounterContent.BuildCatalogInput()
-    catalogInput.overrides = BattleBuddyDB and BattleBuddyDB.encounterOverrides
-    local catalog = BattleBuddyEncounterCatalog.BuildView(catalogInput)
-    if catalog.state == "invalid" then
-        return
-    end
-
-    BattleBuddyEncounterCatalog.Current = catalog
-    BattleBuddyTargetDetection.Start(catalog)
-    BattleBuddyPetJournalSurface.SetEncounterBrowserInput(BattleBuddyEncounterCatalog.BuildBrowserInput(catalog))
+    BattleBuddyTargetDetection.Start()
 end
 
 EventUtil.ContinueOnAddOnLoaded(addonName, Initialize)

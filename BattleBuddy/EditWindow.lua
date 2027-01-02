@@ -338,9 +338,9 @@ local function BuildTargets()
     frame.add:SetPoint("BOTTOMLEFT", 4, 4)
     frame.add:SetScript("OnClick", Dialog.AddCurrentTarget)
     frame.known = Theme.SignButton(frame.targets, "common-dropdown-icon-next", 12, 28, 26, true, function(_, root)
-        root:CreateTitle("Known enemies")
-        local groups = {}
-        for _, choice in ipairs(Dialog.TargetChoices()) do
+        local groups, choices = {}, Dialog.TargetChoices()
+        root:CreateTitle(#choices > 0 and "Choose a target" or "No recent or saved targets")
+        for _, choice in ipairs(choices) do
             groups[choice.group] = groups[choice.group] or root:CreateButton(choice.group)
             groups[choice.group]:SetScrollMode(400)
             groups[choice.group]:CreateButton(choice.name, function() Dialog.AddTarget(choice.target) end)

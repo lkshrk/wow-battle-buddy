@@ -39,29 +39,6 @@ local function SpeciesPet(species)
     return { name = Public(name, "string"), icon = Public(icon, "number") or Public(icon, "string"), family = Public(family, "number") }
 end
 
-local function KnownEnemies(enemy)
-    local given, enemies = Public(Field(enemy, "enemies"), "table"), {}
-    if given then
-        for index = 1, 3 do
-            local pet = Field(given, index)
-            local icon = Field(pet, "icon")
-            enemies[index] = { name = Public(Field(pet, "name"), "string"), icon = Public(icon, "number") or Public(icon, "string"),
-                family = Public(Field(pet, "family"), "number") }
-        end
-        return enemies
-    end
-    local npcID = Public(Field(enemy, "state"), "string") ~= "ambiguous" and Public(Field(enemy, "npcID"), "number")
-    for _, record in ipairs(npcID and BattleBuddyEncounterContent.Records or {}) do
-        for _, selector in ipairs(record.selectors) do
-            if selector.npcID == npcID then
-                for index, pet in ipairs(record.content.enemyPets or {}) do enemies[index] = SpeciesPet(pet.speciesID) end
-                return enemies
-            end
-        end
-    end
-    return enemies
-end
-
 function Strip.TeamPet(team, slot)
     local id, tag = team.pets[slot], (team.tags or {})[slot] or {}
     if type(id) == "string" and id:match("^BattlePet%-") then
@@ -82,7 +59,7 @@ end
 function Strip.SaveTarget()
     if not target then return end
     -- The strip remembers the last creature, but a passer-by is no reason to name a team after it.
-    if observed and Read(UnitExists, "target") ~= true and #KnownEnemies(target) == 0 then return end
+    if observed and Read(UnitExists, "target") ~= true then return end
     local key, name = TargetKey(), TargetName()
     local base = name or key and ("NPC " .. key) or "New Team"
     local draft = { name = base, targets = { key }, targetNames = key and { [key] = base } or {} }
@@ -130,19 +107,6 @@ local function Queued()
     return state == "queued" or state == "proposal" or state == "suspended"
 end
 
-function Strip.PaintEnemies(cells, enemy)
-    local enemies = enemy and KnownEnemies(enemy) or {}
-    for index, cell in ipairs(cells) do
-        local pet = enemies[index]
-        cell:SetShown(pet ~= nil and pet.icon ~= nil)
-        cell.petName = pet and pet.name
-        cell.texture:SetTexture(pet and pet.icon)
-        local family = pet and Theme.FamilyIcon(pet.family)
-        cell.badge:SetShown(family ~= nil)
-        cell.badge.icon:SetTexture(family)
-    end
-end
-
 local function HealingItem()
     for _, id in ipairs(HEALING) do
         local count = Public(Read(C_Item and C_Item.GetItemCount, id), "number") or 0
@@ -185,7 +149,6 @@ function Strip.Refresh()
     frame.label:SetShown(target ~= nil)
     frame.name:SetShown(target ~= nil)
     frame.name:SetText(TargetName() or "Unknown target")
-    Strip.PaintEnemies(frame.enemies, target)
     local teams = target and TargetTeams() or {}
     local loaded = LoadedIndex(teams)
     local team = teams[loaded or 1]
@@ -210,20 +173,6 @@ function Strip.Refresh()
     frame.findBattle:SetText(Queued() and "Leave queue" or "Find battle")
     frame.findBattle:SetPrimary(not pending)
     Strip.PaintRevive(frame.revive)
-end
-
-function Strip.EnemyIcon(parent, size)
-    local cell = Theme.Icon(parent, size, 1)
-    Theme.Paint(cell.rim, { 0.75, 0.25, 0.2 })
-    cell:EnableMouse(true)
-    Theme.Tooltip(cell, function() return cell.petName or "Unknown pet" end, "ANCHOR_BOTTOMRIGHT")
-    cell.badge = CreateFrame("Frame", nil, cell)
-    cell.badge:SetSize(16, 16)
-    cell.badge:SetPoint("BOTTOMRIGHT", 6, -3)
-    cell.badge:SetFrameLevel(cell:GetFrameLevel() + 2)
-    cell.badge.icon = cell.badge:CreateTexture(nil, "ARTWORK")
-    cell.badge.icon:SetAllPoints()
-    return cell
 end
 
 local function HealingItemsText()
@@ -278,13 +227,8 @@ function Strip.Mount(parent)
     frame.label = Theme.Text(frame, "GameFontHighlightSmall", "muted", 110)
     frame.label:SetPoint("TOPLEFT", 34, -5)
     frame.label:SetText("Your target")
-    frame.name = Theme.Text(frame, "GameFontNormal", { 1, 0.45, 0.35 }, 110)
+    frame.name = Theme.Text(frame, "GameFontNormal", { 1, 0.45, 0.35 }, 222)
     frame.name:SetPoint("TOPLEFT", 34, -18)
-    frame.enemies = {}
-    for index = 1, 3 do
-        frame.enemies[index] = Strip.EnemyIcon(frame, 28)
-        frame.enemies[index]:SetPoint("TOPLEFT", 148 + (index - 1) * 36, -5)
-    end
     frame.arrow = frame:CreateTexture(nil, "ARTWORK")
     frame.arrow:SetSize(14, 14)
     frame.arrow:SetPoint("TOPLEFT", 264, -12)

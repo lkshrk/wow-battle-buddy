@@ -38,12 +38,22 @@ local function Integer(value, maximum)
         and value % 1 == 0 and (not maximum or value <= maximum)
 end
 
+-- Saved by ID, so that Loadout can bring the team back after a reload.
+local function Remember(id)
+    if type(BattleBuddyDB) == "table" then BattleBuddyDB.loadedTeam = id end
+end
+
 function Script.SetLoadedTeam(store, id)
-    if store == nil and id == nil then loadedStore, loadedID = nil, nil; return true end
+    if store == nil and id == nil then
+        loadedStore, loadedID = nil, nil
+        Remember(nil)
+        return true
+    end
     if type(store) ~= "table" or type(id) ~= "string" or not BattleBuddyTeams.GetTeam(store, id) then
         return nil, "unknown_team"
     end
     loadedStore, loadedID = store, id
+    Remember(store == BattleBuddyDB and id or nil)
     return true
 end
 

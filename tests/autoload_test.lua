@@ -35,6 +35,8 @@ end
 UnitName = function(unit) return units[unit] == secret and secret or units[unit] and ("NPC " .. units[unit]) end
 local loads, opens, loaded = {}, 0
 BattleBuddyScript = { SetLoadedTeam = function(_, id) loaded = id; return true end }
+local unsaved = false
+BattleBuddyLoadout = { HasChanges = function() return unsaved end }
 BattleBuddyTeamsPanel = { Load = function(id)
     assert(not combat and not battle)
     loads[#loads + 1] = id
@@ -75,6 +77,12 @@ assert(BattleBuddyConfig.GetSetting("onTarget") == "autoload")
 units.target = 101
 Frames.Fire(detectionFrame, "OnEvent", "PLAYER_TARGET_CHANGED")
 assert(#loads == 1 and loaded == first.teamID and not A.prompt and opens == 0)
+reset()
+unsaved = true
+units.target = 101
+Frames.Fire(detectionFrame, "OnEvent", "PLAYER_TARGET_CHANGED")
+assert(#loads == 0 and A.prompt and A.prompt.teams[1].teamID == first.teamID, "unsaved slots are not replaced without asking")
+unsaved = false
 reset()
 local other = team("Other", 999)
 units.target = 101

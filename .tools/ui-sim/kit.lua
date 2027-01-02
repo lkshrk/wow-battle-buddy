@@ -106,6 +106,7 @@ end
 function K.Button(root, text)
     for _, frame in ipairs(K.Walk(root)) do
         if frame:IsObjectType("Button") then
+            if frame.label and frame.GetText and frame:GetText() == text then return frame end
             for _, own in ipairs(OwnTexts(frame)) do
                 if own == text then return frame end
             end

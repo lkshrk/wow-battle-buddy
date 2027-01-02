@@ -65,7 +65,7 @@ function H.Apply()
                 reserved[slot.id] = nil
                 reserved[best.petID] = true
                 for tier, ability in ipairs(slot.abilities) do
-                    ok, reason = BattleBuddyLoadout.ChooseAbility(index, tier, ability)
+                    ok, reason = BattleBuddyLoadout.ChooseAbility(index, tier, ability, true)
                     if not ok then return false, reason end
                 end
             end

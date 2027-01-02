@@ -47,7 +47,7 @@ entries = M.TeamsEntries(db, callbacks)
 for _, label in ipairs({ "Create New Group", "Team Herder", "Import Teams", "Backup All Teams", "Help", "Okay" }) do Find(entries, label) end
 do
     local calls, shown = {}, nil
-    BattleBuddyLoadout = { SetTarget = function(value) shown = value end }
+    BattleBuddyTopStrip = { SetTarget = function(value) shown = value end }
     BattleBuddyEncounterContent = { Records = { { selectors = { { npcID = 55 } }, display = { fallbackLabel = "Known Trainer" } } } }
     BattleBuddyTeamDialogs = {}
     for _, name in ipairs({ "Herder", "Preferences", "EditTarget" }) do

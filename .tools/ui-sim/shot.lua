@@ -132,6 +132,31 @@ Scenes["edit-target"] = function()
     BattleBuddyTeamDialogs.EditTarget(BattleBuddyDB, 11, "Aki the Chosen").rows[1]:Click()
 end
 
+-- A target with saved teams, a hurt, a dead and a leveling pet, and unsaved changes.
+Scenes["stage-states"] = function()
+    local stats, enemy = C_PetJournal.GetPetStats, C_PetJournal.GetPetInfoBySpeciesID
+    local hurt = { [K.Pet("Anubisath Idol")] = 0.4, [K.Pet("Iron Starlette")] = 0 }
+    K.Stub(C_PetJournal, "GetPetStats", function(petID)
+        local health, maximum, power, speed, rarity = stats(petID)
+        return math.floor(health * (hurt[petID] or 1)), maximum, power, speed, rarity
+    end)
+    K.Stub(C_PetJournal, "GetPetInfoBySpeciesID", function(speciesID)
+        if speciesID >= 1400 and speciesID <= 1402 then return "Enemy " .. speciesID, 132599, speciesID - 1395 end
+        return enemy(speciesID)
+    end)
+    for _, team in ipairs(BattleBuddyTeams.ListTeams(BattleBuddyDB)) do
+        if team.name ~= "Squirrel opener" then
+            BattleBuddyTeams.AttachTarget(BattleBuddyDB, team.teamID, { npcID = 79179, name = "Squirt" })
+        else
+            BattleBuddyTeams.EditTeam(BattleBuddyDB, team.teamID, { notes = "Open with Overtune, swap at half health" })
+        end
+    end
+    K.FillSlots("Cat")
+    BattleBuddyLoadout.SetMark(1, 0)
+    BattleBuddyTopStrip.SetTarget({ name = "Squirt", npcID = 79179 })
+    BattleBuddyLoadout.Refresh()
+end
+
 Scenes["alternatives"] = function()
     for _, team in ipairs(BattleBuddyTeams.ListTeams(BattleBuddyDB)) do
         if team.name == "Dragon breaker" then BattleBuddyAlternativesView.Open(BattleBuddyDB, team.teamID, 3) end
@@ -204,11 +229,11 @@ function K.Shot(view)
     K.True(#windows > 0, view .. " showed no window")
     Alone(windows)
     K.Pump()
-    -- BattleBuddy's window is larger than the journal holding it, so its parts are the bounds the lint checks.
+    -- BattleBuddy's window is larger than the journal holding it, so it is the bounds the lint checks.
     local window = BattleBuddyWindow.IsActive() and BattleBuddyWindow.frame
     if window then
         local dialogs = windows
-        windows = { window.title, window.toolbar, window.canvas, window.bottom, window.tabs }
+        windows = { window }
         for _, dialog in ipairs(dialogs) do
             if dialog ~= CollectionsJournal then windows[#windows + 1] = dialog end
         end

@@ -1,7 +1,7 @@
 local Frames = {}
 local Methods = {}
 local Objects, Named, Originals = {}, {}, {}
-local Installed, OriginalCreateFrame
+local Installed, OriginalCreateFrame, AnyMethod
 
 local function Name(frame)
     return frame and (rawget(frame, "name") or ("<" .. frame.frameType .. ">")) or "nil"
@@ -20,6 +20,7 @@ local Metatable = {
     __index = function(frame, key)
         if Methods[key] then return Methods[key] end
         if type(key) == "string" and key:match("^[A-Z]") then
+            if AnyMethod then return function() return 0 end end
             error("unsupported method " .. key .. " on " .. frame.frameType .. " " .. Name(frame), 2)
         end
     end,
@@ -54,8 +55,11 @@ function Frames.Reset()
     for name, original in pairs(Originals) do _G[name] = original[1] end
     Objects, Named, Originals = {}, {}, {}
     if Installed then _G.CreateFrame = OriginalCreateFrame end
-    Installed, OriginalCreateFrame = false, nil
+    Installed, OriginalCreateFrame, AnyMethod = false, nil, nil
 end
+
+--- For tests of logic behind frames whose looks the simulator checks.
+function Frames.AllowUnknownMethods() AnyMethod = true end
 
 function Methods:GetName() return self.name end
 function Methods:GetParent() return self.parent end

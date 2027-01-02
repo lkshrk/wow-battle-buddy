@@ -81,6 +81,16 @@ local function Present(model, callbacks)
                 scroll:SetVerticalScroll(math.min(range, top + height - visible))
             end
         end)
+        frame.edit:SetScript("OnTextChanged", function(self)
+            local current = frame.model
+            if not current or not current.Describe or current.preview then return end
+            local text, attempts = self:GetText(), current.attempts
+            C_Timer.After(0.2, function()
+                if frame.model == current and not current.preview and current.attempts == attempts and self:GetText() == text then
+                    frame.error:SetText(current:Describe(text))
+                end
+            end)
+        end)
         frame.error = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         frame.error:SetPoint("TOPLEFT", scroll, "BOTTOMLEFT", 0, -6)
         frame.error:SetSize(424, 36)
@@ -91,6 +101,7 @@ local function Present(model, callbacks)
         frame.accept:SetPoint("BOTTOMRIGHT", -16, 12)
         frame.accept:SetScript("OnClick", function()
             local current = frame.model
+            current.attempts = (current.attempts or 0) + 1
             local ok, reason = current:Submit(frame.edit:GetText())
             frame.error:SetText("")
             if not ok then
@@ -114,7 +125,9 @@ local function Present(model, callbacks)
         frame.load:SetText("Load")
         frame.load:SetPoint("RIGHT", cancel, "LEFT", -8, 0)
         frame.load:SetScript("OnClick", function()
-            local ok, reason = frame.model:Load(frame.edit:GetText())
+            local current = frame.model
+            current.attempts = (current.attempts or 0) + 1
+            local ok, reason = current:Load(frame.edit:GetText())
             frame.error:SetText(not ok and reason or "")
             if ok then frame:Hide() end
         end)
@@ -268,8 +281,8 @@ local function Classify(store, value, resolver)
     return nil, { script = script }
 end
 
-local function Parse(store, value)
-    local find = BattleBuddyAlternatives.Resolver()
+local function Parse(store, value, find)
+    find = find or BattleBuddyAlternatives.Resolver()
     local preview, draft, reason = Classify(store, value, function(pet, tag, _, _, used) return find(pet, used, tag.abilities) end)
     if preview and preview.kind == "team" then
         draft = preview.teams[1]
@@ -278,11 +291,33 @@ local function Parse(store, value)
     return preview, draft, reason
 end
 
+local function Describe(store, text, find)
+    if not text:find("%S") then return "" end
+    local preview, draft = Parse(store, text, find)
+    if preview and not draft then
+        local taken = 0
+        for _, conflict in ipairs(preview.conflicts) do if conflict.teamID then taken = taken + 1 end end
+        return #preview.teams .. " teams recognized" .. (taken > 0 and ", " .. taken .. " with a name you already use." or ".")
+    end
+    if not draft then return "No team or script recognized yet." end
+    if not preview then return "A script without a team." end
+    local pets = {}
+    for slot = 1, 3 do
+        local id, tag = draft.pets[slot], (draft.tags or {})[slot] or {}
+        local species = type(id) == "number" and id > 0 and id or tag.speciesID
+        local name = BattleBuddyAlternatives.SpeciesName(species)
+        if name then pets[#pets + 1] = name .. (type(id) == "number" and " (missing)" or "") end
+    end
+    return draft.name .. ": " .. (#pets > 0 and table.concat(pets, ", ") or "no pets") .. (draft.script and ", with a script" or "") .. "."
+end
+
 function M.Import(store, callbacks, groupID)
     callbacks = callbacks or {}
     if Combat() then return nil, "Team changes are unavailable in combat." end
     local model = { title = "Import Teams", text = "", acceptLabel = "Continue", import = true,
         message = "Paste a team, PBS script, or both. Load puts a single team in your slots without saving it." }
+    local find = BattleBuddyAlternatives.Resolver()
+    function model:Describe(value) return Describe(store, value, find) end
     function model:Load(value)
         if self.done then return nil, "This dialog is already complete" end
         local preview, draft, problem = Parse(store, value)

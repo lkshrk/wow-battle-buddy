@@ -39,7 +39,7 @@ Uncheck **BattleBuddy** beside Summon to restore Blizzard’s Pet Journal. Check
 
 ## Save Team dialog
 
-`BattleBuddySaveTeamDialog.Open("save" | "saveAs", {teamID = id, store = store, onSaved = callback})` opens an isolated draft. An explicit `teamID` edits/copies that team's pets; otherwise the current loadout and target prefill the draft, and Save uses the observed loaded team. Team, Targets, Preferences, and Wins support Reset, immediate Cancel/close/Escape discard, and collision Overwrite/New Copy. `Save()` returns the saved ID; the callback receives it after interactive confirmation. Saving never loads pets. Script text is preserved opaquely; its editor and bottom-bar wiring remain separate work. `/bb dev on`, then `/bb dev save-team-dialog` opens disposable sample data.
+`BattleBuddySaveTeamDialog.Open("save" | "saveAs", {teamID = id, store = store, onSaved = callback})` opens an isolated draft. An explicit `teamID` edits/copies that team's pets; otherwise the current loadout prefills the draft, Save As adds the current target, and Save uses the observed loaded team and keeps the slots that team does not fill. Saving an existing team writes only what you changed in the dialog. Team, Targets, Preferences, and Wins support Reset, a question before Cancel/close/Escape discards changes, and collision Overwrite/New Copy. `Save()` returns the saved ID; the callback receives it after interactive confirmation. Saving never loads pets; a team whose pets are already in the slots becomes the loaded team. `/bb dev on`, then `/bb dev save-team-dialog` opens disposable sample data.
 
 ## Battle statistics
 

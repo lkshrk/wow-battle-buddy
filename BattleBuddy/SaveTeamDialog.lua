@@ -294,16 +294,39 @@ local function Confirm(kind, old)
     f:Show()
 end
 
-local function InSlots(team)
+--- Whether the slots hold every pet and ability this team names.
+function Dialog.InSlots(team)
     local pets, tags = Loadout()
+    local found = false
     for slot = 1, 3 do
-        if (team.pets[slot] or "empty") ~= pets[slot] then return false end
-        local current = tags[slot].abilities or {}
-        for tier, choice in ipairs((team.tags[slot] or {}).abilities or {}) do
-            if choice ~= 0 and choice ~= current[tier] then return false end
+        local saved = team.pets[slot]
+        if type(saved) == "number" and saved > 0 then return false end
+        if type(saved) == "string" and saved:match("^BattlePet%-") then
+            if saved ~= pets[slot] then return false end
+            found = true
+            local current = tags[slot].abilities or {}
+            for tier, choice in ipairs((team.tags[slot] or {}).abilities or {}) do
+                if choice ~= 0 and choice ~= current[tier] then return false end
+            end
         end
     end
-    return true
+    return found
+end
+
+-- Fields that only make sense together; every other field stands alone.
+local paired = { tags = "pets", targetNames = "targets" }
+
+-- Leaves out what the player did not touch, so that changes made elsewhere since the dialog opened stay.
+local function OnlyChanged(draft, scriptValid)
+    local stored, edited = Dialog.stored, Dialog.draft
+    local changed = {}
+    for key in pairs(draft) do
+        if not Equal(edited[key], stored[key]) then changed[paired[key] or key] = true end
+    end
+    for key in pairs(draft) do
+        if key ~= "name" and key ~= "script" and key ~= "scriptDraft" and not changed[paired[key] or key] then draft[key] = nil end
+    end
+    if Equal(edited.script, stored.script) and (scriptValid or Dialog.hasDraft) then draft.script, draft.scriptDraft = nil, nil end
 end
 
 function Dialog.Save(choice)
@@ -312,9 +335,12 @@ function Dialog.Save(choice)
     local scriptValid = Dialog.ValidateScript()
     local draft = Copy(Dialog.draft)
     draft.name = draft.name:match("^%s*(.-)%s*$")
-    local owner = Teams.FindByName(Dialog.store, draft.name)
     local destination = Dialog.mode == "save" and Dialog.teamID or nil
-    if not destination and not Dialog.imported and owner and Dialog.store == loadedStore and owner.teamID == loadedID and choice ~= "copy" then
+    local current = destination and Teams.GetTeam(Dialog.store, destination)
+    if not current then destination = nil
+    elseif Dialog.stored and Dialog.draft.name == Dialog.stored.name then draft.name = current.name end
+    local owner = Teams.FindByName(Dialog.store, draft.name)
+    if Dialog.mode == "saveAs" and not Dialog.imported and owner and Dialog.store == loadedStore and owner.teamID == loadedID and choice ~= "copy" then
         destination = loadedID
     end
     if owner and owner.teamID ~= destination then
@@ -340,6 +366,7 @@ function Dialog.Save(choice)
         if active and #select(2, BattleBuddyScript.Parse(active)) > 0 then active = nil end
         draft.script, draft.scriptDraft = active or "", draft.script
     end
+    if destination and destination == Dialog.teamID and Dialog.stored then OnlyChanged(draft, scriptValid) end
     -- Validate the complete transaction before deleting a collided identity.
     local trial = Teams.Initialize(Dialog.store)
     if not trial then return nil, "unavailable_store" end
@@ -353,8 +380,11 @@ function Dialog.Save(choice)
     else result, err = Teams.CreateTeam(Dialog.store, draft) end
     if not result then return nil, err end
     local callback, store = Dialog.onSaved, Dialog.store
-    local replaced = Dialog.imported and destination and not InSlots(result)
+    local held = Dialog.InSlots(result)
+    local replaced = Dialog.imported and destination and not held
+    local fromSlots = held and (not Dialog.teamID or Dialog.teamID == loadedID)
     local continue = CloseAndContinue()
+    if fromSlots then BattleBuddyScript.SetLoadedTeam(store, result.teamID) end
     if BattleBuddyTeamsPanel then
         if replaced then BattleBuddyTeamsPanel.UnloadReplaced(store, { result }) end
         BattleBuddyTeamsPanel.Refresh()
@@ -389,6 +419,12 @@ function Dialog.Open(mode, opts)
     draft.name = draft.name or "New Team"
     Dialog.fromLoadout = not opts.teamID and not (opts.draft and opts.draft.pets)
     if Dialog.fromLoadout then draft.pets, draft.tags = Loadout() end
+    if Dialog.fromLoadout and mode == "save" then
+        for slot = 1, 3 do
+            local kept = BattleBuddyLoadout and BattleBuddyLoadout.KeptSlot(slot)
+            if kept then draft.pets[slot], draft.tags[slot] = kept, Copy(team.tags[slot] or {}) end
+        end
+    end
     if mode == "saveAs" and not opts.draft then draft.name = UniqueName(opts.teamID and draft.name or "New Team") end
     draft.teamID = nil
     Dialog.groupMissing = not Teams.GetGroup(store, (opts.draft or team or {}).groupID)
@@ -399,12 +435,18 @@ function Dialog.Open(mode, opts)
     Dialog.activeScript = not opts.draft and team and team.script or nil
     Dialog.hasDraft = draft.scriptDraft ~= nil
     draft.script, draft.scriptDraft = draft.scriptDraft or draft.script, nil
-    Dialog.draft, Dialog.onSaved = draft, opts.onSaved
+    Dialog.draft, Dialog.onSaved, Dialog.stored = draft, opts.onSaved, nil
+    if mode == "save" and not opts.draft then
+        Dialog.stored = Copy(draft)
+        Dialog.stored.pets, Dialog.stored.tags = Copy(team.pets), Copy(team.tags)
+    end
     Dialog.tab, Dialog.selected, Dialog.picking, Dialog.query, Dialog.collapsed = "Team", nil, false, "", {}
     Dialog.scriptMessage, Dialog.scriptTransfer = nil, nil
     if not Dialog.frame then Build() end
     if Menu and Menu.GetManager then Menu.GetManager():CloseMenus() end
-    if Dialog.fromLoadout and BattleBuddyTargetDetection then Dialog.AddTarget(BattleBuddyTargetDetection.Current()) end
+    if Dialog.fromLoadout and mode == "saveAs" and BattleBuddyTargetDetection then
+        Dialog.AddTarget((BattleBuddyTargetDetection.ForUnit("target")))
+    end
     Dialog.original, Dialog.groupAssumed = Copy(draft), Dialog.groupMissing
     Dialog.frame.confirm:Hide(); Dialog.frame.unsaved:Hide()
     if opts.tab then Dialog.SelectTab(opts.tab) end
@@ -442,7 +484,7 @@ local function Edit(parent, x, y, width, callback, numeric)
         end
         callback(text)
     end)
-    edit:SetScript("OnEnterPressed", function() Dialog.Save() end)
+    edit:SetScript("OnEnterPressed", function() Dialog.frame.save:Click() end)
     edit:SetScript("OnEscapePressed", Dialog.RequestClose)
     edit.clear = Button(edit, "x", width - 18, 0, 18, function() edit:SetText(""); callback("") end)
     return edit
@@ -718,7 +760,14 @@ Build = function()
     end)
     f.scriptBack = Button(scriptPage, "Back", 12, -234, 94, function() Dialog.scriptTransfer = nil; Refresh() end)
     f.reset = Button(f, "Reset", 4, -359, 114, Dialog.Reset)
-    f.save = Button(f, "Save", 124, -359, 114, function() Dialog.Save() end)
+    local function Save(choice)
+        local saved, reason = Dialog.Save(choice)
+        if saved or f.confirm:IsShown() and not choice then return end
+        KeepEditing()
+        Dialog.SelectTab("Team")
+        f.feedback:SetText(Teams.Explain(reason))
+    end
+    f.save = Button(f, "Save", 124, -359, 114, function() Save() end)
     f.cancel = Button(f, "Cancel", 244, -359, 116, Dialog.RequestClose)
     local confirm = CreateFrame("Frame", nil, f, "ButtonFrameTemplate")
     f.confirm = confirm
@@ -727,8 +776,8 @@ Build = function()
     if ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(confirm) end
     confirm.oldLabel = Label(confirm, "", 20, -38); confirm.oldPreview = Preview(confirm, 24, -62)
     confirm.newLabel = Label(confirm, "", 20, -148); confirm.newPreview = Preview(confirm, 24, -172)
-    confirm.overwrite = Button(confirm, "Overwrite", 6, -266, 106, function() Dialog.Save("overwrite") end)
-    confirm.copy = Button(confirm, "New Copy", 118, -266, 106, function() Dialog.Save("copy") end)
+    confirm.overwrite = Button(confirm, "Overwrite", 6, -266, 106, function() Save("overwrite") end)
+    confirm.copy = Button(confirm, "New Copy", 118, -266, 106, function() Save("copy") end)
     Button(confirm, "Cancel", 230, -266, 110, KeepEditing)
     if confirm.CloseButton then confirm.CloseButton:SetScript("OnClick", KeepEditing) end
     local unsaved = CreateFrame("Frame", nil, f, "ButtonFrameTemplate")
@@ -738,7 +787,7 @@ Build = function()
     if ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(unsaved) end
     unsaved:SetTitle("Unsaved Changes")
     Label(unsaved, "Save your changes to this team?", 20, -72)
-    unsaved.save = Button(unsaved, "Save", 6, -98, 106, function() unsaved:Hide(); Dialog.Save() end)
+    unsaved.save = Button(unsaved, "Save", 6, -98, 106, function() unsaved:Hide(); Save() end)
     unsaved.discard = Button(unsaved, "Discard", 118, -98, 106, function() CloseAndContinue()() end)
     unsaved.keep = Button(unsaved, "Cancel", 230, -98, 110, KeepEditing)
     if unsaved.CloseButton then unsaved.CloseButton:SetScript("OnClick", KeepEditing) end
@@ -770,7 +819,7 @@ Refresh = function()
     Dialog.RenderPreview(f.preview, draft)
     local valid, reason = Dialog.CanSave()
     f.save:SetEnabled(valid); f.reset:SetEnabled(Dialog.IsDirty())
-    local owner = Teams.FindByName(Dialog.store, draft.name)
+    local owner = not (Dialog.stored and draft.name == Dialog.stored.name) and Teams.FindByName(Dialog.store, draft.name)
     f.feedback:SetText(reason or (owner and owner.teamID ~= (Dialog.mode == "save" and Dialog.teamID)
         and "A team with this name exists. Save to choose Overwrite or New Copy." or ""))
     for _, control in ipairs({f.add, f.delete, f.up, f.down}) do control:SetShown(not Dialog.picking) end
@@ -851,6 +900,14 @@ if CreateFrame then
         hooksecurefunc(BattleBuddyScript, "SetLoadedTeam", function(store, id)
             if not store or Teams.GetTeam(store, id) then loadedStore, loadedID = store, id end
         end)
+        -- A new team can get the ID of a deleted one.
+        local function Forget(store)
+            if store == Dialog.store and Dialog.teamID and not Teams.GetTeam(store, Dialog.teamID) then
+                Dialog.teamID, Dialog.stored = nil, nil
+            end
+        end
+        hooksecurefunc(Teams, "DeleteTeam", Forget)
+        hooksecurefunc(Teams, "DeleteGroup", Forget)
     end
     Dialog.RegisterDev()
 end

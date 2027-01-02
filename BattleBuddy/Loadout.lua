@@ -5,7 +5,7 @@ local Compatibility = BattleBuddyCompatibility
 local Public, Field = Compatibility.PublicValueOfType, Compatibility.ReadField
 local QUESTION_MARK = "Interface\\Icons\\INV_Misc_QuestionMark"
 local host, loadedStore, loadedID, target, allyID, registeredDev
-local leveling = {}
+local leveling, kept = {}, {}
 local inWorld = false
 local families = { "Humanoid", "Dragon", "Flying", "Undead", "Critter", "Magical", "Elemental", "Beast", "Water", "Mechanical" }
 local rarityColors = { { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 } }
@@ -68,6 +68,11 @@ local function Pet(slot)
     return pet
 end
 
+--- What the loaded team saves for a slot it does not fill, until a pet is put there.
+function Loadout.KeptSlot(slot)
+    return kept[slot]
+end
+
 function Loadout.DropPet(slot, petID)
     slot, petID = Index(slot), Public(petID, "string")
     if not slot or not petID or not petID:match("^BattlePet%-.+") then return Report("Choose an owned battle pet and a valid slot.") end
@@ -82,7 +87,7 @@ function Loadout.DropPet(slot, petID)
         return Report("The journal could not change this slot.")
     end
     if Read(C_PetJournal.GetPetLoadOutInfo, slot) ~= petID then return Report("The journal has not confirmed this pet change.") end
-    leveling[slot] = nil
+    leveling[slot], kept[slot] = nil, nil
     Report(nil)
     Loadout.Refresh()
     return true
@@ -702,12 +707,16 @@ end
 if hooksecurefunc and BattleBuddyScript then
     hooksecurefunc(BattleBuddyScript, "SetLoadedTeam", function(store, id)
         if store == nil and id == nil then
-            loadedStore, loadedID, leveling = nil, nil, {}
+            loadedStore, loadedID, leveling, kept = nil, nil, {}, {}
         elseif type(store) == "table" and type(id) == "string" then
             local team = BattleBuddyTeams.GetTeam(store, id)
             if not team then return end
-            loadedStore, loadedID, leveling = store, id, {}
-            for i = 1, 3 do leveling[i] = team.pets[i] == 0 end
+            loadedStore, loadedID, leveling, kept = store, id, {}, {}
+            for i = 1, 3 do
+                local pet = team.pets[i] or "empty"
+                leveling[i] = pet == 0
+                if pet == 0 or type(pet) == "string" and not pet:match("^BattlePet%-") then kept[i] = pet end
+            end
         end
         Loadout.Refresh()
     end)

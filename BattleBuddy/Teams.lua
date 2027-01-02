@@ -124,6 +124,16 @@ local TeamFields = {
     scriptDraft = true,
 }
 
+local Reasons = {
+    name_conflict = "Another team already has this name.",
+    invalid_group = "Enter a group name.",
+    invalid_position = "Groups stay below Favorite Teams and Ungrouped Teams.",
+    invalid_team = "This team holds values that cannot be saved.",
+    unknown_team = "This team no longer exists.",
+    unknown_group = "This group no longer exists.",
+    unavailable_store = "Your saved teams cannot be read.",
+}
+
 local GroupFields = {
     groupID = true, name = true, icon = true, color = true, sortMode = true, teams = true,
     preferences = true, isExpanded = true, showTab = true, meta = true,
@@ -417,6 +427,12 @@ function Teams.CreateTeam(store, value)
     store.teamsByID[team.teamID] = team
     Reconcile(store)
     return Copy(team)
+end
+
+--- A sentence for the player in place of a reason code.
+function Teams.Explain(reason)
+    if type(reason) == "string" and reason:find(" ") then return reason end
+    return Reasons[reason] or "This did not work (" .. tostring(reason) .. ")."
 end
 
 function Teams.EditTeam(store, id, patch)

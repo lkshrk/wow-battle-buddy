@@ -109,6 +109,27 @@ end
 Frames.AssertText(row.name, "First team")
 Frames.AssertText(row.subtitle, "Target name")
 Frames.AssertShown(row.script, true)
+Frames.AssertShown(row.preferences, false)
+assert(T.EditTeam(store, team.teamID, { preferences = { minXP = 5 } }))
+assert(T.EditGroup(store, group.groupID, { preferences = { maxXP = 20 } }))
+P.BindRow(row, Find("team", team.teamID)); Frames.AssertShown(row.preferences, true)
+P.BindRow(header, Find("group", group.groupID)); Frames.AssertShown(header.preferences, true)
+P.BindRow(header, Find("group", "group:none")); Frames.AssertShown(header.preferences, false)
+assert(T.EditTeam(store, team.teamID, { preferences = {} }))
+P.BindRow(header, Find("group", group.groupID))
+P.BindRow(row, Find("team", team.teamID)); Frames.AssertShown(row.preferences, false)
+P.herding = true
+Frames.Fire(row, "OnClick", "LeftButton")
+Equal(#sets, 0); Equal(loads, 0); assert(P.message:find("Choose a group", 1, true), P.message)
+P.herd = "group:none"
+Frames.Fire(row, "OnClick", "LeftButton")
+Equal(T.GetTeam(store, team.teamID).groupID, "group:none"); Equal(#sets, 0); Equal(loads, 0)
+P.herd = group.groupID
+P.BindRow(row, { kind = "team", teamID = team.teamID, groupID = "group:none", team = T.GetTeam(store, team.teamID) })
+Frames.Fire(row, "OnClick", "LeftButton")
+Equal(T.GetTeam(store, team.teamID).groupID, group.groupID); Equal(#sets, 0)
+P.herd, P.herding = nil, nil
+P.BindRow(row, Find("team", team.teamID))
 local scriptEdits = 0
 BattleBuddySaveTeamDialog = { Open = function(mode, opts)
     Equal(mode, "save"); Equal(opts.teamID, team.teamID); Equal(opts.tab, "script")

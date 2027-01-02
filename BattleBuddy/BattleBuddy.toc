@@ -28,7 +28,9 @@ EncounterBrowser.lua
 PetJournalSurface.lua
 Window.lua
 Loadout.lua
+TeamDialogs.lua
 TeamMenus.lua
+TeamTabs.lua
 TeamsPanel.lua
 HealthiestPets.lua
 PetQuery.lua

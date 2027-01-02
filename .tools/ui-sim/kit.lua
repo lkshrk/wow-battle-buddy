@@ -166,6 +166,24 @@ function K.Pet(name)
     error("the journal has no pet named " .. name, 2)
 end
 
+local GAINS = { [3] = { 0.5, 0.5, 0.5 }, [4] = { 0, 2, 0 }, [5] = { 0, 0, 2 }, [6] = { 2, 0, 0 }, [7] = { 0.9, 0.9, 0 },
+    [8] = { 0, 0.9, 0.9 }, [9] = { 0.9, 0, 0.9 }, [10] = { 0.4, 0.9, 0.4 }, [11] = { 0.4, 0.4, 0.9 }, [12] = { 0.9, 0.4, 0.4 } }
+
+--- Gives every pet the stats of a real one: the given breed, or the first its species comes in.
+function K.BreedStats(breed)
+    local original = C_PetJournal.GetPetStats
+    K.Stub(C_PetJournal, "GetPetStats", function(petID)
+        local health, maximum, power, speed, rarity = original(petID)
+        local species, _, level = C_PetJournal.GetPetInfoByPetID(petID)
+        local base = species and {}
+        for number in (species and BattleBuddyBreedData[species] or ""):gmatch("%S+") do base[#base + 1] = tonumber(number) end
+        if not base or not base[1] then return health, maximum, power, speed, rarity end
+        local gain, scale = GAINS[breed or base[4] or 3], level * (0.9 + rarity / 10)
+        maximum = math.floor((base[1] + gain[1]) * 5 * scale + 100.5)
+        return maximum, maximum, math.floor((base[2] + gain[2]) * scale + 0.5), math.floor((base[3] + gain[3]) * scale + 0.5), rarity
+    end)
+end
+
 function K.Slot(slot)
     return (C_PetJournal.GetPetLoadOutInfo(slot))
 end

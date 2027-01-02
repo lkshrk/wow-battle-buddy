@@ -3,6 +3,8 @@ local secret = {}
 issecretvalue = function(value) return value == secret end
 canaccessvalue = function() return true end
 dofile(root .. "/BattleBuddy/Compatibility.lua")
+dofile(root .. "/BattleBuddy/BreedData.lua")
+dofile(root .. "/BattleBuddy/Breeds.lua")
 
 local calls = 0
 C_PetJournal = {
@@ -39,6 +41,13 @@ assert(rows[1].health == 1400 and rows[1].power == 300 and rows[1].speed == 280 
 assert(rows[1].abilities[1].name == "Bite" and rows[1].abilities[1].description == "Deals beast damage")
 assert(rows[1].abilities[1].petType == 8 and #rows[1].abilities == 1)
 assert(rows[2].level == nil and rows[2].health == nil and rows[2].quality == nil)
+assert(#rows[1].breeds == 0 and #rows[2].breeds == 0 and #rows[3].breeds == 0)
+local measured = C_PetJournal.GetPetStats
+local info = C_PetJournal.GetPetInfoTableByPetID
+C_PetJournal.GetPetStats = function() return 20, 1546, 257, 289, 4 end
+C_PetJournal.GetPetInfoTableByPetID = function() return { speciesID = 39, petLevel = 25 } end
+assert(table.concat(BattleBuddyCompatibility.ReadPetCollection()[1].breeds) == "S/B")
+C_PetJournal.GetPetStats, C_PetJournal.GetPetInfoTableByPetID = measured, info
 assert(rows[3].speciesID == 20 and not rows[3].owned and rows[3].petID == nil)
 local picked
 C_PetJournal.PickupPet = function(id) picked = id end

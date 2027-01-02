@@ -214,6 +214,7 @@ function K.Shot(view)
     if Bare[view] then
         Bare[view]()
     elseif view == "journal" or Scenes[view] then
+        K.BreedStats()
         Sample()
         if Scenes[view] then Scenes[view]() end
         K.Pump()

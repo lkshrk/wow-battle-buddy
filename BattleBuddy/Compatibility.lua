@@ -93,7 +93,8 @@ function Compatibility.ReadPetCollection()
             end
             abilities[speciesID] = list
         end
-        rows[#rows + 1] = { petID = petID, speciesID = speciesID, name = name,
+        local breeds = BattleBuddyBreeds.Find(speciesID, Number(level), Number(quality), Number(health), Number(power), Number(speed))
+        rows[#rows + 1] = { petID = petID, speciesID = speciesID, name = name, breeds = breeds,
             speciesName = speciesName, icon = Identifier(icon), petType = Identifier(petType, 10),
             level = Number(level), xp = Number(xp), maxXP = Number(maxXP), canBattle = public(canBattle, "boolean"),
             currentHealth = Number(current), health = Number(health), wrapped = wrapped == true, power = Number(power),

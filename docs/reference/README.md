@@ -14,7 +14,7 @@ Local source copies: `/tmp/ns/ref/<name>` (listed per addon).
 | tdBattlePetScript_Rematch (DengSir) | not checked (separate repo, superseded by PBS `Rematch/`) | n/a |
 | UltraSquirt / Reloaded | GPL-3.0 (LICENSE in import) | YES (same license) |
 | BPBUIT (Gello) | All Rights Reserved (CurseForge) | NO. Spec only |
-| Battle Pet BreedID (Simca) | TOC `X-License: BSD`; no LICENSE file, GitHub shows none | UNCLEAR: variant (2/3-clause) and copyright holder are unstated. Treat as spec-only until clarified. Breed/stat data (PetData.lua) is the valuable part |
+| Battle Pet BreedID (Simca) | TOC `X-License: BSD`; no LICENSE file, GitHub shows none | UNCLEAR: variant (2/3-clause) and copyright holder are unstated. Code is spec-only until clarified. `PetData.lua` allows any use in its header and feeds `BattleBuddy/BreedData.lua` |
 | PetTracker (Jaliborc) | TOC `X-License: All Rights Reserved` | NO. Spec only |
 
 Embedded libs in UltraSquirt (Ace3, lib-st, LibDataBroker, LibStub) carry their own licenses (`Libs/LICENSE.txt`).

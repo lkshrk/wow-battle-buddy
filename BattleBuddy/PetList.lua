@@ -214,7 +214,7 @@ function List.BindRow(row, pet)
     row.name:SetTextColor(r, g, b)
     row.border:SetVertexColor(r, g, b)
     row.family:SetTexture(FamilyTexture(pet.petType))
-    row.breed:SetText("")
+    row.breed:SetText(pet.breeds and BattleBuddyBreeds.Text(pet.breeds) or "")
     row.favorite:SetShown(pet.favorite == true)
     local count = duplicates[pet.speciesID] or 0
     row.duplicate:SetText(count > 1 and tostring(count) or "")

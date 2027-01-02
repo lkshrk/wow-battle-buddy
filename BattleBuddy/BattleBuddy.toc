@@ -8,6 +8,8 @@
 
 Config.lua
 Compatibility.lua
+BreedData.lua
+Breeds.lua
 Theme.lua
 BattleStats.lua
 Evidence.lua

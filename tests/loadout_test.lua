@@ -71,6 +71,8 @@ hooksecurefunc = function(object, key, after)
     object[key] = function(...) local result = before(...); after(...); return result end
 end
 dofile(root .. "/BattleBuddy/Compatibility.lua")
+dofile(root .. "/BattleBuddy/BreedData.lua")
+dofile(root .. "/BattleBuddy/Breeds.lua")
 dofile(root .. "/BattleBuddy/Store.lua")
 dofile(root .. "/BattleBuddy/Teams.lua")
 BattleBuddyScript = {}

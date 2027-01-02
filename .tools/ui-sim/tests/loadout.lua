@@ -446,3 +446,20 @@ K.Test("Find Alternatives in a slot's menu is off without a team", function()
     LoadedTrio("With alternatives")
     K.True(Entry():IsEnabled(), "it is off with the team loaded")
 end)
+
+K.Test("the loaded team and the pet list show the breed", function()
+    K.BreedStats(6)
+    K.Open()
+    K.FillSlots("Anubisath Idol")
+    K.Equal("Uncommon Humanoid, H/H", Slot(1).kind:GetText(), "the line below the name")
+    for _, row in ipairs(K.Rows(BattleBuddyPetList.frame.scrollBox)) do
+        if row.pet.name == "Anubisath Idol" then return K.Equal("H/H", row.breed:GetText(), "the breed in the list") end
+    end
+    error("the list shows no Anubisath Idol")
+end)
+
+K.Test("a pet whose stats fit no breed shows none", function()
+    K.Open()
+    K.FillSlots("Anubisath Idol")
+    K.Equal("Uncommon Humanoid", Slot(1).kind:GetText(), "the line below the name")
+end)

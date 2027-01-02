@@ -196,7 +196,8 @@ if CreateFrame then
         "PET_BATTLE_LEVEL_CHANGED", "PET_BATTLE_CLOSE", "COMPANION_UPDATE", "PLAYER_REGEN_ENABLED", "CURSOR_CHANGED" }) do
         Panel.events:RegisterEvent(event)
     end
-    Panel.events:SetScript("OnEvent", function(_, event)
+    Panel.events:SetScript("OnEvent", function(_, event, petID)
+        if event == "PET_JOURNAL_PET_DELETED" and Store() then Queue.Remove(Store(), petID) end
         if event ~= "CURSOR_CHANGED" then return RefreshSoon() end
         if Panel.frame then Panel.frame.drop:SetShown(CursorPet() ~= nil) end
     end)

@@ -152,7 +152,7 @@ Each entry carries a current pet GUID, a durable pet tag sufficient to select a 
 5. evaluate effective preferences;
 6. select up to three top picks and active-sort if enabled.
 
-At login, a partially invalid queue drops invalid entries; if all entries became invalid after server-side GUID reassignment, rebuild as many as possible from tags. Caging/releasing deletes matching entries. New pets can auto-enroll if `Automatically Level New Pets` is enabled; `Only Pets Without One At 25` rejects a species already at 25 or queued, and `Only Rare Pets` requires rare quality.
+At login, a partially invalid queue drops invalid entries; if all entries became invalid after server-side GUID reassignment, rebuild as many as possible from tags. Caging or releasing a queued pet deletes its entry, even if a matching copy is owned. New pets can auto-enroll if `Automatically Level New Pets` is enabled; `Only Pets Without One At 25` rejects a species already at 25 or queued, and `Only Rare Pets` requires rare quality.
 
 ### Selecting leveling pets
 There can be up to three marked leveling slots. A team stores such a slot as a special “leveling” marker rather than a fixed pet; saved teams preserve it across loads. Queue processing scans loadout slots from 1 through 3 and, for each marked slot, assigns the next top pick. It does not use the same pet twice. Preferred queued pets are selected first in queue order; if fewer than three qualify, summonable nonpreferred entries fill remaining slots.

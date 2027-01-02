@@ -198,3 +198,14 @@ K.Test("a journal that is still loading costs no queued pet", function()
     K.Pump(3.5)
     K.Equal(1, #BattleBuddyDB.levelingQueue.entries, "entries once the journal is steady without the pet")
 end)
+
+K.Test("a caged or released pet leaves the queue even while the tab is closed", function()
+    local names = Young(2)
+    Open()
+    for _, name in ipairs(names) do Drop(name) end
+    K.Open("teams")
+    A_Admin.FireEvent("PET_JOURNAL_PET_DELETED", K.Pet(names[1]))
+    local entries = BattleBuddyDB.levelingQueue.entries
+    K.Equal(1, #entries, "entries")
+    K.Equal(K.Pet(names[2]), entries[1].petID, "the entry that is left")
+end)

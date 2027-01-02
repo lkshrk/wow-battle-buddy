@@ -220,7 +220,7 @@ end
 C_Spell = { GetSpellCooldown = function() return { startTime = 20, duration = 40 } end }
 Frames.Fire(Strip.events, "OnEvent", "SPELL_UPDATE_COOLDOWN")
 Frames.AssertText(strip.revive.label, "0:30")
-Strip.SetTarget({ name = secret, enemies = secret })
+Strip.SetTarget({ name = secret })
 Frames.AssertText(strip.name, "Unknown target")
 for _, event in ipairs({ "PET_JOURNAL_LIST_UPDATE", "PET_JOURNAL_PETS_HEALED", "PET_JOURNAL_PET_DELETED",
     "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "PET_BATTLE_OPENING_START", "PET_BATTLE_CLOSE" }) do

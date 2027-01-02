@@ -47,7 +47,6 @@ local function Observe(unit, nameplate)
     local observation = {
         npcID = npcID,
         name = Public(Read(UnitName, unit), "string"),
-        locale = Public(Read(GetLocale), "string"),
         gossipTexts = {}, publicTexts = {}, scenarioTexts = {},
     }
     if excluded then return nil end

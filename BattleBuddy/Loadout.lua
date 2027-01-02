@@ -290,7 +290,29 @@ function Loadout.RequestLoad(teamID)
     return BattleBuddyTeamsPanel.Load(teamID)
 end
 
+local holding, asked = 0, {}
+
+--- Repaints asked for while this runs happen once, at the end.
+function Loadout.Once(work, ...)
+    holding = holding + 1
+    local results = { pcall(work, ...) }
+    holding = holding - 1
+    if holding == 0 then
+        local teams, slots = asked.teams, asked.slots
+        asked = {}
+        if teams then BattleBuddyTeamsPanel.Refresh() elseif slots then Loadout.Refresh() end
+    end
+    if not results[1] then error(results[2], 0) end
+    return unpack(results, 2, 4)
+end
+
+function Loadout.Held(part)
+    if holding > 0 then asked[part] = true end
+    return holding > 0
+end
+
 function Loadout.Refresh()
+    if Loadout.Held("slots") then return end
     if BattleBuddyStage then BattleBuddyStage.Refresh() end
     if BattleBuddyTopStrip then BattleBuddyTopStrip.Refresh() end
     if BattleBuddyQueuePanel then BattleBuddyQueuePanel.RefreshSoon() end
@@ -348,9 +370,11 @@ if CreateFrame then
     Loadout.events:SetScript("OnEvent", function(_, event)
         if event == "PLAYER_ENTERING_WORLD" then inWorld = true end
         if event == "PLAYER_LEAVING_WORLD" then inWorld = false end
-        if inWorld then Loadout.Restore() end
         RegisterDev()
-        Loadout.Refresh()
+        Loadout.Once(function()
+            if inWorld then Loadout.Restore() end
+            Loadout.Refresh()
+        end)
     end)
     RegisterDev()
 end

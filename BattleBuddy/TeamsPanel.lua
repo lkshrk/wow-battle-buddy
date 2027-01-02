@@ -214,6 +214,7 @@ local function Apply(team, store, teamID)
             return Report(reason)
         end
     end
+    BattleBuddyLoadout.Flash()
     P.Refresh()
     Report(#notes > 0 and table.concat(notes, "; ") or nil)
     return true

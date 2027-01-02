@@ -130,6 +130,23 @@ function Methods:IsVisible()
     return self.shown and (not self.parent or self.parent:IsVisible())
 end
 
+function Methods:SetBlendMode(mode) self.blendMode = mode end
+
+function Methods:CreateAnimationGroup()
+    local group = { plays = 0 }
+    function group:SetLooping(mode) self.looping = mode end
+    function group:Play() self.plays = self.plays + 1 end
+    function group:Restart() self.plays = self.plays + 1 end
+    function group:CreateAnimation(kind)
+        local animation = { kind = kind }
+        function animation:SetFromAlpha(alpha) self.from = alpha end
+        function animation:SetToAlpha(alpha) self.to = alpha end
+        function animation:SetDuration(seconds) self.duration = seconds end
+        return animation
+    end
+    return group
+end
+
 function Methods:SetText(text) self.text = text end
 function Methods:GetText() return self.text end
 function Methods:SetTexture(texture) self.texture, self.color = texture, nil end

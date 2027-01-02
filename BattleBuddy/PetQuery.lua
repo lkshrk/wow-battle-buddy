@@ -4,6 +4,15 @@ local stats = { level = true, health = true, power = true, speed = true }
 local strong = { 2, 6, 9, 1, 4, 3, 10, 5, 7, 8 }
 local tough = { 5, 3, 8, 2, 7, 9, 10, 1, 4, 6 }
 
+local function IndexOf(list, value)
+    for index, other in ipairs(list) do if other == value then return index end end
+end
+
+--- Takes and returns family numbers.
+function Q.StrongAgainst(attack) return strong[attack] end
+function Q.TakesMoreFrom(family) return IndexOf(strong, family) end
+function Q.TakesLessFrom(family) return tough[family] end
+
 local function Comparison(field, text)
     text = text:gsub("%s+", "")
     local low, high = text:match("^=?(%d+)%-(%d+)$")
@@ -74,14 +83,25 @@ local function Matches(pet, query, filters, isSecret)
                 or operator == ">=" and value < target or operator == "<=" and value > target then return false end
         end
     end
-    if filters.level25 and (not Number(pet.level, isSecret) or pet.level ~= 25) then return false end
-    if filters.rare and (not Number(pet.quality, isSecret) or pet.quality ~= 4) then return false end
+    if filters.level and (not Number(pet.level, isSecret) or (pet.level == 25) ~= (filters.level == "max")) then return false end
+    if filters.quality and (not Number(pet.quality, isSecret) or pet.quality ~= filters.quality) then return false end
+    if filters.owned ~= nil and (pet.owned == true) ~= filters.owned then return false end
+    if filters.team ~= nil and (pet.inTeam == true) ~= filters.team then return false end
+    if filters.favorite and pet.favorite ~= true then return false end
+    if filters.spare and (pet.copies or 0) < 2 then return false end
+    if filters.hurt and not (Number(pet.currentHealth, isSecret) and Number(pet.health, isSecret)
+        and pet.currentHealth < pet.health) then return false end
+    if filters.breeds and next(filters.breeds) then
+        local found = false
+        for _, breed in ipairs(pet.breeds or {}) do found = found or filters.breeds[breed] == true end
+        if not found then return false end
+    end
     if Restricted(filters.families) and (not Number(pet.petType, isSecret) or not filters.families[pet.petType]) then return false end
     if Restricted(filters.tough) and (not Number(pet.petType, isSecret) or not filters.tough[tough[pet.petType]]) then return false end
     if Restricted(filters.strong) then
         local found = false
         for _, ability in ipairs(pet.abilities or {}) do
-            if Number(ability.petType, isSecret) and filters.strong[strong[ability.petType]] then found = true; break end
+            if not ability.noHints and Number(ability.petType, isSecret) and filters.strong[strong[ability.petType]] then found = true; break end
         end
         if not found then return false end
     end
@@ -101,20 +121,24 @@ local function Matches(pet, query, filters, isSecret)
     return true
 end
 
-function Q.Filter(pets, query, filters, isSecret)
+--- Sorted by name with favorites first, or by the highest value of a stat. Missing pets always come last.
+function Q.Filter(pets, query, filters, isSecret, sort)
     local matches, result = {}, {}
     if not query.valid then return result end
     filters = filters or {}
+    local stat = sort ~= "name" and sort or nil
     for index, pet in ipairs(pets) do
         if Matches(pet, query, filters, isSecret) then
             local name = Public(pet.name, "string", isSecret) and pet.name
                 or Public(pet.speciesName, "string", isSecret) and pet.speciesName or ""
-            local rank = pet.owned ~= true and 3 or pet.favorite == true and 1 or 2
-            matches[#matches + 1] = { pet = pet, rank = rank, name = name:lower(), index = index }
+            local rank = pet.owned ~= true and 3 or not stat and pet.favorite == true and 1 or 2
+            matches[#matches + 1] = { pet = pet, rank = rank, name = name:lower(), index = index,
+                value = stat and Number(pet[stat], isSecret) and pet[stat] or 0 }
         end
     end
     table.sort(matches, function(a, b)
         if a.rank ~= b.rank then return a.rank < b.rank end
+        if a.value ~= b.value then return a.value > b.value end
         if a.name == b.name then return a.index < b.index end
         return a.name < b.name
     end)

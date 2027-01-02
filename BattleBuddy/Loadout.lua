@@ -75,6 +75,7 @@ function Loadout.Pet(slot)
     local health, maximum, power, speed, rarity = Read(C_PetJournal and C_PetJournal.GetPetStats, pet.id)
     pet.health, pet.maximum, pet.power, pet.speed, pet.rarity =
         Number(health), Number(maximum), Number(power), Number(speed), Number(rarity)
+    pet.breeds = BattleBuddyBreeds.Find(pet.species, pet.level, pet.rarity, pet.maximum, pet.power, pet.speed)
     if pet.species then
         pet.abilities, pet.levels = Read(C_PetJournal and C_PetJournal.GetPetAbilityList, pet.species)
     end

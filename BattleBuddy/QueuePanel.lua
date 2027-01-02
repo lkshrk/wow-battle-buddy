@@ -2,7 +2,7 @@ BattleBuddyQueuePanel = {}
 
 local Panel = BattleBuddyQueuePanel
 local Queue, List, C = BattleBuddyQueue, BattleBuddyPetList, BattleBuddyCompatibility
-local ROW_HEIGHT, CONFIRM_SECONDS = 44, 3
+local ROW_HEIGHT, CONFIRM_SECONDS = 38, 3
 local confirming, refreshing, droppedAt
 local added = {}
 
@@ -72,7 +72,8 @@ end
 
 function Panel.BindRow(row, data)
     if Combat() then return end
-    local fresh = not row.icon
+    local fresh = not row.face
+    row.cardSide = "left"
     List.BindRow(row, data.pet)
     row.petID = data.petID
     row:SetAlpha(data.preferred and 1 or 0.65)

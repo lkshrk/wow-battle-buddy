@@ -74,7 +74,7 @@ C_PetJournal = {
     end,
     SetAbility = function(slot, tier, ability) chosen[slot][tier] = ability end,
 }
-for _, file in ipairs({ "Compatibility", "Store", "Persistence", "Teams", "Script/Parser", "Script/Share", "TeamStrings",
+for _, file in ipairs({ "Compatibility", "BreedData", "Breeds", "Store", "Persistence", "Teams", "Script/Parser", "Script/Share", "TeamStrings",
     "Alternatives", "RandomPet", "SpecialSlots", "TeamMenus", "TeamsPanel" }) do
     dofile(root .. "/BattleBuddy/" .. file .. ".lua")
 end

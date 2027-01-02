@@ -62,12 +62,16 @@ local function Identifier(value, maximum)
     if value and value >= 1 and value % 1 == 0 and (not maximum or value <= maximum) then return value end
 end
 
+local knownAbilities = {}
+
 function Compatibility.ReadPetCollection()
     local public = Compatibility.PublicValueOfType
     local rows, seenPets, seenSpecies, abilities = {}, {}, {}, {}
     local summoned = public(ReadCall(C_PetJournal, "GetSummonedPetGUID"), "string")
     local function Add(petID, speciesID, owned, customName, level, favorite, speciesName, icon, petType, xp, maxXP, canBattle)
         petID, speciesID = public(petID, "string"), Identifier(speciesID)
+        owned = public(owned, "boolean")
+        level = owned and Number(level) or nil
         if not speciesID or (petID and seenPets[petID]) or (not petID and seenSpecies[speciesID]) then return end
         if petID then seenPets[petID] = true end
         seenSpecies[speciesID] = true
@@ -77,28 +81,34 @@ function Compatibility.ReadPetCollection()
         local current, health, power, speed, quality, wrapped
         if petID then current, health, power, speed, quality = ReadCall(C_PetJournal, "GetPetStats", petID) end
         if petID then wrapped = ReadCall(C_PetJournal, "PetNeedsFanfare", petID) == true end
+        abilities[speciesID] = abilities[speciesID] or knownAbilities[speciesID]
         if not abilities[speciesID] then
-            local list = {}
+            local list, complete = {}, true
             local source = ReadCall(C_PetJournal, "GetPetAbilityListTable", speciesID)
             if type(source) == "table" then
                 for index = 1, #source do
                     local entry = Compatibility.ReadField(source, index)
                     local id = Identifier((Compatibility.ReadField(entry, "abilityID")))
                     if id then
-                        local _, abilityName, _, _, description, _, family = ReadCall(C_PetBattles, "GetAbilityInfoByID", id)
+                        local _, abilityName, _, _, description, _, family, noHints = ReadCall(C_PetBattles, "GetAbilityInfoByID", id)
                         list[#list + 1] = { name = public(abilityName, "string"),
-                            description = public(description, "string"), petType = Identifier(family, 10) }
+                            description = public(description, "string"), petType = Identifier(family, 10),
+                            noHints = public(noHints, "boolean") }
                     end
+                    local last = list[#list]
+                    complete = complete and id ~= nil and last.name ~= nil and last.description ~= nil and last.petType ~= nil
                 end
+                if complete and #source > 0 then knownAbilities[speciesID] = list end
             end
             abilities[speciesID] = list
         end
-        rows[#rows + 1] = { petID = petID, speciesID = speciesID, name = name,
+        local breeds = BattleBuddyBreeds.Find(speciesID, level, Number(quality), Number(health), Number(power), Number(speed))
+        rows[#rows + 1] = { petID = petID, speciesID = speciesID, name = name, breeds = breeds,
             speciesName = speciesName, icon = Identifier(icon), petType = Identifier(petType, 10),
-            level = Number(level), xp = Number(xp), maxXP = Number(maxXP), canBattle = public(canBattle, "boolean"),
+            level = level, xp = Number(xp), maxXP = Number(maxXP), canBattle = public(canBattle, "boolean"),
             currentHealth = Number(current), health = Number(health), wrapped = wrapped == true, power = Number(power),
             speed = Number(speed), quality = Number(quality),
-            owned = public(owned, "boolean"), favorite = public(favorite, "boolean"),
+            owned = owned, favorite = public(favorite, "boolean"),
             summoned = petID ~= nil and petID == summoned, abilities = abilities[speciesID] }
     end
     local owned = ReadCall(C_PetJournal, "GetOwnedPetIDs")

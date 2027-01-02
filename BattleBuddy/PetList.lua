@@ -1,11 +1,14 @@
 BattleBuddyPetList = {}
 
 local List = BattleBuddyPetList
-local ROW_HEIGHT, EXPANDED_HEIGHT, COLLAPSED_HEIGHT = 44, 115, 56
-local families = { "Humanoid", "Dragon", "Flying", "Undead", "Critter", "Magical", "Elemental", "Beast", "Water", "Mechanical" }
-local collection, duplicates, inTeams = {}, {}, {}
-local registeredDev
-List.filters = { families = {}, strong = {}, tough = {} }
+local Theme, Card = BattleBuddyTheme, BattleBuddyPetCard
+local ROW_WIDTH, ROW_HEIGHT = 232, 37
+local REFRESH_DELAY = 0.1
+local collection, byID = {}, {}
+local registeredDev, shown, waiting
+
+local function NoFilters() return { families = {}, strong = {}, tough = {}, breeds = {} } end
+List.filters, List.sort = NoFilters(), "name"
 
 local function InCombat()
     return InCombatLockdown and InCombatLockdown() or false
@@ -57,6 +60,7 @@ local function MenuButton(root, text, problem, action)
 end
 
 local function PetMenu(row)
+    Card.Hide()
     local pet = row.pet
     local id, name = pet.petID, pet.name or pet.speciesName or "Unknown pet"
     local teams = PetsInTeams()
@@ -109,200 +113,198 @@ local function Restricted(value)
     return state ~= "usable"
 end
 
-local function Label(parent, text, font)
-    local label = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
-    label:SetText(text)
-    return label
-end
-
-local function FamilyTexture(family)
-    return families[family] and ("Interface\\PetBattles\\PetIcon-" .. families[family]) or nil
-end
-
 List.selectionBoxes = {}
 
-local function Selection(row)
+local function PaintRow(row)
     local id = row.pet.petID or row.pet.speciesID
-    row.selected:SetShown(id ~= nil and List.selectedPetID == id)
+    local selected = id ~= nil and List.selectedPetID == id
+    row.selected:SetShown(selected)
+    Theme.Paint(row.fill, selected and "picked" or row.hovered and "hover" or "row")
+end
+
+local function CreateRow(row)
+    row.fill = Theme.Fill(row, "row")
+    row.selected = row:CreateTexture(nil, "BORDER")
+    row.selected:SetWidth(3)
+    row.selected:SetPoint("TOPLEFT")
+    row.selected:SetPoint("BOTTOMLEFT")
+    Theme.Paint(row.selected, "accent")
+    row.face = Theme.Icon(row, 32, 2)
+    row.face:SetPoint("LEFT", 4, 0)
+    row.favorite = row.face:CreateTexture(nil, "OVERLAY")
+    row.favorite:SetSize(16, 16)
+    row.favorite:SetPoint("TOPLEFT", -4, 4)
+    row.favorite:SetAtlas("PetJournal-FavoritesIcon")
+    row.name = Theme.Text(row, "GameFontHighlight")
+    row.name:SetPoint("TOPLEFT", 42, -6)
+    row.name:SetPoint("RIGHT", -38, 0)
+    row.icons = CreateFrame("Frame", nil, row)
+    row.icons:SetAllPoints()
+    row.family = row.icons:CreateTexture(nil, "ARTWORK")
+    row.family:SetSize(13, 13)
+    row.family:SetPoint("TOPLEFT", 42, -21)
+    row.level = Theme.Text(row, "GameFontNormal", nil, 30, "RIGHT")
+    row.level:SetPoint("TOPRIGHT", -6, -6)
+    row.breed = Theme.Text(row, "GameFontHighlightSmall", "text", 30, "RIGHT")
+    row.breed:SetPoint("TOPRIGHT", -6, -23)
+    row.state = Theme.Text(row, "GameFontHighlightSmall", nil, nil, "RIGHT")
+    row.state:SetPoint("TOPRIGHT", -40, -23)
+    row.kind = Theme.Text(row, "GameFontHighlightSmall", "muted")
+    row.kind:SetPoint("TOPLEFT", 58, -23)
+    row.kind:SetPoint("RIGHT", row.state, "LEFT", -4, 0)
+    row:RegisterForDrag("LeftButton")
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnEnter", function() row.hovered = true; PaintRow(row) end)
+    row:SetScript("OnLeave", function() row.hovered = false; PaintRow(row) end)
+    row:SetScript("OnDragStart", function()
+        if not InCombat() and row.pet.owned == true and row.pet.petID then
+            BattleBuddyCompatibility.PickupPet(row.pet.petID)
+        end
+    end)
+    row:SetScript("OnClick", function(_, button)
+        if InCombat() then return end
+        if button == "RightButton" then return PetMenu(row) end
+        List.selectedPetID = row.pet.petID or row.pet.speciesID
+        for _, box in ipairs(List.selectionBoxes) do box:ForEachFrame(PaintRow) end
+        if List.onSelectionChanged then List.onSelectionChanged() end
+    end)
+    row:SetScript("OnDoubleClick", function(_, button)
+        if button == "LeftButton" and row.pet.owned == true and row.pet.petID then List.Summon(row.pet.petID) end
+    end)
+    Card.Attach(row, function() return row.pet.speciesID and row.pet end)
+end
+
+local function State(pet)
+    if pet.wrapped then return "New", "accent" end
+    if pet.currentHealth == 0 and pet.health ~= 0 then return "Dead", "bad" end
+    if pet.currentHealth and pet.health and pet.currentHealth < pet.health then return "Hurt", "hurt" end
+    if pet.summoned == true then return "Summoned", "good" end
+    return "", "muted"
 end
 
 function List.BindRow(row, pet)
     if InCombat() then return end
-    if not row.icon then
-        row:SetHeight(ROW_HEIGHT)
-        row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-        row.background = row:CreateTexture(nil, "BACKGROUND")
-        row.background:SetAllPoints()
-        row.background:SetColorTexture(0.02, 0.02, 0.02, 0.9)
-        row.icon = row:CreateTexture(nil, "ARTWORK")
-        row.icon:SetSize(40, 40)
-        row.icon:SetPoint("LEFT", row, "LEFT", 2, 0)
-        row.border = row:CreateTexture(nil, "OVERLAY")
-        row.border:SetSize(42, 42)
-        row.border:SetPoint("CENTER", row.icon, "CENTER", 0, 0)
-        row.border:SetTexture("Interface\\Common\\WhiteIconFrame")
-        row.dead = row:CreateTexture(nil, "OVERLAY")
-        row.dead:SetSize(36, 36)
-        row.dead:SetPoint("CENTER", row.icon, "CENTER", 0, 0)
-        row.dead:SetTexture("Interface\\RaidFrame\\ReadyCheck-NotReady")
-        row.injured = row:CreateTexture(nil, "OVERLAY")
-        row.injured:SetSize(16, 16)
-        row.injured:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMLEFT", 0, 0)
-        row.injured:SetTexture("Interface\\Icons\\INV_Misc_Bandage_15")
-        row.levelBadge = row:CreateTexture(nil, "OVERLAY")
-        row.levelBadge:SetSize(19, 19)
-        row.levelBadge:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT", 2, 0)
-        row.levelBadge:SetAtlas("PetJournal-LevelBubble")
-        row.level = Label(row, "", "NumberFontNormalSmall")
-        row.level:SetPoint("CENTER", row.levelBadge, "CENTER", 0, 0)
-        row.name = Label(row, "")
-        row.name:SetPoint("LEFT", row, "LEFT", 48, 0)
-        row.name:SetPoint("RIGHT", row, "RIGHT", -34, 0)
-        row.name:SetJustifyH("LEFT")
-        row.name:SetWordWrap(false)
-        row.family = row:CreateTexture(nil, "BORDER")
-        row.family:SetSize(86, 42)
-        row.family:SetPoint("RIGHT", row, "RIGHT", -1, 0)
-        row.family:SetTexCoord(0.0078125, 0.7109375, 0.74609375, 0.91796875)
-        row.breed = Label(row, "")
-        row.breed:SetPoint("BOTTOMRIGHT", row.family, "BOTTOMRIGHT", -2, 0)
-        row.breed:SetJustifyH("RIGHT")
-        row.favorite = row:CreateTexture(nil, "OVERLAY")
-        row.favorite:SetSize(14, 14)
-        row.favorite:SetPoint("TOPLEFT", row.icon, "TOPLEFT", -3, 3)
-        row.favorite:SetAtlas("PetJournal-FavoritesIcon")
-        row.duplicate = Label(row, "")
-        row.duplicate:SetPoint("TOPRIGHT", row, "TOPRIGHT", -3, -2)
-        row.inTeam = Label(row, "T")
-        row.inTeam:SetTextColor(0.2, 1, 0.2)
-        row.inTeam:SetPoint("TOPRIGHT", row, "TOPRIGHT", -23, -2)
-        row.summoned = row:CreateTexture(nil, "BACKGROUND")
-        row.summoned:SetAllPoints()
-        row.summoned:SetColorTexture(0.12, 0.3, 0.15, 0.4)
-        row.selected = row:CreateTexture(nil, "BORDER")
-        row.selected:SetAllPoints()
-        row.selected:SetColorTexture(0.5, 0.4, 0.1, 0.3)
-        row:RegisterForDrag("LeftButton")
-        row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        row:SetScript("OnDragStart", function(self)
-            if not InCombat() and self.pet.owned == true and self.pet.petID then
-                BattleBuddyCompatibility.PickupPet(self.pet.petID)
-            end
-        end)
-        row:SetScript("OnClick", function(self, button)
-            if InCombat() then return end
-            if button == "RightButton" then return PetMenu(self) end
-            List.selectedPetID = self.pet.petID or self.pet.speciesID
-            for _, box in ipairs(List.selectionBoxes) do box:ForEachFrame(Selection) end
-            if List.onSelectionChanged then List.onSelectionChanged() end
-        end)
-        row:SetScript("OnDoubleClick", function(self, button)
-            if button == "LeftButton" and self.pet.owned == true and self.pet.petID then List.Summon(self.pet.petID) end
-        end)
-    end
     row.pet = pet
-    row.icon:SetTexture(pet.wrapped and COLLECTIONS_FANFARE_ICON or pet.icon)
-    local hurt = pet.currentHealth and pet.health and pet.currentHealth < pet.health
-    row.dead:SetShown(pet.currentHealth == 0 and pet.health ~= 0)
-    row.injured:SetShown(hurt == true and pet.currentHealth > 0)
-    row.level:SetText(pet.level and tostring(pet.level) or "")
-    row.levelBadge:SetShown(pet.level ~= nil)
+    if not row.face then CreateRow(row) end
+    local quality = pet.owned == true and Theme.qualities[BattleBuddyCompatibility.PublicValueOfType(pet.quality, "number")]
+    local color = quality and quality[2] or "dim"
+    row.face.texture:SetTexture(pet.wrapped and COLLECTIONS_FANFARE_ICON or pet.icon)
+    row.face.texture:SetDesaturated(pet.owned ~= true or pet.currentHealth == 0)
+    Theme.Paint(row.face.rim, color)
     row.name:SetText(pet.name or pet.speciesName or "Unknown pet")
-    local quality = BattleBuddyCompatibility.PublicValueOfType(pet.quality, "number")
-    local color = pet.owned == true and quality and ColorManager.GetColorDataForItemQuality(quality - 1)
-    local r, g, b = color and color.r or 0.5, color and color.g or 0.5, color and color.b or 0.5
-    row.name:SetTextColor(r, g, b)
-    row.border:SetVertexColor(r, g, b)
-    row.family:SetTexture(FamilyTexture(pet.petType))
-    row.breed:SetText("")
+    Theme.Paint(row.name, color)
     row.favorite:SetShown(pet.favorite == true)
-    local count = duplicates[pet.speciesID] or 0
-    row.duplicate:SetText(count > 1 and tostring(count) or "")
-    row.duplicate:SetShown(count > 1)
-    row.inTeam:SetShown(inTeams[pet.petID] == true or inTeams[pet.speciesID] == true)
-    row.summoned:SetShown(pet.summoned == true)
-    Selection(row)
+    row.family:SetTexture(Theme.FamilyIcon(pet.petType))
+    local family = Theme.families[pet.petType] or ""
+    row.kind:SetText(quality and quality[1] .. " " .. family or pet.speciesID and pet.owned ~= true and family .. ", not owned" or family)
+    local state, tone = State(pet)
+    row.state:SetText(state)
+    Theme.Paint(row.state, tone)
+    row.level:SetText(pet.level and tostring(pet.level) or "")
+    Theme.Paint(row.level, pet.level == 25 and "accent" or "text")
+    local breeds = pet.breeds or {}
+    row.breed:SetText(#breeds > 1 and "?" or breeds[1] or "")
+    PaintRow(row)
+    Card.Update(row, pet)
 end
 
-local function Layout()
-    local frame = List.frame
-    local header = frame.expanded and EXPANDED_HEIGHT or COLLAPSED_HEIGHT
-    frame.familyBar:SetShown(frame.expanded)
-    frame.expand:SetText(frame.expanded and "^" or "v")
-    frame.summary:ClearAllPoints()
-    frame.summary:SetPoint("TOPLEFT", frame, "TOPLEFT", 5, -header)
-    frame.summary:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -18, -header)
-    frame.scrollBox:ClearAllPoints()
-    frame.scrollBox:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -(header + (frame.summary:IsShown() and 20 or 0)))
-    frame.scrollBox:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -18, 3)
+function List.Find(petID) return byID[petID] end
+
+--- Every owned pet of a species.
+function List.Copies(speciesID)
+    local copies = {}
+    for _, pet in ipairs(collection) do
+        if pet.owned == true and pet.speciesID == speciesID then copies[#copies + 1] = pet end
+    end
+    return copies
+end
+
+local function Count(value)
+    return BreakUpLargeNumbers and BreakUpLargeNumbers(value) or tostring(value)
+end
+
+local function SamePets(before, now)
+    if not before or #before ~= #now then return false end
+    for index, pet in ipairs(now) do if before[index] ~= pet then return false end end
+    return true
 end
 
 function List.ApplyFilters(retainScrollPosition)
     local frame = List.frame
     if not frame or InCombat() then return end
-    local ranges = {}
-    for key, edit in pairs(frame.ranges) do ranges[key] = edit:GetText() end
-    List.query = BattleBuddyPetQuery.Parse(frame.search:GetText(), ranges)
+    List.query = BattleBuddyPetQuery.Parse(frame.search:GetText())
     -- A value typed halfway is left out, everything else still filters.
     local usable = { valid = true, terms = List.query.terms, constraints = List.query.constraints }
-    List.results = BattleBuddyPetQuery.Filter(collection, usable, List.filters, Restricted)
-    for key, edit in pairs(frame.ranges) do
-        local invalid = List.query.errors[key] ~= nil
-        edit:SetTextColor(1, invalid and 0.2 or 1, invalid and 0.2 or 1)
-        edit.hint:SetShown(edit:GetText() == "")
-    end
-    local invalid = List.query.errors.search ~= nil
-    frame.search:SetTextColor(1, invalid and 0.2 or 1, invalid and 0.2 or 1)
-    frame.search.hint:SetShown(frame.search:GetText() == "")
-    local active = List.query.active or List.filters.level25 or List.filters.rare
-    for index, key in ipairs({ "families", "strong", "tough" }) do
-        if next(List.filters[key]) then active = true end
-        frame.tabs[key]:SetText((next(List.filters[key]) and "* " or "") .. ({ "Pet Type", "Strong Vs", "Tough Vs" })[index])
-        frame.tabs[key]:SetNormalTexture(frame.category == key and "Interface\\Buttons\\UI-Panel-Button-Down"
-            or "Interface\\Buttons\\UI-Panel-Button-Up")
-    end
-    frame.level25:SetNormalTexture(List.filters.level25 and "Interface\\Buttons\\UI-Panel-Button-Down"
-        or "Interface\\Buttons\\UI-Panel-Button-Up")
-    local group = List.filters[frame.category]
-    for index, button in ipairs(frame.families) do
-        button.icon:SetAlpha((not next(group) or group[index]) and 1 or 0.3)
-        button.selected:SetShown(group[index] == true)
-    end
-    frame.summary:SetText(tostring(#List.results) .. " pets")
-    frame.summary:SetShown(active or not List.query.valid)
-    Layout()
+    List.results = BattleBuddyPetQuery.Filter(collection, usable, List.filters, Restricted, List.sort)
+    Theme.Paint(frame.search, List.query.valid and "text" or "bad")
+    local top = BattleBuddyPetFilters.Refresh(List.query.active)
+    frame.scrollBox:SetPoint("TOPLEFT", 8, -top)
+    local owned = 0
+    for _, pet in ipairs(collection) do if pet.owned == true then owned = owned + 1 end end
+    frame.total:SetText(#List.results < #collection and ("Showing %s, total pets: %s"):format(Count(#List.results), Count(owned))
+        or "Total pets: " .. Count(owned))
+    frame.empty:SetShown(#List.results == 0)
+    -- A new data provider releases every row, which would take the card from the mouse.
+    if SamePets(shown, List.results) then return frame.scrollBox:ForEachFrame(List.BindRow) end
+    shown = List.results
     frame.scrollBox:SetDataProvider(CreateDataProvider(List.results), retainScrollPosition == true)
 end
 
-function List.Refresh()
-    if not List.frame or not List.frame:IsVisible() or InCombat() then return end
-    collection = BattleBuddyCompatibility.ReadPetCollection() or {}
-    duplicates, inTeams = {}, PetsInTeams()
-    for _, pet in ipairs(collection) do
-        if pet.owned == true and pet.speciesID then
-            duplicates[pet.speciesID] = (duplicates[pet.speciesID] or 0) + 1
-        end
-    end
-    List.ApplyFilters(true)
+function List.SetFilter(key, value)
+    List.filters[key] = value
+    List.ApplyFilters()
 end
 
-local function Input(parent, text, template)
-    local edit = CreateFrame("EditBox", nil, parent, template or "InputBoxTemplate")
-    edit:SetAutoFocus(false)
-    edit:SetHeight(22)
-    edit:SetMaxLetters(256)
-    edit:SetText("")
-    edit.hint = template and edit.Instructions
-    if edit.hint then
-        edit.hint:SetText(text)
-    else
-        edit.hint = Label(edit, text)
-        edit.hint:SetPoint("LEFT", edit, "LEFT", 2, 0)
-        edit.hint:SetTextColor(0.5, 0.5, 0.5)
+function List.SetSort(sort)
+    List.sort = sort
+    List.ApplyFilters()
+end
+
+function List.Reset()
+    List.filters, List.sort = NoFilters(), "name"
+    List.frame.search:SetText("")
+    List.ApplyFilters()
+end
+
+--- Puts new facts into the pets already known, so that rows and card keep theirs.
+local function KeepKnown(rows)
+    local known = {}
+    for _, pet in ipairs(collection) do known[pet.petID or pet.speciesID or pet] = pet end
+    for index, row in ipairs(rows) do
+        local pet = known[row.petID or row.speciesID]
+        if pet and pet ~= row then
+            for key in pairs(pet) do pet[key] = nil end
+            for key, value in pairs(row) do pet[key] = value end
+            rows[index] = pet
+        end
     end
-    edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    edit:HookScript("OnTextChanged", function() List.ApplyFilters() end)
-    return edit
+    return rows
+end
+
+local function Ready()
+    return List.frame ~= nil and List.frame:IsVisible() and not InCombat()
+end
+
+function List.MarkSummoned()
+    if not Ready() then return end
+    local summoned = Journal("GetSummonedPetGUID")
+    for _, pet in ipairs(collection) do pet.summoned = pet.petID ~= nil and pet.petID == summoned end
+    List.frame.scrollBox:ForEachFrame(List.BindRow)
+end
+
+function List.Refresh()
+    if not Ready() then return end
+    collection, byID = KeepKnown(BattleBuddyCompatibility.ReadPetCollection() or {}), {}
+    local copies, used = {}, PetsInTeams()
+    for _, pet in ipairs(collection) do
+        if pet.owned == true and pet.speciesID then copies[pet.speciesID] = (copies[pet.speciesID] or 0) + 1 end
+        if pet.petID then byID[pet.petID] = pet end
+    end
+    for _, pet in ipairs(collection) do
+        pet.copies = pet.owned == true and copies[pet.speciesID] or 0
+        pet.inTeam = used[pet.petID] == true or used[pet.speciesID] == true
+    end
+    List.ApplyFilters(true)
 end
 
 function List.Mount(parent)
@@ -311,100 +313,30 @@ function List.Mount(parent)
     local frame = CreateFrame("Frame", nil, parent)
     List.frame = frame
     frame:SetAllPoints()
-    frame.expanded, frame.category = true, "families"
-    frame.expand = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    frame.expand:SetSize(20, 22)
-    frame.expand:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3)
-    frame.expand:SetScript("OnClick", function()
-        if InCombat() then return end
-        frame.expanded = not frame.expanded
-        Layout()
+    frame.title = Theme.Text(frame, "GameFontNormalLarge")
+    frame.title:SetPoint("TOPLEFT", 10, -11)
+    frame.title:SetText("Pets")
+    frame.total = Theme.Text(frame, "GameFontHighlightSmall", "muted", 260, "RIGHT")
+    frame.total:SetPoint("TOPRIGHT", -10, -14)
+    frame.search = Theme.Search(frame, 340, "Search pets and abilities")
+    frame.search:SetPoint("TOPLEFT", 16, -38)
+    frame.search:HookScript("OnTextChanged", function() List.ApplyFilters() end)
+    Theme.Tooltip(frame.search, function()
+        return "Search pets and abilities", "Stats work too, such as level=25 health>1400 speed=250-300."
     end)
-    frame.search = Input(frame, "Search pets / abilities", "SearchBoxTemplate")
-    frame.search:SetPoint("TOPLEFT", frame, "TOPLEFT", 30, -3)
-    frame.search:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -6, -3)
-    frame.ranges = {}
-    for index, key in ipairs({ "health", "power", "speed" }) do
-        local edit = Input(frame, ({ "HP < = >", "Power < = >", "Speed < = >" })[index])
-        edit:SetSize(82, 22)
-        edit:SetPoint("TOPLEFT", frame, "TOPLEFT", 8 + (index - 1) * 90, -30)
-        frame.ranges[key] = edit
-    end
-    frame.familyBar = CreateFrame("Frame", nil, frame)
-    frame.familyBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -56)
-    frame.familyBar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, -56)
-    frame.familyBar:SetHeight(56)
-    frame.level25 = CreateFrame("Button", nil, frame.familyBar, "UIPanelButtonTemplate")
-    frame.level25:SetSize(26, 22)
-    frame.level25:SetPoint("TOPLEFT", frame.familyBar, "TOPLEFT", 0, 0)
-    frame.level25:SetText("25")
-    frame.level25:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    frame.level25:SetScript("OnClick", function(_, button)
-        if InCombat() then return end
-        if button == "RightButton" then
-            local enabled = not (List.filters.level25 and List.filters.rare)
-            List.filters.level25, List.filters.rare = enabled, enabled
-        else
-            List.filters.level25, List.filters.rare = not List.filters.level25, false
-        end
-        List.ApplyFilters()
-    end)
-    frame.tabs, frame.families = {}, {}
-    for index, key in ipairs({ "families", "strong", "tough" }) do
-        local tab = CreateFrame("Button", nil, frame.familyBar, "UIPanelButtonTemplate")
-        tab:SetSize(80, 22)
-        tab:SetPoint("TOPLEFT", frame.familyBar, "TOPLEFT", 28 + (index - 1) * 80, 0)
-        tab:SetText(({ "Pet Type", "Strong Vs", "Tough Vs" })[index])
-        tab:SetScript("OnClick", function()
-            if InCombat() then return end
-            frame.category = key
-            List.ApplyFilters()
-        end)
-        frame.tabs[key] = tab
-    end
-    for index = 1, 10 do
-        local button = CreateFrame("Button", nil, frame.familyBar)
-        button:SetSize(26, 26)
-        button:SetPoint("TOPLEFT", frame.familyBar, "TOPLEFT", 2 + (index - 1) * 27, -27)
-        button.icon = button:CreateTexture(nil, "ARTWORK")
-        button.icon:SetAllPoints()
-        button.icon:SetTexture(FamilyTexture(index))
-        button.icon:SetTexCoord(0.4921875, 0.796875, 0.50390625, 0.65625)
-        button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
-        button.selected = button:CreateTexture(nil, "OVERLAY")
-        button.selected:SetSize(40, 40)
-        button.selected:SetPoint("CENTER", button, "CENTER", 0, 0)
-        button.selected:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
-        button.selected:SetBlendMode("ADD")
-        button.selected:SetVertexColor(1, 0.82, 0)
-        button:SetScript("OnClick", function()
-            if InCombat() then return end
-            local group = List.filters[frame.category]
-            if IsAltKeyDown and IsAltKeyDown() then
-                for family = 1, 10 do group[family] = family == index or nil end
-            elseif IsShiftKeyDown and IsShiftKeyDown() then
-                for family = 1, 10 do group[family] = family ~= index or nil end
-            else group[index] = not group[index] or nil end
-            local count = 0
-            for _ in pairs(group) do count = count + 1 end
-            if count == 10 then List.filters[frame.category] = {} end
-            List.ApplyFilters()
-        end)
-        frame.families[index] = button
-    end
-    frame.summary = Label(frame, "")
-    frame.summary:SetHeight(20)
-    frame.summary:Hide()
-    frame.scrollBox = CreateFrame("Frame", nil, frame, "WowScrollBoxList")
-    table.insert(List.selectionBoxes, frame.scrollBox)
-    frame.scrollBar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
-    frame.scrollBar:SetPoint("TOPLEFT", frame.scrollBox, "TOPRIGHT", 3, 0)
-    frame.scrollBar:SetPoint("BOTTOMLEFT", frame.scrollBox, "BOTTOMRIGHT", 3, 0)
-    local view = CreateScrollBoxListLinearView()
+    BattleBuddyPetFilters.Mount(frame)
+    local view = CreateScrollBoxListGridView(2, 0, 0, 0, 0, 3, 1)
     view:SetElementInitializer("Button", List.BindRow)
-    view:SetElementExtent(ROW_HEIGHT)
-    ScrollUtil.InitScrollBoxListWithScrollBar(frame.scrollBox, frame.scrollBar, view)
+    view:SetElementSize(ROW_WIDTH, ROW_HEIGHT)
+    frame.scrollBox, frame.scrollBar = Theme.ScrollList(frame, view)
+    frame.scrollBox:SetPoint("TOPLEFT", 8, -96)
+    frame.scrollBox:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -11, 7)
+    table.insert(List.selectionBoxes, frame.scrollBox)
+    frame.empty = Theme.Text(frame, "GameFontHighlight", "muted", 300, "CENTER")
+    frame.empty:SetPoint("TOP", frame.scrollBox, "TOP", 0, -30)
+    frame.empty:SetText("No pet matches.")
     frame:SetScript("OnShow", List.Refresh)
+    frame:SetScript("OnHide", Card.Hide)
     List.Refresh()
     return frame
 end
@@ -426,9 +358,15 @@ if CreateFrame then
         "PET_JOURNAL_PET_DELETED", "PET_JOURNAL_PETS_HEALED", "PET_BATTLE_LEVEL_CHANGED", "COMPANION_UPDATE" }) do
         List.events:RegisterEvent(event)
     end
-    List.events:SetScript("OnEvent", function()
+    List.events:SetScript("OnEvent", function(_, event)
         RegisterDev()
-        List.Refresh()
+        if event == "COMPANION_UPDATE" then return List.MarkSummoned() end
+        if waiting or not Ready() then return end
+        waiting = true
+        C_Timer.After(REFRESH_DELAY, function()
+            waiting = false
+            List.Refresh()
+        end)
     end)
 end
 RegisterDev()

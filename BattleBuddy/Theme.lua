@@ -22,8 +22,8 @@ end
 
 function Theme.Paint(region, color)
     local c = Theme.colors[color] or color
-    if region:GetObjectType() == "FontString" then region:SetTextColor(c[1], c[2], c[3])
-    else region:SetColorTexture(c[1], c[2], c[3], 1) end
+    if region:GetObjectType() == "Texture" then region:SetColorTexture(c[1], c[2], c[3], 1)
+    else region:SetTextColor(c[1], c[2], c[3]) end
 end
 
 function Theme.Text(parent, font, color, width, justify)
@@ -116,6 +116,120 @@ function Theme.SignButton(parent, atlas, size, width, height, down, menu)
     return button
 end
 
+--- A button with an arrow at its right end. With a menu, a second click closes it again.
+function Theme.ArrowButton(parent, text, width, height, menu)
+    local button = Theme.SignButton(parent, "common-dropdown-icon-next", 12, width, height, menu ~= nil, menu)
+    button.sign:ClearAllPoints()
+    button.sign:SetPoint("RIGHT", -9, 0)
+    button.label:ClearAllPoints()
+    button.label:SetPoint("LEFT", 12, 0)
+    button:SetText(text)
+    return button
+end
+
+function Theme.Search(parent, width, hint)
+    local edit = CreateFrame("EditBox", nil, parent, "SearchBoxTemplate")
+    edit:SetSize(width, 22)
+    edit:SetAutoFocus(false)
+    edit:SetMaxLetters(256)
+    edit.Instructions:SetText(hint)
+    edit:SetScript("OnEscapePressed", edit.ClearFocus)
+    return edit
+end
+
+local function Framed(button)
+    button.rim = Theme.Fill(button, "line")
+    button.fill = button:CreateTexture(nil, "BORDER")
+    button.fill:SetPoint("TOPLEFT", 1, -1)
+    button.fill:SetPoint("BOTTOMRIGHT", -1, 1)
+    button.SetPicked = function(_, picked)
+        button.picked = picked
+        Theme.Paint(button.rim, picked and "accent" or "line")
+        button:PaintFill()
+    end
+    button.PaintFill = function()
+        Theme.Paint(button.fill, button.picked and "picked" or button.hovered and "hover" or button.calm or "row")
+        if button.label then Theme.Paint(button.label, button.picked and "accent" or "text") end
+    end
+    button:SetScript("OnEnter", function() button.hovered = true; button:PaintFill() end)
+    button:SetScript("OnLeave", function() button.hovered = false; button:PaintFill() end)
+end
+
+--- One of several options next to each other.
+function Theme.FamilyPick(parent, family)
+    local button = CreateFrame("Button", nil, parent)
+    button:SetSize(24, 24)
+    button.calm = "panel"
+    Framed(button)
+    button.face = CreateFrame("Frame", nil, button)
+    button.face:SetAllPoints()
+    button.icon = button.face:CreateTexture(nil, "ARTWORK")
+    button.icon:SetSize(18, 18)
+    button.icon:SetPoint("CENTER")
+    button.icon:SetTexture(Theme.FamilyIcon(family))
+    -- Dimmed when other families are picked instead.
+    button.SetPick = function(_, picked, others)
+        button:SetPicked(picked)
+        button.rim:SetShown(picked)
+        button.icon:SetAlpha(others and not picked and 0.4 or 1)
+    end
+    button:SetPick(false, false)
+    return button
+end
+
+--- An active filter; a click removes it.
+function Theme.Chip(parent)
+    local chip = CreateFrame("Button", nil, parent)
+    chip:SetHeight(22)
+    chip.fill = Theme.Fill(chip, "picked")
+    chip.face = CreateFrame("Frame", nil, chip)
+    chip.face:SetAllPoints()
+    chip.label = Theme.Text(chip.face, "GameFontHighlightSmall", "accent")
+    chip.label:SetPoint("LEFT", 8, 0)
+    chip.cross = chip.face:CreateTexture(nil, "ARTWORK")
+    chip.cross:SetSize(10, 10)
+    chip.cross:SetPoint("RIGHT", -7, 0)
+    chip.cross:SetAtlas("common-search-clearbutton")
+    chip.SetText = function(_, text)
+        chip.label:SetText(text)
+        chip:SetWidth(math.ceil(chip.label:GetStringWidth()) + 30)
+    end
+    chip:SetScript("OnEnter", function() Theme.Paint(chip.fill, "hover") end)
+    chip:SetScript("OnLeave", function() Theme.Paint(chip.fill, "picked") end)
+    return chip
+end
+
+function Theme.ScrollList(parent, view)
+    local box = CreateFrame("Frame", nil, parent, "WowScrollBoxList")
+    local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
+    bar:SetPoint("TOPLEFT", box, "TOPRIGHT", 2, 0)
+    bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 2, 0)
+    bar:SetHideIfUnscrollable(true)
+    ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
+    return box, bar
+end
+
+--- Lies over a shelf without taking the mouse from it.
+function Theme.Card(parent, width, height)
+    local card = CreateFrame("Frame", nil, parent, "TooltipBorderedFrameTemplate")
+    card:Hide()
+    card:SetFrameStrata("DIALOG")
+    card:SetSize(width, height)
+    local back = card:CreateTexture(nil, "BACKGROUND", nil, -8)
+    back:SetPoint("TOPLEFT", 4, -4)
+    back:SetPoint("BOTTOMRIGHT", -4, 4)
+    Theme.Paint(back, "window")
+    return card
+end
+
+function Theme.Rule(parent, width, y)
+    local line = parent:CreateTexture(nil, "ARTWORK")
+    line:SetSize(width, 1)
+    line:SetPoint("TOP", 0, y)
+    Theme.Paint(line, "line")
+    return line
+end
+
 --- A heading that switches what a shelf shows.
 function Theme.Tab(parent, text)
     local tab = CreateFrame("Button", nil, parent)
@@ -142,6 +256,13 @@ function Theme.Tab(parent, text)
     tab:SetText(text)
     tab:SetSelected(false)
     return tab
+end
+
+local STAT_ICONS = { power = { 0, 0 }, speed = { 0, 0.5 }, health = { 0.5, 0.5 } }
+function Theme.StatIcon(texture, stat)
+    local at = STAT_ICONS[stat]
+    texture:SetTexture("Interface\\PetBattles\\PetBattle-StatIcons")
+    texture:SetTexCoord(at[1], at[1] + 0.5, at[2], at[2] + 0.5)
 end
 
 function Theme.HealthBar(parent, width)

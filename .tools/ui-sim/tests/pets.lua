@@ -16,72 +16,185 @@ end
 local function Open()
     local frame = K.Open()
     K.Later(function()
-        local list = BattleBuddyPetList
-        list.filters = { families = {}, strong = {}, tough = {} }
-        list.frame.search:SetText("")
-        for _, edit in pairs(list.frame.ranges) do edit:SetText("") end
-        list.frame.expanded, list.frame.category = true, "families"
-        list.Refresh()
+        BattleBuddyPetList.Reset()
+        BattleBuddyPetFilters.SetOpen(false)
+        BattleBuddyPetCard.Hide()
     end)
-    return frame, BattleBuddyPetList.frame
+    return frame, BattleBuddyPetList.frame, BattleBuddyPetFilters.frame
 end
 
-K.Test("the pet list shows the journal's pets", function()
+local function Pick(filters, key, ...)
+    K.Later(function() Menu.GetManager():CloseMenus() end)
+    for index = 1, select("#", ...) do
+        filters.picks[key]:OpenMenu()
+        K.Pump()
+        K.Choose((select(index, ...)))
+        Menu.GetManager():CloseMenus()
+        K.Pump()
+    end
+end
+
+local function Family(family)
+    return ("|T%s:16:16|t %s"):format(BattleBuddyTheme.FamilyIcon(family), BattleBuddyTheme.families[family])
+end
+
+K.Test("the pet list shows the journal's pets in two columns", function()
     local frame, list = Open()
-    K.Equal(list:GetParent(), frame.pets, "the list's column")
     K.Equal(C_PetJournal.GetNumPets(), #BattleBuddyPetList.results, "pets in the list")
-    K.True(#K.Rows(list.scrollBox) >= 6, "only " .. #K.Rows(list.scrollBox) .. " rows are drawn")
+    local rows = K.Rows(list.scrollBox)
+    K.True(#rows >= 10, "only " .. #rows .. " rows are drawn")
+    local columns, bottom = {}, list.scrollBox:GetBottom()
+    for _, row in ipairs(rows) do
+        columns[math.floor(row:GetLeft() + 0.5)] = true
+        K.True(row:GetLeft() >= frame.pets:GetLeft() and row:GetRight() <= frame.pets:GetRight(), "a row leaves the shelf")
+    end
+    local count = 0
+    for _ in pairs(columns) do count = count + 1 end
+    K.Equal(2, count, "columns")
+    K.True(math.floor((list.scrollBox:GetTop() - bottom + 1) / 38) * 2 >= 14, "no room for 14 pets")
     local row = Row("Anubisath Idol")
     K.Equal("25", row.level:GetText(), "the level")
-    K.True(row.icon:GetTexture(), "the row has no icon")
-    for _, shown in ipairs(K.Rows(list.scrollBox)) do
-        K.True(shown:GetLeft() >= frame.pets:GetLeft() and shown:GetRight() <= frame.pets:GetRight(), "a row leaves the column")
-    end
+    K.Equal("Uncommon Humanoid", row.kind:GetText(), "the second line")
+    K.True(row.face.texture:GetTexture(), "the row has no icon")
 end)
 
-K.Test("searching narrows the list and counts the matches", function()
+K.Test("the number of pets is plain text", function()
     local _, list = Open()
+    local owned = 0
+    for _, pet in ipairs(BattleBuddyPetList.results) do if pet.owned then owned = owned + 1 end end
+    K.Equal("Total pets: " .. owned, list.total:GetText(), "the total")
     K.Type(list.search, "cat")
     K.Equal("Bombay Cat, Cat", Names(), "pets found")
-    K.Sees(list, "2 pets", "the summary")
+    K.Equal("Showing 2, total pets: " .. owned, list.total:GetText(), "the total while searching")
+    K.Type(list.search, "no such pet")
+    K.Sees(list, "No pet matches.", "the empty list")
     K.Type(list.search, "")
     K.Equal(C_PetJournal.GetNumPets(), #BattleBuddyPetList.results, "pets after clearing the search")
+    K.True(not list.empty:IsShown(), "the empty text stayed")
 end)
 
-K.Test("the level and family filters narrow the list", function()
+K.Test("a stat comparison in the search filters and a bad one turns red", function()
     local _, list = Open()
-    list.level25:Click()
-    K.Pump()
-    K.True(not Names():find("Bombay Cat", 1, true), "a level 1 pet passed the level 25 filter: " .. Names())
-    list.level25:Click()
-    list.families[10]:Click()
-    K.Pump()
-    K.Equal("Clockwork Gnome, Iron Starlette, Mechanical Squirrel", Names(), "mechanical pets")
-    K.Sees(list.tabs.families, "* Pet Type", "the filter tab")
-    list.families[10]:Click()
-    list.tabs.strong:Click()
-    list.families[1]:Click()
-    K.Pump()
-    K.Sees(list.tabs.strong, "* Strong Vs", "the filter tab")
-    K.True(#BattleBuddyPetList.results < C_PetJournal.GetNumPets(), "Strong Vs filtered nothing")
-end)
-
-K.Test("a stat range filters and a bad one turns red", function()
-    local _, list = Open()
-    K.Type(list.ranges.health, ">100000")
+    K.Type(list.search, "health>100000")
     K.Equal("", Names(), "pets with that much health")
-    K.Type(list.ranges.health, "nonsense")
-    local red, green = list.ranges.health:GetTextColor()
-    K.True(red > 0.9 and green < 0.5, "a bad range is not red")
+    K.Type(list.search, "health>nonsense")
+    local red, green = list.search:GetTextColor()
+    K.True(red > 0.9 and green < 0.5, "a bad comparison is not red")
+    K.Equal(C_PetJournal.GetNumPets(), #BattleBuddyPetList.results, "pets while the comparison is unfinished")
 end)
 
-K.Test("the filter header folds away", function()
-    local _, list = Open()
+K.Test("the filters fold out between the search and the list", function()
+    local _, list, filters = Open()
     local top = list.scrollBox:GetTop()
-    list.expand:Click()
+    K.True(not filters.picks.show:IsVisible() and filters.families[1]:IsVisible(), "the folded filters")
+    filters.toggle:Click()
     K.Pump()
-    K.True(not list.familyBar:IsShown(), "the family buttons stayed")
-    K.True(list.scrollBox:GetTop() > top, "the list did not grow")
+    K.True(filters.picks.show:IsVisible() and filters.picks.strong:IsVisible(), "the filters did not open")
+    K.True(list.scrollBox:GetTop() < top, "the list did not make room")
+    K.True(#K.Rows(list.scrollBox) >= 8, "fewer than 8 pets beside the open filters")
+    filters.toggle:Click()
+    K.Pump()
+    K.Equal(top, list.scrollBox:GetTop(), "the list after folding in")
+end)
+
+K.Test("family, level and quality narrow the list", function()
+    local _, _, filters = Open()
+    filters.toggle:Click()
+    Pick(filters, "level", "25")
+    K.True(not Names():find("Bombay Cat", 1, true), "a level 1 pet passed the level 25 filter: " .. Names())
+    Pick(filters, "level", "1-24")
+    K.Equal("Bombay Cat, Cat", Names(), "young pets")
+    Pick(filters, "level", "Any")
+    filters.families[10]:Click()
+    K.Equal("Clockwork Gnome, Iron Starlette, Mechanical Squirrel", Names(), "mechanical pets")
+    K.Equal("Filters (1)", filters.toggle:GetText(), "the button")
+    filters.families[10]:Click()
+    Pick(filters, "strong", Family(1))
+    K.True(#BattleBuddyPetList.results < C_PetJournal.GetNumPets(), "a strong ability filtered nothing")
+    Pick(filters, "strong", Family(1))
+    Pick(filters, "quality", "Rare")
+    for _, pet in ipairs(BattleBuddyPetList.results) do K.Equal(4, pet.quality, "the quality of " .. pet.name) end
+    Pick(filters, "quality", "Any")
+    K.Equal(C_PetJournal.GetNumPets(), #BattleBuddyPetList.results, "pets of any quality")
+    K.Equal("Filters", filters.toggle:GetText(), "the button without filters")
+end)
+
+K.Test("folded in, every filter is a chip that can be removed", function()
+    local _, _, filters = Open()
+    filters.toggle:Click()
+    Pick(filters, "level", "25")
+    Pick(filters, "strong", Family(5))
+    K.True(not filters.line:IsVisible(), "chips beside the open filters")
+    filters.toggle:Click()
+    K.Pump()
+    K.Equal("Strong against Critter", filters.chips[1].label:GetText(), "the first chip")
+    K.Equal("Level 25", filters.chips[2].label:GetText(), "the second chip")
+    K.True(not filters.chips[3] or not filters.chips[3]:IsShown(), "a third chip")
+    filters.chips[1]:Click()
+    K.Pump()
+    K.Equal(nil, next(BattleBuddyPetList.filters.strong), "the removed filter")
+    K.Equal("Level 25", filters.chips[1].label:GetText(), "the remaining chip")
+    filters.chips[1]:Click()
+    K.Pump()
+    K.True(not filters.chips[1]:IsVisible() and not filters.reset:IsVisible(), "the chip line stayed")
+    K.Equal(C_PetJournal.GetNumPets(), #BattleBuddyPetList.results, "pets without filters")
+end)
+
+K.Test("many filters do not run out of the shelf", function()
+    local frame, _, filters = Open()
+    filters.toggle:Click()
+    for family = 1, 4 do filters.families[family]:Click(); Pick(filters, "strong", Family(family)); Pick(filters, "tough", Family(family)) end
+    Pick(filters, "level", "25")
+    Pick(filters, "quality", "Uncommon")
+    BattleBuddyPetFilters.SetOpen(false)
+    K.Pump()
+    for _, chip in ipairs(filters.chips) do
+        if chip:IsShown() then K.True(chip:GetRight() <= filters.reset:GetLeft(), chip.label:GetText() .. " lies on Reset") end
+    end
+    K.Sees(filters, "4 families", "the chips")
+    K.True(filters.reset:GetRight() <= frame.pets:GetRight(), "Reset leaves the shelf")
+end)
+
+K.Test("Reset brings every pet back", function()
+    local _, list, filters = Open()
+    filters.toggle:Click()
+    Pick(filters, "level", "25")
+    filters.families[10]:Click()
+    BattleBuddyPetList.SetSort("speed")
+    K.Type(list.search, "gnome")
+    K.Equal("Clockwork Gnome", Names(), "pets found")
+    filters.reset:Click()
+    K.Pump()
+    K.Equal(C_PetJournal.GetNumPets(), #BattleBuddyPetList.results, "pets after Reset")
+    K.Equal("", list.search:GetText(), "the search after Reset")
+    K.Equal("Name", filters.picks.sort:GetText(), "the order after Reset")
+    K.True(not filters.reset:IsEnabled(), "Reset has nothing left to do")
+end)
+
+K.Test("the menus sort by a stat and hold the rarer filters", function()
+    local _, _, filters = Open()
+    K.BreedStats()
+    BattleBuddyPetList.Refresh()
+    K.Later(function() Menu.GetManager():CloseMenus() end)
+    filters.toggle:Click()
+    filters.picks.sort:OpenMenu()
+    K.Pump()
+    K.Choose("Speed")
+    K.Equal("Speed", filters.picks.sort:GetText(), "the order")
+    local results = BattleBuddyPetList.results
+    for index = 2, #results do K.True(not results[index].owned or results[index - 1].speed >= results[index].speed, "the order of speed") end
+    K.Team("Uses the cat", { "Cat" })
+    BattleBuddyPetList.Refresh()
+    filters.picks.show:OpenMenu()
+    K.Pump()
+    K.Choose("In a team")
+    K.True(Names():find("Cat", 1, true) and #results > #BattleBuddyPetList.results, "pets in a team: " .. Names())
+    K.Equal("Filters (1)", filters.toggle:GetText(), "the button")
+    BattleBuddyPetList.SetFilter("team", nil)
+    BattleBuddyPetList.filters.breeds["B/B"] = true
+    BattleBuddyPetList.ApplyFilters()
+    for _, pet in ipairs(BattleBuddyPetList.results) do K.Equal("B/B", pet.breeds[1], "the breed of " .. pet.name) end
+    K.True(#BattleBuddyPetList.results > 0, "no pet has the breed")
 end)
 
 K.Test("clicking a pet selects it and dragging picks it up", function()
@@ -116,10 +229,10 @@ K.Test("a double click calls and dismisses a pet", function()
     end
     DoubleClick("Iron Starlette")
     K.Equal(K.Pet("Iron Starlette"), calls[1], "the summoned pet")
-    K.True(Row("Iron Starlette").summoned:IsShown(), "the row is not marked as summoned")
+    K.True(Row("Iron Starlette").state:GetText() == "Summoned", "the row is not marked as summoned")
     DoubleClick("Iron Starlette")
     K.Equal(2, #calls, "calls after the second double click")
-    K.True(not Row("Iron Starlette").summoned:IsShown(), "the row stays marked after dismissing")
+    K.True(Row("Iron Starlette").state:GetText() ~= "Summoned", "the row stays marked after dismissing")
 end)
 
 K.Test("the X in the search box brings every pet back", function()
@@ -295,11 +408,294 @@ K.Test("hurt, dead and wrapped pets are marked in the list", function()
     K.Stub(C_PetJournal, "PetNeedsFanfare", function(id) return id == K.Pet("Iron Starlette") end)
     BattleBuddyPetList.Refresh()
     K.Pump()
-    K.True(Row("Cat").dead:IsShown() and not Row("Cat").injured:IsShown(), "the dead pet")
-    K.True(Row("Bombay Cat").injured:IsShown() and not Row("Bombay Cat").dead:IsShown(), "the hurt pet")
-    K.True(not Row("Anubisath Idol").dead:IsShown() and not Row("Anubisath Idol").injured:IsShown(), "the healthy pet is marked")
+    K.Equal("Dead", Row("Cat").state:GetText(), "the dead pet")
+    K.Equal("Hurt", Row("Bombay Cat").state:GetText(), "the hurt pet")
+    K.Equal("New", Row("Iron Starlette").state:GetText(), "the wrapped pet")
+    K.Equal("", Row("Anubisath Idol").state:GetText() or "", "the healthy pet")
     local gift = UIParent:CreateTexture()
     gift:SetTexture(COLLECTIONS_FANFARE_ICON)
-    K.Equal(gift:GetTexture(), Row("Iron Starlette").icon:GetTexture(), "the wrapped pet's icon")
-    K.True(Row("Anubisath Idol").icon:GetTexture() ~= gift:GetTexture(), "another pet is shown wrapped")
+    K.Equal(gift:GetTexture(), Row("Iron Starlette").face.texture:GetTexture(), "the wrapped pet's icon")
+    K.True(Row("Anubisath Idol").face.texture:GetTexture() ~= gift:GetTexture(), "another pet is shown wrapped")
+end)
+
+local function Hover(row)
+    row:GetScript("OnEnter")(row)
+    K.Pump(0.5)
+    return BattleBuddyPetCard.frame
+end
+
+K.Test("hovering a pet opens its card over the other shelf", function()
+    local frame = Open()
+    K.BreedStats()
+    BattleBuddyPetList.Refresh()
+    K.Team("Card team", { "Iron Starlette" })
+    BattleBuddyPetList.Refresh()
+    local row = Row("Iron Starlette")
+    row:GetScript("OnEnter")(row)
+    K.True(not BattleBuddyPetCard.frame or not BattleBuddyPetCard.frame:IsShown(), "the card came without a delay")
+    K.Pump(0.5)
+    local card = BattleBuddyPetCard.frame
+    K.True(card and card:IsVisible(), "no card")
+    K.Equal(math.floor(frame.shelf:GetLeft()), math.floor(card:GetLeft()), "its left edge")
+    K.True(card:GetRight() <= frame.shelf:GetRight() + 1 and card:GetBottom() >= frame.shelf:GetBottom() - 1, "the card leaves the shelf")
+    K.True(card:GetWidth() <= 300 and card:GetHeight() <= 270, "the card is too big: " .. card:GetWidth() .. " x " .. card:GetHeight())
+    for _, text in ipairs({ "Iron Starlette", "Level 25, uncommon mechanical", "Breed P/P", "Weak to", "Elemental", "Resists", "Magic",
+        "Wind-Up", "Supercharge", "Card team", "Comes as" }) do K.Sees(card, text, "the card") end
+    K.Equal(6, #card.abilities, "ability fields")
+    row:GetScript("OnLeave")(row)
+    K.Pump(0.5)
+    K.True(not card:IsShown(), "the card stayed")
+end)
+
+K.Test("the card follows the mouse and leaves for a menu or a drag", function()
+    Open()
+    local first, second = Row("Iron Starlette"), Row("Cat")
+    local card = Hover(first)
+    first:GetScript("OnLeave")(first)
+    second:GetScript("OnEnter")(second)
+    K.Equal("Cat", card.name:GetText(), "the card of the next pet")
+    K.Pump(0.5)
+    K.True(card:IsShown(), "the first pet's card closed the second's")
+    K.Later(ClearCursor)
+    second:GetScript("OnDragStart")(second)
+    K.True(not card:IsShown(), "the card covers the shelf while dragging")
+    Hover(first)
+    K.True(not card:IsShown(), "a card opened while a pet is on the cursor")
+    ClearCursor()
+    Hover(first)
+    K.True(card:IsShown(), "no card after the drag")
+    K.Later(function() Menu.GetManager():CloseMenus() end)
+    first:Click("RightButton")
+    K.True(not card:IsShown(), "the card covers the menu")
+end)
+
+K.Test("passing over pets quickly opens no card", function()
+    Open()
+    BattleBuddyPetCard.Hide()
+    local row = Row("Cat")
+    row:GetScript("OnEnter")(row)
+    row:GetScript("OnLeave")(row)
+    K.Pump(0.6)
+    K.True(not BattleBuddyPetCard.frame or not BattleBuddyPetCard.frame:IsShown(), "a card opened")
+end)
+
+K.Test("the card names other copies and marks what the filter asks for", function()
+    local _, _, filters = Open()
+    K.BreedStats()
+    local cat = K.Pet("Cat")
+    local read = BattleBuddyCompatibility.ReadPetCollection
+    K.Stub(BattleBuddyCompatibility, "ReadPetCollection", function()
+        local pets = read()
+        for _, pet in ipairs(pets) do
+            if pet.name == "Bombay Cat" then
+                for _, other in ipairs(pets) do if other.petID == cat then pet.speciesID = other.speciesID end end
+            end
+        end
+        return pets
+    end)
+    BattleBuddyPetList.Refresh()
+    K.Sees(Hover(Row("Cat")), "You also own: level 1", "the card")
+    local strong
+    for _, ability in ipairs(BattleBuddyPetCard.frame.abilities) do strong = strong or ability.against end
+    K.True(strong, "no ability is strong against anything")
+    BattleBuddyPetFilters.SetOpen(true)
+    Pick(filters, "strong", Family(strong))
+    BattleBuddyPetCard.Hide()
+    Hover(Row("Cat"))
+    for _, ability in ipairs(BattleBuddyPetCard.frame.abilities) do
+        K.Equal(ability.against == strong, ability.matches, "the mark on " .. tostring(ability.name:GetText()))
+    end
+end)
+
+K.Test("a pet you do not own has a card without stats", function()
+    Open()
+    local read = BattleBuddyCompatibility.ReadPetCollection
+    K.Stub(BattleBuddyCompatibility, "ReadPetCollection", function()
+        local pets = read()
+        for _, pet in ipairs(pets) do
+            if pet.name == "Cat" then
+                pet.owned, pet.petID, pet.level, pet.quality, pet.health, pet.currentHealth = false, nil, nil, nil, nil, nil
+                pet.power, pet.speed, pet.breeds = nil, nil, {}
+            end
+        end
+        return pets
+    end)
+    BattleBuddyPetList.Refresh()
+    K.Equal("Beast, not owned", Row("Cat").kind:GetText(), "the row")
+    local card = Hover(Row("Cat"))
+    K.Sees(card, "Beast, not owned", "the card")
+    K.True(not card.stats.health:IsShown(), "the card shows health")
+    K.True(not K.Texts(card):find("Drag to", 1, true), "the card offers to drag it")
+end)
+
+K.Test("hovering a pet in a slot opens its card too", function()
+    Open()
+    K.FillSlots("Iron Starlette")
+    BattleBuddyPetList.Refresh()
+    local face = BattleBuddyStage.cards[1].pet
+    K.Equal("Iron Starlette", Hover(face).name:GetText(), "the card")
+    K.True(not K.Texts(BattleBuddyPetCard.frame):find("Drag to", 1, true), "the card offers to drag a pet that is in a slot")
+    K.FillSlots("Cat")
+    K.Equal("Cat", BattleBuddyPetCard.frame.name:GetText(), "the card after the slot changed")
+    face:GetScript("OnLeave")(face)
+    K.Pump(0.5)
+    K.True(not BattleBuddyPetCard.frame:IsShown(), "the card stayed")
+end)
+
+K.Test("a queued pet's card opens over the pet list", function()
+    local frame = Open()
+    BattleBuddyWindow.SelectView("queue")
+    K.Later(function() BattleBuddyDB.levelingQueue.entries = {}; BattleBuddyWindow.SelectView("teams") end)
+    BattleBuddyQueue.Add(BattleBuddyDB, BattleBuddyQueue.ReadPets(BattleBuddyDB, K.Pet("Cat")), K.Pet("Cat"))
+    BattleBuddyQueuePanel.Refresh()
+    K.Pump()
+    local card = Hover(K.Rows(BattleBuddyQueuePanel.frame.scrollBox)[1])
+    K.Equal(math.floor(frame.pets:GetRight()), math.floor(card:GetRight()), "its right edge")
+end)
+
+K.Test("an open card stays and shows what changed when the journal updates", function()
+    Open()
+    local card = Hover(Row("Cat"))
+    K.Equal("Cat", card.name:GetText(), "the card")
+    A_Admin.FireEvent("COMPANION_UPDATE", "CRITTER")
+    K.Pump(0.5)
+    K.True(card:IsShown(), "calling a pet closed the card")
+    local stats, cat = C_PetJournal.GetPetStats, K.Pet("Cat")
+    K.Stub(C_PetJournal, "GetPetStats", function(id)
+        local now, maximum, power, speed, rarity = stats(id)
+        return id == cat and 1 or now, maximum, power, speed, rarity
+    end)
+    A_Admin.FireEvent("PET_JOURNAL_LIST_UPDATE")
+    K.Pump(0.5)
+    K.True(card:IsShown(), "a journal update closed the card")
+    K.Equal("1 / ", (card.stats.health.value:GetText():match("^1 / ")), "the card's health")
+    K.Equal("Hurt", Row("Cat").state:GetText(), "the row")
+end)
+
+K.Test("a burst of journal updates reads the pets once, calling a pet not at all", function()
+    Open()
+    local refresh, count = BattleBuddyPetList.Refresh, 0
+    K.Stub(BattleBuddyPetList, "Refresh", function() count = count + 1; refresh() end)
+    for _ = 1, 5 do A_Admin.FireEvent("PET_JOURNAL_LIST_UPDATE") end
+    K.Pump(0.5)
+    K.Equal(1, count, "reads after five updates")
+    local cat = K.Pet("Cat")
+    K.Stub(C_PetJournal, "GetSummonedPetGUID", function() return cat end)
+    A_Admin.FireEvent("COMPANION_UPDATE", "CRITTER")
+    K.Pump(0.5)
+    K.Equal(1, count, "reads after a pet was called")
+    K.Equal("Summoned", Row("Cat").state:GetText(), "the called pet")
+end)
+
+K.Test("a pet you do not own shows neither level nor breed", function()
+    Open()
+    K.BreedStats()
+    BattleBuddyPetList.Refresh()
+    local missing
+    for _, pet in ipairs(BattleBuddyPetList.results) do if not pet.owned then missing = pet end end
+    K.True(missing, "the journal has no missing pet")
+    K.Equal(nil, missing.level, "its level")
+    K.Equal("", Row(missing.name).level:GetText() or "", "the row's level")
+    K.Equal("", Row(missing.name).breed:GetText() or "", "the row's breed")
+end)
+
+K.Test("no card opens beside an open menu", function()
+    Open()
+    K.Later(function() Menu.GetManager():CloseMenus() end)
+    Row("Cat"):Click("RightButton")
+    K.Pump()
+    Hover(Row("Iron Starlette"))
+    K.True(not BattleBuddyPetCard.frame or not BattleBuddyPetCard.frame:IsShown(), "a card opened")
+end)
+
+K.Test("folded in, the order is a chip too", function()
+    local _, _, filters = Open()
+    BattleBuddyPetList.SetSort("speed")
+    K.Pump()
+    K.Equal("Sorted by speed", filters.chips[1] and filters.chips[1].label:GetText(), "the chip")
+    K.True(filters.chips[1]:IsVisible() and filters.reset:IsVisible(), "the chip line is hidden")
+    K.Equal("Filters", filters.toggle:GetText(), "the button")
+    filters.chips[1]:Click()
+    K.Pump()
+    K.Equal("name", BattleBuddyPetList.sort, "the order")
+end)
+
+K.Test("the card spells out every breed a young pet can have", function()
+    Open()
+    local read = BattleBuddyCompatibility.ReadPetCollection
+    K.Stub(BattleBuddyCompatibility, "ReadPetCollection", function()
+        local pets = read()
+        for _, pet in ipairs(pets) do if pet.name == "Cat" then pet.breeds = { "H/P", "H/S", "H/B" } end end
+        return pets
+    end)
+    BattleBuddyPetList.Refresh()
+    local breed = Hover(Row("Cat")).breed
+    K.Equal("Breed H/P, H/S or H/B", breed:GetText(), "the breeds")
+    K.True(breed:GetStringWidth() <= breed:GetWidth(), "the breeds are cut off")
+end)
+
+K.Test("More lists the pets you lack and those in no team", function()
+    local _, _, filters = Open()
+    K.Later(function() Menu.GetManager():CloseMenus() end)
+    K.Team("Uses the cat", { "Cat" })
+    BattleBuddyPetList.Refresh()
+    filters.toggle:Click()
+    Pick(filters, "show", "Not owned")
+    K.True(#BattleBuddyPetList.results > 0, "no missing pet")
+    for _, pet in ipairs(BattleBuddyPetList.results) do K.True(not pet.owned, pet.name .. " is owned") end
+    Pick(filters, "show", "Not owned")
+    K.Equal(nil, BattleBuddyPetList.filters.owned, "the filter after a second click")
+    Pick(filters, "show", "In no team")
+    K.True(#BattleBuddyPetList.results > 0, "no pet outside a team")
+    for _, pet in ipairs(BattleBuddyPetList.results) do K.True(pet.name ~= "Cat", "the cat is in a team") end
+end)
+
+K.Test("the card says where a pet comes from and whether it can be traded", function()
+    Open()
+    local info, tradeable = C_PetJournal.GetPetInfoBySpeciesID, false
+    K.Stub(C_PetJournal, "GetPetInfoBySpeciesID", function(species)
+        local name, icon, family, creature, _, text, wild, battle = info(species)
+        return name, icon, family, creature, "|cFFFFD200Drop:|r Ragnaros|n|cFFFFD200Zone:|r Molten Core", text, wild, battle, true
+    end)
+    K.Stub(C_PetJournal, "PetIsTradable", function() return tradeable end)
+    local card = Hover(Row("Cat"))
+    K.Sees(card, "Ragnaros", "the source")
+    K.Sees(card, "Molten Core", "the source's zone")
+    K.Equal("Not tradeable", card.trade:GetText(), "a pet bound to you")
+    tradeable = true
+    BattleBuddyPetCard.Hide()
+    K.Equal("Tradeable", Hover(Row("Cat")).trade:GetText(), "a pet you can cage")
+end)
+
+K.Test("the card of a low row stays inside the window", function()
+    local frame = Open()
+    local rows = K.Rows(BattleBuddyPetList.frame.scrollBox)
+    local card = Hover(rows[#rows])
+    K.True(card:GetBottom() >= frame.shelf:GetBottom() - 1 and card:GetTop() <= frame.shelf:GetTop() + 1, "the card leaves the shelf")
+end)
+
+K.Test("the filters form a grid of equal buttons", function()
+    local _, list, filters = Open()
+    filters.toggle:Click()
+    K.Pump()
+    local buttons, columns = { filters.toggle, filters.reset }, {}
+    for _, pick in pairs(filters.picks) do buttons[#buttons + 1] = pick end
+    K.Equal(9, #buttons, "buttons")
+    for _, button in ipairs(buttons) do
+        K.Equal(112, math.floor(button:GetWidth() + 0.5), "the width of " .. button:GetText())
+        columns[math.floor(button:GetLeft() + 0.5)] = true
+        K.True(button:GetBottom() >= list.scrollBox:GetTop(), button:GetText() .. " lies on the list")
+    end
+    local count = 0
+    for _ in pairs(columns) do count = count + 1 end
+    K.Equal(4, count, "columns")
+end)
+
+K.Test("the buttons beside the target and the loaded team line up", function()
+    local frame = Open()
+    for _, pair in ipairs({ { frame.strip.revive, frame.stage.save }, { frame.strip.findBattle, frame.stage.saveAs } }) do
+        K.Equal(math.floor(pair[1]:GetLeft() + 0.5), math.floor(pair[2]:GetLeft() + 0.5), "the left edge")
+        K.Equal(math.floor(pair[1]:GetRight() + 0.5), math.floor(pair[2]:GetRight() + 0.5), "the right edge")
+        K.Equal(math.floor(pair[1]:GetHeight() + 0.5), math.floor(pair[2]:GetHeight() + 0.5), "the height")
+    end
 end)

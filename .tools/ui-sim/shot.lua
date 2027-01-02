@@ -157,6 +157,27 @@ Scenes["stage-states"] = function()
     BattleBuddyLoadout.Refresh()
 end
 
+-- The open filters with a pet's card, as in the approved picture.
+Scenes["pet-filters"] = function()
+    BattleBuddyPetFilters.SetOpen(true)
+    BattleBuddyPetList.SetFilter("level", "max")
+    BattleBuddyPetList.SetFilter("strong", { [8] = true })
+    K.FillSlots("Iron Starlette", "Anubisath Idol", "Cat")
+    for _, row in ipairs(K.Rows(BattleBuddyPetList.frame.scrollBox)) do
+        if row.pet.name == "Iron Starlette" then row:GetScript("OnEnter")(row) end
+    end
+    K.Pump(0.5)
+end
+
+Scenes["pet-chips"] = function()
+    local filters = BattleBuddyPetFilters.frame
+    filters.families[8]:Click()
+    filters.families[10]:Click()
+    BattleBuddyPetList.SetFilter("strong", { [5] = true })
+    BattleBuddyPetList.SetFilter("owned", true)
+    BattleBuddyPetList.SetFilter("level", "max")
+end
+
 Scenes["alternatives"] = function()
     for _, team in ipairs(BattleBuddyTeams.ListTeams(BattleBuddyDB)) do
         if team.name == "Dragon breaker" then BattleBuddyAlternativesView.Open(BattleBuddyDB, team.teamID, 3) end
@@ -214,6 +235,7 @@ function K.Shot(view)
     if Bare[view] then
         Bare[view]()
     elseif view == "journal" or Scenes[view] then
+        K.BreedStats()
         Sample()
         if Scenes[view] then Scenes[view]() end
         K.Pump()

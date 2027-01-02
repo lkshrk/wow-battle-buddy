@@ -57,6 +57,8 @@ BattleBuddyLoadout = {
     SetMark = function() end,
 }
 dofile(root .. "/BattleBuddy/Compatibility.lua")
+dofile(root .. "/BattleBuddy/BreedData.lua")
+dofile(root .. "/BattleBuddy/Breeds.lua")
 dofile(root .. "/BattleBuddy/Store.lua")
 dofile(root .. "/BattleBuddy/Teams.lua")
 dofile(root .. "/BattleBuddy/Alternatives.lua")

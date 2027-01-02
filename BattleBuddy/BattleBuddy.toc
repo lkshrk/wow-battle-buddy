@@ -8,6 +8,8 @@
 
 Config.lua
 Compatibility.lua
+BreedData.lua
+Breeds.lua
 Theme.lua
 BattleStats.lua
 Evidence.lua
@@ -30,6 +32,8 @@ TargetDetection.lua
 EncounterBrowser.lua
 PetJournalSurface.lua
 Loadout.lua
+PetQuery.lua
+PetCard.lua
 Stage.lua
 TopStrip.lua
 Window.lua
@@ -39,7 +43,7 @@ TeamMenus.lua
 TeamTabs.lua
 TeamsPanel.lua
 HealthiestPets.lua
-PetQuery.lua
+PetFilters.lua
 PetList.lua
 QueuePanel.lua
 EnemyAbilities.lua

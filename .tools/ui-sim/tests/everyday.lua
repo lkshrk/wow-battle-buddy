@@ -103,14 +103,14 @@ K.Test("a team's portraits belong to its row", function()
     K.True(team and other and not BattleBuddyTeamsPanel.DraggedTeam(), "the drag did not end")
 end)
 
-K.Test("half a number in a stat box keeps the list", function()
+K.Test("half a comparison in the search keeps the list", function()
     K.Open()
     local list = BattleBuddyPetList
-    K.Later(function() K.Type(list.frame.ranges.power, "") end)
+    K.Later(function() K.Type(list.frame.search, "") end)
     local all = #list.results
-    K.Type(list.frame.ranges.power, ">")
-    K.Equal(all, #list.results, "pets after typing >")
-    K.Type(list.frame.ranges.power, ">99999")
+    K.Type(list.frame.search, "power>")
+    K.Equal(all, #list.results, "pets after typing power>")
+    K.Type(list.frame.search, "power>99999")
     K.Equal(0, #list.results, "pets after a whole number")
 end)
 
@@ -172,12 +172,11 @@ K.Test("the loaded team's name follows a rename on the other tabs", function()
     K.Sees(BattleBuddyWindow.frame.stage, "New strip", "the stage")
 end)
 
-K.Test("other filters work while a stat box holds half a number", function()
+K.Test("other filters work while the search holds half a comparison", function()
     K.Open()
     local list = BattleBuddyPetList
-    K.Later(function() K.Type(list.frame.search, ""); K.Type(list.frame.ranges.power, "") end)
+    K.Later(function() K.Type(list.frame.search, "") end)
     local all = #list.results
-    K.Type(list.frame.ranges.power, ">")
-    K.Type(list.frame.search, "squirrel")
+    K.Type(list.frame.search, "squirrel power>")
     K.True(#list.results < all, "the search changed nothing")
 end)

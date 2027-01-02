@@ -6,7 +6,7 @@ local hidden
 issecretvalue = function(value) return rawequal(value, secret) or hidden ~= nil and rawequal(value, hidden) end
 canaccessvalue = function(value) return not issecretvalue(value) end
 date = os.date
-for _, file in ipairs({ "Config", "Compatibility", "Store", "Teams", "Queue" }) do
+for _, file in ipairs({ "Config", "Compatibility", "BreedData", "Breeds", "Store", "Teams", "Queue" }) do
     dofile(root .. "/BattleBuddy/" .. file .. ".lua")
 end
 local Q = BattleBuddyQueue

@@ -314,7 +314,7 @@ function Stage.Refresh()
         frame.pvp:SetText(Record("PvP", pvp))
     end
     local changed = Loadout.HasChanges()
-    frame.save:SetEnabled(team ~= nil and changed)
+    frame.save:SetEnabled(Loadout.CanSave())
     frame.save:SetPrimary(changed)
     Stage.ShowMessage()
     for slot, card in ipairs(Stage.cards) do PaintCard(card, slot) end
@@ -355,7 +355,10 @@ function Stage.Mount(parent)
     frame.saveAs:SetScript("OnClick", function() Loadout.OpenSaveTeam("saveAs") end)
     Stage.cards = {}
     for slot = 1, 3 do Stage.cards[slot] = Card(frame, slot) end
-    frame:SetScript("OnShow", Stage.Refresh)
+    frame:SetScript("OnShow", function()
+        Loadout.problem = nil
+        Stage.Refresh()
+    end)
     return frame
 end
 

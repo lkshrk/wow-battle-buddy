@@ -394,7 +394,9 @@ function Dialog.Save(choice)
     local fromSlots = held and (not Dialog.teamID or Dialog.teamID == loadedID)
     local marks = not Dialog.fromLoadout and not Dialog.imported and result.teamID == loadedID and BattleBuddyLoadout and {}
     for slot = 1, marks and 3 or 0 do marks[slot] = BattleBuddyLoadout.Mark(slot) end
+    local stored = Dialog.fromLoadout and result.teamID == loadedID and BattleBuddyLoadout
     local continue = CloseAndContinue()
+    if stored then stored.Settle() end
     if fromSlots then
         BattleBuddyScript.SetLoadedTeam(store, result.teamID)
         for slot = 1, marks and 3 or 0 do BattleBuddyLoadout.SetMark(slot, marks[slot]) end

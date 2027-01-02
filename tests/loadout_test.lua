@@ -142,7 +142,7 @@ for _, state in ipairs({ "battle", "combat", "journal", "queue", "slot" }) do
     cursor, cursorPet = "battlepet", "BattlePet-5"
     Frames.Fire(cards[1].pet, "OnReceiveDrag")
     Equal(sets, beforeSets); Equal(choices, beforeChoices)
-    assert(L.problem)
+    if state ~= "combat" then Frames.AssertShown(stage.message, true) end
     Equal(clears, 1)
 end
 battle, combat, journalLocked, queued, current[1][5] = false, false, false, false, false
@@ -172,6 +172,12 @@ Equal(L.DropPet(1, "BattlePet-8", true), true)
 Equal(L.HasChanges(), false)
 Equal(L.DropPet(2, "BattlePet-7", true), true)
 Equal(L.HasChanges(), false)
+L.SetMark(1, nil)
+Equal(L.HasChanges(), true)
+Equal(L.DropPet(1, "BattlePet-8", true), true)
+Equal(L.HasChanges(), true)
+L.SetMark(1, 0)
+Equal(L.HasChanges(), false)
 L.DropPet(1, "BattlePet-2")
 Equal(L.Mark(1), nil); Equal(L.HasChanges(), true)
 Frames.AssertShown(cards[1].mark, false)
@@ -200,6 +206,17 @@ C_PetBattles.GetPVPMatchmakingInfo = originalQueue
 Equal(sets, beforeUnknownSets); Equal(choices, beforeUnknownChoices)
 petName, health, species = "My Pet", 50, 1
 
+local swept = 0
+strip.revive.cooldown.SetCooldown = function() swept = swept + 1 end
+for _, answer in ipairs({ function() error("unavailable") end, function() return secret end,
+    function() return { startTime = secret, duration = 40 } end, function() return { startTime = 20, duration = secret } end }) do
+    C_Spell = { GetSpellCooldown = answer }
+    Frames.Fire(Strip.events, "OnEvent", "SPELL_UPDATE_COOLDOWN")
+    Equal(swept, 0)
+end
+C_Spell = { GetSpellCooldown = function() return { startTime = 20, duration = 40 } end }
+Frames.Fire(Strip.events, "OnEvent", "SPELL_UPDATE_COOLDOWN")
+Equal(swept, 1)
 Strip.SetTarget({ name = secret, enemies = secret })
 Frames.AssertText(strip.name, "Unknown target")
 for _, event in ipairs({ "PET_JOURNAL_LIST_UPDATE", "PET_JOURNAL_PETS_HEALED", "PET_JOURNAL_PET_DELETED",

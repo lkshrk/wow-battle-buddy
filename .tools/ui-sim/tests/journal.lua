@@ -150,10 +150,13 @@ end)
 
 K.Test("Revive heals with the spell on the left button and a bandage on the right", function()
     local revive = K.Open().strip.revive
-    K.Equal("spell", revive:GetAttribute("type1"), "the left click")
-    K.Equal(125439, revive:GetAttribute("spell1"), "the spell")
-    K.Equal("item", revive:GetAttribute("type2"), "the right click")
-    K.Equal("item:86143", revive:GetAttribute("item2"), "the item")
+    for _, held in ipairs({ "", "shift-", "ctrl-", "alt-" }) do
+        local function Used(name, suffix) return revive:GetAttribute(held, name, suffix) end
+        K.Equal("spell", Used("type", "1"), held .. "left click")
+        K.Equal(125439, Used("spell", "1"), held .. "left click's spell")
+        K.Equal("item", Used("type", "2"), held .. "right click")
+        K.Equal("item:86143", Used("item", "2"), held .. "right click's item")
+    end
     K.Later(function() GameTooltip:Hide() end)
     revive:GetScript("OnEnter")(revive)
     K.Sees(GameTooltip, "Left-click: Revive Battle Pets", "the tooltip")

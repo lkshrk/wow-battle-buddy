@@ -32,7 +32,8 @@ end
 
 --- The reason stays on the stage until something works again.
 function Loadout.Report(reason)
-    Loadout.problem = reason
+    -- The stage shows what blocks every change by itself, for as long as it does.
+    Loadout.problem = reason ~= Loadout.Blocked() and reason or nil
     if BattleBuddyStage then BattleBuddyStage.ShowMessage() end
     if reason and UIErrorsFrame then UIErrorsFrame:AddMessage(reason, 1, 0.3, 0.3) end
     return false, reason
@@ -94,9 +95,18 @@ function Loadout.Mark(slot) return kept[slot] end
 --- Takes 0 for leveling, "ignored", "random:n" or nil, without touching the pet in the slot.
 function Loadout.SetMark(slot, mark) kept[slot] = mark end
 
-local function Settle(slot)
+local function SettlePet(slot)
     local pet = Pet(slot)
-    settled[slot] = { id = pet.id, selected = pet.selected, mark = kept[slot] }
+    settled[slot] = settled[slot] or {}
+    settled[slot].id, settled[slot].selected = pet.id, pet.selected
+end
+
+--- Takes the slots as they are now for what the loaded team holds.
+function Loadout.Settle()
+    for slot = 1, 3 do
+        SettlePet(slot)
+        settled[slot].mark = kept[slot]
+    end
 end
 
 --- Whether the player changed the slots since the team was loaded or saved.
@@ -105,12 +115,26 @@ function Loadout.HasChanges()
     for slot = 1, 3 do
         local before, pet = settled[slot], Pet(slot)
         if before.mark ~= kept[slot] then return true end
-        if not kept[slot] and not pet.locked then
+        -- Only caging, releasing or trading a pet empties its slot.
+        if not kept[slot] and not pet.locked and pet.id then
             if before.id ~= pet.id then return true end
             for tier = 1, 3 do
                 if before.selected[tier] ~= pet.selected[tier] then return true end
             end
         end
+    end
+    return false
+end
+
+--- Whether saving would store other pets, also after a swap the player did not make.
+function Loadout.CanSave()
+    local team = Loadout.Loaded()
+    if not team then return false end
+    if Loadout.HasChanges() then return true end
+    for slot = 1, 3 do
+        local saved, pet = team.pets[slot], Pet(slot)
+        local concrete = type(saved) == "string" and saved:match("^BattlePet%-") or type(saved) == "number" and saved > 0
+        if concrete and not kept[slot] and pet.id and not pet.locked and pet.id ~= saved then return true end
     end
     return false
 end
@@ -154,8 +178,11 @@ function Loadout.DropPet(slot, petID, keepMark)
         kept[slot] = nil
     end
     if keepMark and loadedID then
-        Settle(slot)
-        if from then Settle(from) end
+        SettlePet(slot)
+        if from then
+            SettlePet(from)
+            settled[slot].mark, settled[from].mark = settled[from].mark, settled[slot].mark
+        end
     end
     Report(nil)
     Loadout.Refresh()
@@ -178,7 +205,7 @@ function Loadout.ChooseAbility(slot, tier, abilityID, settle)
         return Report("The journal could not change this ability.")
     end
     if Pet(slot).selected[tier] ~= abilityID then return Report("The journal has not confirmed this ability change.") end
-    if settle and loadedID then Settle(slot) end
+    if settle and loadedID then SettlePet(slot) end
     Report(nil)
     Loadout.Refresh()
     return true
@@ -232,6 +259,7 @@ function Loadout.OpenSaveTeam(mode, opts)
     if not opened then
         return Report(type(reason) == "string" and reason:find(" ") and reason or "Save Team could not be opened.")
     end
+    Report(nil)
     return true
 end
 
@@ -297,7 +325,7 @@ if hooksecurefunc and BattleBuddyScript then
                 local pet = team.pets[i] or "empty"
                 if pet == 0 or type(pet) == "string" and not pet:match("^BattlePet%-") then kept[i] = pet end
             end
-            for i = 1, 3 do Settle(i) end
+            Loadout.Settle()
         end
         Loadout.problem = nil
         Loadout.Refresh()

@@ -127,7 +127,7 @@ function A.OnObservation(changed)
         if loadedStore == BattleBuddyDB and loadedID == team.teamID then lastKey = key; A.Cancel(); return end
     end
     lastKey = key
-    if mode == "prompt" then
+    if mode == "prompt" or BattleBuddyLoadout.HasChanges() then
         ShowPrompt(target, teams)
     else
         A.Cancel()

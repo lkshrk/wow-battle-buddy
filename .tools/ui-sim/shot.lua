@@ -245,6 +245,16 @@ Scenes["alternatives"] = function()
 end
 
 -- Scenes that need no sample teams behind them.
+local function BreedBattle()
+    local battle = K.Battle()
+    local pet = battle.pets[2][1]
+    pet.speciesID, pet.name, pet.level, pet.maximum, pet.health, pet.power, pet.speed = 68, "Snake", 25, 1288, 1288, 231, 260
+    battle.Fire("PET_BATTLE_OPENING_START")
+    battle.Fire("PET_BATTLE_OPENING_DONE")
+    StartSplashTexture:Hide()
+    return battle
+end
+
 local Bare = {
     ["repeat"] = function()
         K.OpenJournal()
@@ -253,6 +263,13 @@ local Bare = {
             { targets = { { npcID = 79179, name = "Squirt" } } })
         BattleBuddyLoadout.RequestLoad(team.teamID)
         BattleBuddyRepeat.Start({ key = 79179, name = "Squirt" }, team.teamID)
+    end,
+    ["battle-breed"] = function()
+        BreedBattle()
+        local tip = PetBattlePrimaryUnitTooltip
+        PetBattleUnitTooltip_Attach(tip, "TOPRIGHT", PetBattleFrame.ActiveEnemy, "BOTTOMRIGHT", 0, 0)
+        PetBattleUnitTooltip_UpdateForUnit(tip, 2, 1)
+        tip:Show()
     end,
     battle = function()
         local battle = K.Battle()

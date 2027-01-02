@@ -49,6 +49,8 @@ The default Blizzard pet-battle frame shows frontline health percentage, power, 
 
 **Battle info** in the settings turns all of it on or off. While it is on, hover either frontline health bar for quarter/half ticks, magic-family 35%/70% ticks, and an opposing Explode estimate from readable max health; out-of-bar estimates are omitted. Changes apply at once. Presentation never loads teams or dispatches battle actions. `/bb dev on` followed by `/bb dev shots` includes a `battle-stats` view using synthetic data outside battle; it is a layout preview, not a full Blizzard battle-frame replica.
 
+The breed stands beside both pets' names; it is worked out from the stats at the start of the battle, because auras change them later (wild pets have less health and power, flying pets more speed). Hovering a pet adds a block below Blizzard's tooltip: breed, own copies, and every possible breed as a rare level 25 pet. Tooltips of caged and linked pets get the same facts in short. While Battle Pet BreedID is loaded, BattleBuddy leaves all tooltips to it. Stats that fit no breed show none.
+
 ## Enemy abilities
 
 Three enemy ability icons sit above Blizzard’s pet-battle action bar and hide during pet selection or outside battle. Hover opens the native ability tooltip, including duration, hit chance, description and family effectiveness when available. Cooldown numbers use public native cooldown/lockdown state, re-read after rounds and swaps; an unreadable remaining or base cooldown shows `?`, and no number means ready or no cooldown. No combat-message estimates, timers or battle actions are used.

@@ -6,6 +6,7 @@ Frames.Create = function(...)
     local f = create(...)
     f.Instructions = false
     function f:SetAtlas(v) self.atlas = v end
+    function f:SetMouseClickEnabled(v) self.clickable = v end
     function f:SetTexCoord(...) self.crop = { ... } end
     function f:SetTextColor(...) self.color = { ... } end
     function f:SetDesaturated(v) self.desaturated = v end
@@ -201,8 +202,7 @@ Frames.Fire(row, "OnDragStart")
 Frames.Fire(destination, "OnMouseUp", "LeftButton")
 Frames.Fire(destination, "OnClick", "LeftButton")
 Equal(#sets, 2); Equal(loads, 1)
-Frames.Fire(row.petButtons[1], "OnClick", "LeftButton")
-Equal(#sets, 2); Equal(loads, 1)
+Equal(row.petButtons[1].clickable, false)
 P.ToggleAll(); Equal(T.GetGroup(store, group.groupID).isExpanded, false)
 local found = P.Rows(store, "target NAME")
 Equal(#found, 2); Equal(found[2].teamID, team.teamID)

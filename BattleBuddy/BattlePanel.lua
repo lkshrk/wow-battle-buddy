@@ -55,13 +55,16 @@ end
 
 local function Advance()
     if Reason() then return end
-    BattleBuddyScript.WithHardwareEvent(function()
+    local acted
+    local ok, problem = BattleBuddyScript.WithHardwareEvent(function()
         local script = BattleBuddyScript.ActiveScript()
         if type(script) == "string" then script = BattleBuddyScript.Parse(script) end
         local snapshot = BattleBuddyScript.CaptureSnapshot()
         local action = BattleBuddyScript.Evaluate(script, snapshot)
-        if action then BattleBuddyScript.Execute(action) end
+        if action then acted = true; BattleBuddyScript.Execute(action) end
     end)
+    if acted or not Panel.frame then return end
+    Panel.frame.reason:SetText(ok == nil and "The script failed: " .. tostring(problem) or "No line of the script applies now")
 end
 
 function Panel.Binding(state)

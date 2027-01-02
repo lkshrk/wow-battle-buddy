@@ -70,7 +70,9 @@ end
 
 --- What the loaded team saves for a slot it does not fill, until a pet is put there.
 function Loadout.KeptSlot(slot)
-    return kept[slot]
+    if kept[slot] then return kept[slot] end
+    local team = loadedID and BattleBuddyTeams.GetTeam(loadedStore, loadedID)
+    return team and Pet(slot).locked and team.pets[slot] or nil
 end
 
 function Loadout.DropPet(slot, petID)

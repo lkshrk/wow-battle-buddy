@@ -27,7 +27,9 @@ local function Button(parent, text, width, point, x, y, callback)
 end
 
 local function Window(parent, title, width, height)
-    local frame = CreateFrame("Frame", nil, parent, "BasicFrameTemplateWithInset")
+    local name = "BattleBuddy" .. title:gsub(" ", "")
+    local frame = CreateFrame("Frame", name, parent, "BasicFrameTemplateWithInset")
+    if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = name end
     frame:SetSize(width, height)
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     frame:SetFrameStrata("DIALOG")

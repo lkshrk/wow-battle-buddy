@@ -207,3 +207,16 @@ K.Test("enemy abilities hide while a pet is chosen and explain themselves", func
     battle.Fire("PET_BATTLE_PET_CHANGED", 1)
     K.True(not Abilities.frame:IsShown(), "the abilities cover the pet selection")
 end)
+
+K.Test("Autobattle says so when no line of the script applies", function()
+    LoadScript("use(#1)")
+    local battle = K.Battle()
+    battle.pets[1][1].abilities[1].usable = false
+    battle.Fire("PET_BATTLE_PET_ROUND_PLAYBACK_COMPLETE", 1)
+    Panel.frame.auto:Click()
+    K.Equal(0, #battle.used, "actions taken")
+    K.Sees(Panel.frame, "No line of the script applies now", "the panel")
+    battle.pets[1][1].abilities[1].usable = true
+    battle.Fire("PET_BATTLE_PET_ROUND_PLAYBACK_COMPLETE", 2)
+    K.Equal("", Panel.frame.reason:GetText() or "", "the message in the next round")
+end)

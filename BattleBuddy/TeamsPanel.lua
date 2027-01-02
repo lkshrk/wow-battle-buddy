@@ -130,11 +130,14 @@ end
 
 local function Apply(team, store, teamID)
     local missing, lacking, failures, changedSlots = {}, {}, {}, 0
-    local pets, wanted, unfilled = {}, {}, {}
+    local pets, wanted, unfilled, locks = {}, {}, {}, {}
     for index = 1, 3 do
         local id = team.pets[index]
         local special = Unfillable(id)
-        if special then
+        local _, _, _, _, locked = Read(C_PetJournal.GetPetLoadOutInfo, index)
+        if locked == true and id and id ~= "empty" and id ~= "ignored" then
+            locks[#locks + 1] = "slot " .. index
+        elseif special then
             unfilled[#unfilled + 1] = special .. " (slot " .. index .. ")"
         elseif id and id ~= "empty" and id ~= "ignored" then
             local pet = Pet(team, index)
@@ -144,6 +147,8 @@ local function Apply(team, store, teamID)
             pets[index] = pet
         end
     end
+    local lockNote = "Not unlocked yet: " .. table.concat(locks, ", ")
+    if #locks > 0 and #unfilled == 0 and not next(pets) then return Report(lockNote) end
 
     local function Fill(index, petID, substituted)
         local pet, tag = pets[index], team.tags[index] or {}
@@ -184,6 +189,7 @@ local function Apply(team, store, teamID)
     for index = 1, 3 do absent[#absent + 1] = missing[index] end
     if #absent > 0 then notes[#notes + 1] = "Missing pets: " .. table.concat(absent, ", ") end
     if #lacking > 0 then notes[#notes + 1] = "Missing abilities: " .. table.concat(lacking, ", ") end
+    if #locks > 0 then notes[#notes + 1] = lockNote end
     if #unfilled > 0 then
         notes[#notes + 1] = "BattleBuddy does not fill these slots yet: " .. table.concat(unfilled, ", ")
     end
@@ -278,7 +284,7 @@ function P.Move(teamID, groupID, targetID, after)
     local result, reason = T.MoveTeam(store, teamID, groupID, position)
     drag = nil
     P.Refresh()
-    if not result then return Report(reason) end
+    if not result then return Report(T.Explain(reason)) end
     return true
 end
 
@@ -319,7 +325,7 @@ local function Drop(row)
         local result, reason = T.MoveGroup(Store(), drag.groupID, position)
         drag = nil
         P.Refresh()
-        if not result then Report(reason) end
+        if not result then Report(T.Explain(reason)) end
     else drag = nil; P.Refresh() end
 end
 
@@ -327,6 +333,7 @@ P.Drop = Drop
 
 function P.DraggedTeam() return drag ~= nil and drag.teamID ~= nil end
 function P.DragOver(frame) if drag then drag.over = frame end end
+function P.DropTarget() return drag and drag.over end
 function P.DragOut(frame) if drag and drag.over == frame then drag.over = nil end end
 
 function P.GroupMenu(owner, groupID)
@@ -407,12 +414,16 @@ function P.BindRow(row, data)
             row.pets[index] = pet
             local hit = Button(row, 28, 40, "TOPLEFT", 2 + (index - 1) * 29, -2)
             hit:SetScript("OnEnter", function(self)
+                if drag then P.DragOver(row); return end
                 local info = Pet(row.data.team, index)
                 local injuries = Injuries(row.data.team)
-                Tip(self, (info.name or "Unknown pet") .. (injuries and "\n" .. injuries or "") .. "\nPet card: Not available yet")
+                Tip(self, (info.name or "Unknown pet") .. (injuries and "\n" .. injuries or ""))
             end)
-            hit:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-            hit:SetScript("OnClick", function() Report("Pet card: Not available yet") end)
+            hit:SetScript("OnLeave", function()
+                P.DragOut(row)
+                if GameTooltip then GameTooltip:Hide() end
+            end)
+            hit:SetMouseClickEnabled(false)
             row.petButtons[index] = hit
         end
         row.glyph = Icon(row, 20, 20, "LEFT", 3, 0)
@@ -426,10 +437,17 @@ function P.BindRow(row, data)
             if d.kind == "group" then BattleBuddyTeamMenus.Group(row.options, Store(), d.groupID, Callbacks())
             elseif d.kind == "team" then BattleBuddyTeamMenus.Team(row.options, Store(), d.teamID, Callbacks()) end
         end)
+        row.options:SetScript("OnEnter", function() P.DragOver(row) end)
+        row.options:SetScript("OnLeave", function() P.DragOut(row) end)
         row.script = Button(row, 18, 18, "TOPRIGHT", -26, -3)
         row.script:SetNormalTexture("Interface\\Icons\\INV_Scroll_03")
-        row.script:SetScript("OnEnter", function(self) Tip(self, "Edit Script") end)
-        row.script:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        row.script:SetScript("OnEnter", function(self)
+            if drag then P.DragOver(row) else Tip(self, "Edit Script") end
+        end)
+        row.script:SetScript("OnLeave", function()
+            P.DragOut(row)
+            if GameTooltip then GameTooltip:Hide() end
+        end)
         row.script:SetScript("OnClick", function()
             if Combat() or row.data.kind ~= "team" then return end
             BattleBuddySaveTeamDialog.Open("save", { store = Store(), teamID = row.data.teamID, tab = "script" })

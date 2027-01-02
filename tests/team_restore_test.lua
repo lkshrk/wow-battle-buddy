@@ -256,7 +256,7 @@ LoadsShort(young, "Species cub", "Missing abilities: Species 60 (slot 1)")
 Equal(Picks(2), "11 12 13")
 
 lockedSlot = 1
-LoadsShort(young, "Species cub", "Missing pets: Species 60 (slot 1)")
+LoadsShort(young, "Species cub", "Not unlocked yet: slot 1")
 Equal(loaded[2], "BattlePet-only")
 lockedSlot = nil
 
@@ -352,10 +352,8 @@ Fails({}, { "BattlePet-gone", "BattlePet-converting", "ignored" }, {}, unavailab
 Slots(nil, nil, nil, "converting saved pet")
 Equal(attached, "previous", "converting saved pet script")
 lockedSlot = 3
-Fails({}, { "BattlePet-gone", "ignored", "BattlePet-best" }, {},
-    "This battle pet slot is locked or unavailable." .. absent, "locked slot")
-Slots(nil, nil, nil, "locked slot")
-Equal(attached, "previous", "locked slot script")
+Equal(Load(Saved({ "BattlePet-best", "ignored", "BattlePet-third" }), "Kept", {}), "Not unlocked yet: slot 3", "locked slot")
+Slots("BattlePet-best", nil, nil, "locked slot")
 lockedSlot = nil
 Fails({}, { "BattlePet-gone", "ignored", "BattlePet-cub" }, { [3] = Tagged(60) },
     "This ability is not available at the pet's level.; This ability is not available at the pet's level." .. absent,

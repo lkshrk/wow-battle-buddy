@@ -271,3 +271,63 @@ K.Test("a damaged shared script says so", function()
     K.Sees(frame, "This shared script is incomplete or damaged.", "the script's state")
     K.True(not Dialog.scriptValid, "the damaged script counts as valid")
 end)
+
+K.Test("pets changed during a pet battle go into the slots after it", function()
+    local _, team = EditLoaded()
+    local fighting = true
+    K.Stub(C_PetBattles, "IsInBattle", function() return fighting end)
+    Dialog.SetPet(2, K.Pet("Cat"))
+    Save()
+    K.True(IsLoaded(team), "the team was unloaded during the battle")
+    K.Equal(team.pets[2] ~= nil and K.Pet(trio[2]), K.Slot(2), "the second slot during the battle")
+    A_Admin.FireEvent("PET_BATTLE_CLOSE")
+    K.Equal(K.Pet(trio[2]), K.Slot(2), "the second slot while the battle still closes")
+    fighting = false
+    K.Pump(1.5)
+    K.True(IsLoaded(team), "the team was unloaded after the battle")
+    K.Equal(K.Pet("Cat"), K.Slot(2), "the second slot after the battle")
+    K.True(not Loadout.HasChanges(), "the journal reports unsaved changes")
+end)
+
+K.Test("no greyed-out button lies in the way of a dropped pet", function()
+    local frame = Edit()
+    K.Stub(Dialog, "FixedPet", function() end)
+    local column = frame.columns[2]
+    for mark, button in pairs({ [0] = column.leveling, ignored = column.ignore }) do
+        Dialog.SetMark(2, mark)
+        for _, part in ipairs({ column.leveling, column.ignore, column.fixed }) do
+            K.True(not part:IsVisible() or part:IsEnabled(), "a greyed-out button is in the way")
+        end
+        K.True(not button:IsShown(), "the button for the chosen kind is still there")
+    end
+end)
+
+K.Test("replacing the loaded team leaves no team loaded", function()
+    local _, beta = EditLoaded()
+    Dialog.Close()
+    local alpha = K.Team("Alpha", { "Cat" })
+    K.True(Dialog.Open("save", { store = BattleBuddyDB, teamID = alpha.teamID }), "the window did not open")
+    K.Type(Dialog.frame.name, beta.name)
+    Dialog.frame.save:Click()
+    Dialog.frame.confirm.overwrite:Click()
+    K.Pump()
+    K.True(not Saved(beta) and Saved(alpha), "the wrong team was replaced")
+    K.Equal(nil, (Loadout.Loaded()), "the loaded team")
+    K.Equal(nil, BattleBuddyDB.loadedTeam, "the team to bring back after a reload")
+end)
+
+K.Test("the mouse wheel reaches every alternative", function()
+    local frame = Edit()
+    local column = frame.columns[2]
+    column.find:Click()
+    local found = {}
+    for index, name in ipairs({ "Cat", "Bombay Cat", "Clockwork Gnome", "Lil' Ragnaros", "Xu-Fu, Cub of Xuen" }) do
+        found[index] = { pet = { petID = K.Pet(name) } }
+    end
+    K.Stub(BattleBuddyAlternatives, "Describe", function() return "" end)
+    Dialog.found = found
+    for _ = 1, 9 do column.list:GetScript("OnMouseWheel")(column.list, -1) end
+    K.Equal(found[5].pet.petID, column.choices[3].petID, "the last row")
+    column.choices[3]:Click()
+    K.Equal(found[5].pet.petID, Dialog.draft.pets[2], "the chosen pet")
+end)

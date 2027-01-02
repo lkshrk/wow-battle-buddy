@@ -206,7 +206,7 @@ local function PaintSpecial(column, slot, id)
     column.family:SetTexture(nil)
     column.kind:SetText("")
     column.about:SetText(special[2])
-    column.fixed:SetEnabled(Dialog.FixedPet(slot) ~= nil)
+    column.fixed:SetShown(Dialog.FixedPet(slot) ~= nil)
 end
 
 local function PaintChoices(column)
@@ -236,8 +236,9 @@ local function PaintColumn(column, slot)
     column.special:SetShown(not concrete)
     column.marks:SetShown(not finding)
     column.list:SetShown(finding)
-    column.leveling:SetEnabled(id ~= 0)
-    column.ignore:SetEnabled(id ~= "ignored")
+    -- A greyed-out button would take a dropped pet and do nothing.
+    column.leveling:SetShown(id ~= 0)
+    column.ignore:SetShown(id ~= "ignored")
     if concrete then PaintPet(column, id, tag) else PaintSpecial(column, slot, id) end
     if finding then PaintChoices(column) else
         column.list.offset = 0

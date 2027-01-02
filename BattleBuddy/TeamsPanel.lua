@@ -313,11 +313,24 @@ function P.UnloadReplaced(store, teams)
     end
 end
 
+local waiting
+
+--- Puts a changed team into the slots, after the fight if there is one.
 function P.ReloadIfLoaded(store, teamID)
     if loadedStore ~= store or loadedID ~= teamID then return end
+    if LockReason() then
+        waiting = { store, teamID }
+        return Report("The changed team goes into the slots after " .. (Combat() and "combat." or "the pet battle."))
+    end
+    waiting = nil
     local ok, reason = P.Load(teamID, true)
     if not ok then P.UnloadReplaced(store, { { teamID = teamID } }) end
     return ok, reason
+end
+
+local function Follow()
+    if waiting and not LockReason() then P.ReloadIfLoaded(unpack(waiting)) end
+    waiting = waiting and LockReason() and waiting or nil
 end
 
 function P.Toggle(groupID)
@@ -732,7 +745,12 @@ if CreateFrame then
         "PET_BATTLE_CLOSE", "PLAYER_REGEN_ENABLED" }) do
         P.events:RegisterEvent(event)
     end
-    P.events:SetScript("OnEvent", P.Refresh)
+    P.events:SetScript("OnEvent", function(_, event)
+        Follow()
+        -- The game may still report the battle while it closes.
+        if waiting and event == "PET_BATTLE_CLOSE" then C_Timer.After(1, Follow) end
+        P.Refresh()
+    end)
 end
 
 if hooksecurefunc and BattleBuddyWindow then hooksecurefunc(BattleBuddyWindow, "SelectView", P.SelectView) end

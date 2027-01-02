@@ -104,6 +104,7 @@ Dropping a team before/after another team converts Name or Wins sorting to Custo
 | Sub-element | Anchor / size | Styling and state |
 |---|---|---|
 | body background | x=91, y=-1 to row bottom/right | own art `textures/listbuttondark`; hover highlight; loaded selection gold `#FFD200` on the body only |
+| injured marker | x=2, bottom 2, 16×16 | bandage icon over the pet icons while a pet is below full health; only marks the team, a BattleBuddy addition named in the row tooltip |
 | pets | x=2, 31, 60; y=-2 | three 28×40 portrait crops, 20.3125–79.6875% horizontal and 7.8125–92.1875% vertical crop; always occupies 90×44 border block |
 | pet border | left edge, 90×44 | own art `textures/teamborders`, 3-pet normal region `0, .3515625, 0, .171875`; invalid/species placeholder pet is desaturated |
 | favourite star | `TOPLEFT`, -5,3 | 21×21 `PetJournal-FavoritesIcon`; visible only for favourites |

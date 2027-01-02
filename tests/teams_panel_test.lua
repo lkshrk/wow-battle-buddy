@@ -219,6 +219,31 @@ BattleBuddyWindow.SelectView("teams"); Frames.AssertShown(frame, true)
 P.BindRow(row, Find("group", "group:none"))
 for _, icon in ipairs(row.pets) do Frames.AssertShown(icon, false) end
 Frames.AssertShown(row.script, false)
+do
+    local health = { ["BattlePet-a"] = 100, ["BattlePet-b"] = 100 }
+    C_PetJournal.GetPetStats = function(id) return health[id], 100, 20, 20, 3 end
+    local data = { kind = "team", teamID = "team:hurt", team = { name = "Hurt", tags = {}, pets = { "BattlePet-a", "BattlePet-b", "BattlePet-missing" } } }
+    P.BindRow(row, data); Frames.AssertShown(row.injured, false)
+    health["BattlePet-b"] = 99
+    P.BindRow(row, data); Frames.AssertShown(row.injured, true)
+    local said
+    GameTooltip = { SetOwner = function() end, SetText = function(_, text) said = text end, Show = function() end, Hide = function() end }
+    Frames.Fire(row, "OnEnter"); Equal(said, "Hurt\nInjured: Custom pet")
+    Frames.Fire(row.petButtons[1], "OnEnter"); assert(said:find("Injured: Custom pet", 1, true), said)
+    for _, event in ipairs({ "PET_JOURNAL_PETS_HEALED", "PET_BATTLE_CLOSE" }) do
+        frame.scrollBox.provider = nil
+        assert(P.events.events[event], event)
+        Frames.Fire(P.events, "OnEvent", event); assert(frame.scrollBox.provider, event)
+    end
+    health["BattlePet-b"] = 0
+    P.BindRow(row, data); Frames.Fire(row, "OnEnter"); Equal(said, "Hurt\nDead: Custom pet")
+    health["BattlePet-b"] = secret
+    P.BindRow(row, data); Frames.AssertShown(row.injured, false)
+    Frames.Fire(row, "OnEnter"); Equal(said, "Hurt")
+    GameTooltip, C_PetJournal.GetPetStats = nil, nil
+    P.BindRow(row, data); Frames.AssertShown(row.injured, false)
+    P.BindRow(row, Find("group", "group:none")); Frames.AssertShown(row.injured, false)
+end
 P.BindRow(row, { kind = "team", teamID = "team:draft", team = { name = "Draft", pets = {}, tags = {}, scriptDraft = "oops(" } })
 Frames.AssertShown(row.script, true)
 P.BindRow(row, Find("group", "group:none"))

@@ -358,6 +358,24 @@ local function Icon(parent, width, height, point, x, y)
     return texture
 end
 
+local function Injuries(team)
+    local hurt, dead = {}, {}
+    for index = 1, 3 do
+        local pet = Pet(team, index)
+        local health, maximum
+        if pet.id then health, maximum = Read(C_PetJournal.GetPetStats, pet.id) end
+        health, maximum = C.PublicValueOfType(health, "number"), C.PublicValueOfType(maximum, "number")
+        if health and maximum and health < maximum then
+            local list = health <= 0 and dead or hurt
+            list[#list + 1] = pet.name or "Unknown pet"
+        end
+    end
+    local lines = {}
+    if #hurt > 0 then lines[1] = "Injured: " .. table.concat(hurt, ", ") end
+    if #dead > 0 then lines[#lines + 1] = "Dead: " .. table.concat(dead, ", ") end
+    return #lines > 0 and table.concat(lines, "\n") or nil
+end
+
 local function Tip(owner, text)
     if not GameTooltip then return end
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
@@ -387,7 +405,8 @@ function P.BindRow(row, data)
             local hit = Button(row, 28, 40, "TOPLEFT", 2 + (index - 1) * 29, -2)
             hit:SetScript("OnEnter", function(self)
                 local info = Pet(row.data.team, index)
-                Tip(self, (info.name or "Unknown pet") .. "\nPet card: Not available yet")
+                local injuries = Injuries(row.data.team)
+                Tip(self, (info.name or "Unknown pet") .. (injuries and "\n" .. injuries or "") .. "\nPet card: Not available yet")
             end)
             hit:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
             hit:SetScript("OnClick", function() Report("Pet card: Not available yet") end)
@@ -416,6 +435,10 @@ function P.BindRow(row, data)
         row.notes:SetTexture("Interface\\Icons\\INV_Misc_Note_01")
         row.target = Icon(row, 14, 14, "BOTTOMRIGHT", -26, 4)
         row.target:SetTexture("Interface\\Icons\\Ability_Hunter_SniperShot")
+        row.injured = row:CreateTexture(nil, "OVERLAY")
+        row.injured:SetSize(16, 16)
+        row.injured:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 2, 2)
+        row.injured:SetTexture("Interface\\Icons\\INV_Misc_Bandage_15")
         row.preferences = row:CreateTexture(nil, "ARTWORK")
         row.preferences:SetSize(14, 14)
         row.preferences:SetAtlas("bags-greenarrow")
@@ -466,7 +489,9 @@ function P.BindRow(row, data)
         row:SetScript("OnEnter", function(self)
             if drag then drag.over = self end
             local d = self.data
-            Tip(self, d.team and d.team.name or d.group and d.group.name or "Drop a team here")
+            local injuries = d.team and Injuries(d.team)
+            Tip(self, (d.team and d.team.name or d.group and d.group.name or "Drop a team here")
+                .. (injuries and "\n" .. injuries or ""))
         end)
         row:SetScript("OnLeave", function(self)
             if drag and drag.over == self then drag.over = nil end
@@ -502,6 +527,7 @@ function P.BindRow(row, data)
     row.script:SetShown(isTeam and ((data.team.script or "") .. (data.team.scriptDraft or "")):match("%S") ~= nil)
     row.notes:SetShown(isTeam and data.team.notes ~= nil)
     row.target:SetShown(isTeam and data.team.targets ~= nil)
+    row.injured:SetShown(isTeam and Injuries(data.team) ~= nil)
     row.wins:SetText("")
     for index, icon in ipairs(row.pets) do
         icon:SetShown(isTeam)
@@ -660,7 +686,8 @@ end
 
 if CreateFrame then
     P.events = CreateFrame("Frame")
-    for _, event in ipairs({ "PET_JOURNAL_LIST_UPDATE", "PET_JOURNAL_PET_DELETED", "PLAYER_REGEN_ENABLED" }) do
+    for _, event in ipairs({ "PET_JOURNAL_LIST_UPDATE", "PET_JOURNAL_PET_DELETED", "PET_JOURNAL_PETS_HEALED",
+        "PET_BATTLE_CLOSE", "PLAYER_REGEN_ENABLED" }) do
         P.events:RegisterEvent(event)
     end
     P.events:SetScript("OnEvent", P.Refresh)

@@ -297,8 +297,11 @@ end
 local function InSlots(team)
     local pets, tags = Loadout()
     for slot = 1, 3 do
-        local saved, current = team.tags[slot] or {}, tags[slot]
-        if (team.pets[slot] or "empty") ~= pets[slot] or not Equal(saved.abilities, current.abilities) then return false end
+        if (team.pets[slot] or "empty") ~= pets[slot] then return false end
+        local current = tags[slot].abilities or {}
+        for tier, choice in ipairs((team.tags[slot] or {}).abilities or {}) do
+            if choice ~= 0 and choice ~= current[tier] then return false end
+        end
     end
     return true
 end

@@ -166,7 +166,8 @@ local function Fill(bar, value, maximum)
     if known then bar.fill:SetWidth((bar:GetWidth() - 2) * math.min(value / maximum, 1)) end
 end
 
-local function Ability(button, id, level, petLevel, selected)
+local function Ability(button, pet, id, level, selected)
+    local petLevel = pet.level
     local name, icon
     if id then name, icon = Read(C_PetJournal and C_PetJournal.GetPetAbilityInfo, id) end
     button.icon:SetTexture(Number(icon) or Public(icon, "string"))
@@ -174,7 +175,7 @@ local function Ability(button, id, level, petLevel, selected)
     button.icon:SetDesaturated(not usable)
     button.requirement:SetText(id and level and petLevel and level > petLevel and tostring(level) or "")
     button.selected:SetShown(selected == true)
-    button.abilityID = id
+    button.abilityID, button.petID, button.speciesID = id, pet.id, pet.species
     button.abilityName = Public(name, "string")
 end
 
@@ -191,6 +192,16 @@ local function AbilityButton(parent, point, x, y)
     button.requirement = Label(button, "GameFontNormal", "CENTER", 0, 0)
     button.requirement:SetTextColor(1, 0.25, 0.25)
     Tooltip(button, function() return button.abilityName or "Ability unavailable" end)
+    local plain = button:GetScript("OnEnter")
+    button:SetScript("OnEnter", function(self)
+        if not self.abilityID or not self.speciesID or not PetJournal_ShowAbilityTooltip then return plain(self) end
+        local required = self.requirement:GetText()
+        PetJournal_ShowAbilityTooltip(self, self.abilityID, self.speciesID, self.petID,
+            required and required ~= "" and "Requires level " .. required or nil)
+    end)
+    button:HookScript("OnLeave", function(self)
+        if PetJournal_HideAbilityTooltip then PetJournal_HideAbilityTooltip(self) end
+    end)
     return button
 end
 
@@ -207,7 +218,7 @@ local function OpenFlyout(slot, tier, button)
     for index, alternative in ipairs(flyout.alternatives) do
         local position = tier + (index - 1) * 3
         local id, level = Number(Field(pet.abilities, position)), Number(Field(pet.levels, position))
-        Ability(alternative, id, level, pet.level, id ~= nil and id == pet.selected[tier])
+        Ability(alternative, pet, id, level, id ~= nil and id == pet.selected[tier])
     end
     flyout:Show()
 end
@@ -496,7 +507,7 @@ function Loadout.Refresh()
                     id, required = candidate, Number(Field(pet.levels, position))
                 end
             end
-            Ability(button, id, required, pet.level, false)
+            Ability(button, pet, id, required, false)
         end
     end
 end
@@ -691,6 +702,10 @@ function Loadout.Mount(frame)
         button:SetScript("OnClick", function() Loadout.ChooseAbility(flyout.slot, flyout.tier, button.abilityID) end)
     end
     host:HookScript("OnShow", Loadout.Refresh)
+    flyout:SetScript("OnHide", function()
+        if not PetJournal_HideAbilityTooltip then return end
+        for _, button in ipairs(flyout.alternatives) do PetJournal_HideAbilityTooltip(button) end
+    end)
     host:HookScript("OnHide", function() flyout:Hide() end)
     ObserveTarget()
     Loadout.Refresh()

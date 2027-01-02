@@ -117,7 +117,7 @@ function H.Apply()
                 end
             end
             if best then
-                local ok, reason = BattleBuddyLoadout.DropPet(index, best.petID)
+                local ok, reason = BattleBuddyLoadout.DropPet(index, best.petID, true)
                 if not ok then return false, reason end
                 reserved[slot.id] = nil
                 reserved[best.petID] = true

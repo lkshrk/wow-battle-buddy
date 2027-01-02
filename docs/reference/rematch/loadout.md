@@ -166,6 +166,15 @@ The main slot pet border, ability-bar border, XP/HP border, status art, level-bu
 | Ignored | desaturated salmon `#FF8080` back | ignored badge; does not load a pet. |
 | Game slot locked / journal locked | all-points black α .5 overlay | 32×32 Blizzard `PetBattle-LockIcon`, requirement explanation, and a requirement spell/achievement link. Ability bar hides for a game-locked slot. |
 
+A random pet is drawn by these rules (observed in Rematch 5.3.14):
+
+- Never a pet that cannot battle, is dead, cannot be summoned, is already slotted or about to be, or is species 1426.
+- The rest rank by the requested family, then level, rarity, not being in a team, and full health. One of the best is drawn at random.
+- The family is a preference, not a filter: without a pet of that family another one is drawn.
+- When all three slots are random, being in a team does not count.
+- Abilities stay as they are.
+- Replacing another pet of the loaded team keeps the drawn pets.
+
 A locked game slot can show its unlock requirement tooltip on the lock icon and its linked achievement/spell tooltip on the link. Pet swapping is refused if the journal is locked, player is in a pet battle/combat/not yet in world, or pet PvP matchmaking is queued.
 
 ### Ability bar and selector flyout

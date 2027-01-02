@@ -185,11 +185,11 @@ local function CanUse(pet, choices)
     return true
 end
 
-function Alternatives.Resolver()
+function Alternatives.Resolver(collect)
     local pets
     return function(speciesID, used, choices)
         if type(speciesID) ~= "number" or speciesID <= 0 then return end
-        pets = pets or Alternatives.Collect()
+        pets = pets or (collect or Alternatives.Collect)()
         local best
         for _, pet in ipairs(pets) do
             if pet.speciesID == speciesID and not used[pet.petID] and (not best or Stronger(pet, best))

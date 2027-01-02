@@ -12,7 +12,7 @@ local owned = {
     { "BattlePet-best", 10, 25, 4, 1400 },
     { "BattlePet-common", 10, 25, 2, 1500 },
     { "BattlePet-only", 20, 25, 3, 900 },
-    { "BattlePet-third", 30, 1, 1, 100 },
+    { "BattlePet-third", 30, 1, 1, 100, family = 3 },
     { "BattlePet-revoked", 40, 25, 4, 1500, revoked = true },
     { "BattlePet-converting", 40, 25, 4, 1500, locked = true },
     { "BattlePet-usable", 40, 25, 3, 900 },
@@ -38,7 +38,7 @@ C_PetJournal = {
     end,
     GetPetInfoTableByPetID = function(id)
         local pet = Owned(id)
-        return { speciesID = pet[2], petType = 1, petLevel = pet[3], canBattle = true }
+        return { speciesID = pet[2], petType = pet.family or 1, petLevel = pet[3], canBattle = true }
     end,
     GetPetStats = function(id)
         local pet = Owned(id)
@@ -54,6 +54,7 @@ C_PetJournal = {
     GetPetAbilityInfo = function() return "Ability", 1, 1 end,
     PetIsRevoked = function(id) return Owned(id).revoked == true end,
     PetIsLockedForConvert = function(id) return Owned(id).locked == true end,
+    PetIsSummonable = function() return true end,
     GetPetInfoByPetID = function(id)
         local pet = Owned(id)
         if pet then return pet[2], nil, pet[3], 0, 100, 1, false, "Species " .. pet[2], 1, 1, nil, nil, nil, nil, true end
@@ -74,7 +75,7 @@ C_PetJournal = {
     SetAbility = function(slot, tier, ability) chosen[slot][tier] = ability end,
 }
 for _, file in ipairs({ "Compatibility", "Store", "Persistence", "Teams", "Script/Parser", "Script/Share", "TeamStrings",
-    "Alternatives", "TeamMenus", "TeamsPanel" }) do
+    "Alternatives", "RandomPet", "TeamMenus", "TeamsPanel" }) do
     dofile(root .. "/BattleBuddy/" .. file .. ".lua")
 end
 local enterWorld
@@ -214,8 +215,9 @@ assert(T.CreateTeam(special, { name = "Special", pets = { 0, "random:3", "Battle
     tags = { { speciesID = 10 }, { speciesID = 20 }, {} } }))
 local unfillable = "BattleBuddy does not fill these slots yet: "
 Equal(Load(special, "Special"), "Missing pets: BattlePet-gone (slot 3); " .. unfillable
-    .. "leveling pet (slot 1), random Flying pet (slot 2)", "leveling, random and untagged slots take no substitute")
-Equal(next(loaded), nil)
+    .. "leveling pet (slot 1)", "leveling and untagged slots take no substitute")
+Equal(loaded[1], nil)
+Equal(loaded[2], "BattlePet-third", "the random slot prefers the requested family")
 
 local queued = Store()
 assert(T.CreateTeam(queued, { name = "Queued", pets = { "BattlePet-best", 0, "random:3" },
@@ -225,13 +227,51 @@ local requeued = Store()
 message = Restore(requeued, assert(X.ExportBackup(queued)))
 assert(message:find("0 unresolved pets", 1, true), message)
 Equal(Load(requeued, "Queued", { nil, "BattlePet-only", "BattlePet-third" }),
-    unfillable .. "leveling pet (slot 2), random Flying pet (slot 3)", "restored leveling and random slots")
+    unfillable .. "leveling pet (slot 2)", "restored leveling and random slots")
 Equal(attached, T.FindByName(requeued, "Queued").teamID, "script of a team with leveling slots")
 Equal(loaded[2], "BattlePet-only", "a leveling slot keeps its pet")
-Equal(loaded[3], "BattlePet-third", "a random slot keeps its pet")
+Equal(loaded[3], "BattlePet-solo", "a random slot gets a pet")
 Equal(T.FindByName(requeued, "Queued").pets[2], 0, "stored leveling slot")
 Equal(T.FindByName(requeued, "Queued").pets[3], "random:3", "stored random slot")
-Equal(Load(requeued, "Any"), unfillable .. "random pet (slot 1)", "a random slot of any family")
+Equal(Load(requeued, "Any", { "BattlePet-solo" }), "", "a random slot of any family")
+assert(loaded[1] and loaded[1] ~= "BattlePet-solo", "a random slot kept the pet it had")
+do
+    local triple = Store()
+    assert(T.CreateTeam(triple, { name = "Triple", pets = { "random:0", "random:0", "random:0" }, tags = { {}, {}, {} } }))
+    Team(triple, "Holder", { "BattlePet-solo" })
+    Equal(Load(triple, "Triple"), "", "three random slots")
+    Equal(loaded[1], "BattlePet-solo", "a pet in a team counts when all slots are random")
+    assert(loaded[2] and loaded[3] and loaded[1] ~= loaded[2] and loaded[2] ~= loaded[3] and loaded[1] ~= loaded[3],
+        "random slots share a pet")
+    Team(triple, "Pair", { "random:0", "BattlePet-third" })
+    assert(Load(triple, "Pair") == "" and loaded[1] and loaded[1] ~= "BattlePet-solo", "a pet in a team came before a free one")
+    local every = {}
+    for index, pet in ipairs(owned) do every[index] = pet end
+    for index = #owned, 1, -1 do if owned[index][1] ~= "BattlePet-third" then table.remove(owned, index) end end
+    Equal(Load(triple, "Pair"), "No pet available: random pet (slot 1)", "nothing to draw from")
+    local idle = C_PetBattles.GetPVPMatchmakingInfo
+    for index, pet in ipairs(every) do owned[index] = pet end
+    C_PetBattles.GetPVPMatchmakingInfo = function() return "queued" end
+    loaded, attached = {}, "previous"
+    Equal((P.Load(T.FindByName(triple, "Triple").teamID)), false, "a load while queued")
+    assert(P.message:find("matchmaking", 1, true) and not P.message:find("No pet available", 1, true), P.message)
+    Equal(attached, "previous", "the loaded team after a refused load")
+    C_PetBattles.GetPVPMatchmakingInfo = idle
+    collections = 0
+    Load(triple, "Triple")
+    Equal(collections, 1, "collection reads for three random slots")
+    local pair = T.FindByName(triple, "Pair").teamID
+    Load(triple, "Pair")
+    BattleBuddyScript.SetLoadedTeam(triple, pair)
+    local drawn, draw = loaded[1], math.random
+    math.random = function(count) return count end
+    for turn = 1, 3 do
+        assert(P.ReloadIfLoaded(triple, pair))
+        Equal(loaded[1], drawn, "the drawn pet after reload " .. turn)
+    end
+    math.random = draw
+    for index, pet in ipairs(every) do owned[index] = pet end
+end
 P.afterLoad = function() afterLoads = afterLoads + 1; return true end
 local function LoadsShort(store, name, expected)
     local before = afterLoads
@@ -309,13 +349,15 @@ local function Saved(pets)
     assert(T.CreateTeam(store, { name = "Kept", pets = pets, tags = tags }))
     return store
 end
-for _, left in ipairs({ "ignored", "empty", 0, "random:3" }) do
-    local name = left == 0 and "leveling pet" or left == "random:3" and "random Flying pet"
-    local second = name and "; " .. unfillable .. name .. " (slot 2)" or ""
+for _, left in ipairs({ "ignored", "empty", 0 }) do
+    local second = left == 0 and "; " .. unfillable .. "leveling pet (slot 2)" or ""
     Equal(Load(Saved({ "BattlePet-gone", left }), "Kept", { X1, solo }),
         "Missing pets: Species 90 (slot 1)" .. second, "stand-in beside " .. left)
     Slots(X1, solo, nil, "beside " .. left)
 end
+Equal(Load(Saved({ "BattlePet-gone", "random:3" }), "Kept", { X1, solo }), "", "stand-in out of a random slot")
+Equal(loaded[1], solo, "the stand-in")
+assert(loaded[2] and loaded[2] ~= solo and loaded[2] ~= X1, "the random slot was not drawn again")
 Equal(Load(Saved({ "BattlePet-gone" }), "Kept", { X1, solo }), "Missing pets: Species 90 (slot 1)", "no second slot")
 Slots(X1, solo, nil, "no second slot")
 Equal(Load(Saved({ 90, "ignored" }), "Kept", { X1, solo }), "Missing pets: Species 90 (slot 1)", "species slot")
@@ -360,6 +402,9 @@ Fails({}, { "BattlePet-gone", "ignored", "BattlePet-cub" }, { [3] = Tagged(60) }
     "missing saved ability")
 Slots(nil, nil, "BattlePet-cub", "missing saved ability")
 Equal(attached, nil, "missing saved ability script")
+Fails({}, { "BattlePet-barred", "random:0", "ignored" }, {}, "This pet is unavailable for battles.",
+    "failing load with a random slot")
+Slots(nil, nil, nil, "failing load with a random slot")
 Fails({ nil, solo }, { 0, "BattlePet-barred", "ignored" }, {}, "This pet is unavailable for battles.; " .. unfillable
     .. "leveling pet (slot 1)", "failing load with a leveling slot")
 

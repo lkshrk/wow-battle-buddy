@@ -295,7 +295,8 @@ local function Confirm(kind, old)
 end
 
 --- Whether the slots hold every pet and ability this team names.
-function Dialog.InSlots(team)
+--- A team without a pet of its own can't be told from the slots; trusted says what to assume.
+function Dialog.InSlots(team, trusted)
     local pets, tags = Loadout()
     local found = false
     for slot = 1, 3 do
@@ -310,7 +311,7 @@ function Dialog.InSlots(team)
             end
         end
     end
-    return found
+    return found or trusted == true
 end
 
 -- Fields that only make sense together; every other field stands alone.

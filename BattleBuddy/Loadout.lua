@@ -75,7 +75,8 @@ function Loadout.KeptSlot(slot)
     return team and Pet(slot).locked and team.pets[slot] or nil
 end
 
-function Loadout.DropPet(slot, petID)
+--- keepMark is for swaps the player did not make, such as a healthier copy of the same pet.
+function Loadout.DropPet(slot, petID, keepMark)
     slot, petID = Index(slot), Public(petID, "string")
     if not slot or not petID or not petID:match("^BattlePet%-.+") then return Report("Choose an owned battle pet and a valid slot.") end
     local reason = LockReason(slot)
@@ -105,7 +106,7 @@ function Loadout.DropPet(slot, petID)
     if from then
         leveling[slot], leveling[from] = leveling[from], leveling[slot]
         kept[slot], kept[from] = kept[from], kept[slot]
-    else
+    elseif not keepMark then
         leveling[slot], kept[slot] = nil, nil
     end
     Report(nil)
@@ -786,7 +787,7 @@ function Loadout.Restore()
     if not ready then return end
     Loadout.restored = true
     local team = BattleBuddyTeams.GetTeam(BattleBuddyDB, id)
-    if team and BattleBuddySaveTeamDialog.InSlots(team) then BattleBuddyScript.SetLoadedTeam(BattleBuddyDB, id)
+    if team and BattleBuddySaveTeamDialog.InSlots(team, true) then BattleBuddyScript.SetLoadedTeam(BattleBuddyDB, id)
     else BattleBuddyDB.loadedTeam = nil end
 end
 

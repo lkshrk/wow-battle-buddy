@@ -4,6 +4,7 @@ local Strip = BattleBuddyTopStrip
 local Theme, Loadout, Compatibility = BattleBuddyTheme, BattleBuddyLoadout, BattleBuddyCompatibility
 local Public, Field, Read = Compatibility.PublicValueOfType, Compatibility.ReadField, Loadout.Call
 local REVIVE, BANDAGE = 125439, 86143
+local LEVELING, UNKNOWN = "Interface\\Icons\\INV_Pet_BattlePetTraining", "Interface\\Icons\\INV_Misc_QuestionMark"
 local frame, target
 
 local function InCombat() return Read(InCombatLockdown) ~= false end
@@ -59,6 +60,22 @@ local function KnownEnemies()
     return enemies
 end
 
+local function TeamPet(team, slot)
+    local id, tag = team.pets[slot], (team.tags or {})[slot] or {}
+    if type(id) == "string" and id:match("^BattlePet%-") then
+        local species, custom, _, _, _, _, _, name, icon = Read(C_PetJournal and C_PetJournal.GetPetInfoByPetID, id)
+        if Public(species, "number") then
+            return { name = Public(custom, "string") or Public(name, "string"), icon = Public(icon, "number") or Public(icon, "string") }
+        end
+    end
+    local species = tag.speciesID or type(id) == "number" and id > 0 and id
+    if species then return SpeciesPet(species) end
+    if id == 0 then return { name = "Leveling pet", icon = LEVELING } end
+    if id == "ignored" then return { name = "Ignored slot" } end
+    if type(id) == "string" and id:match("^random:") then return { name = "Random pet" } end
+    return { name = "Empty slot" }
+end
+
 --- Saves the pets in the slots as a new team for the target.
 function Strip.SaveTarget()
     if not target then return end
@@ -110,13 +127,6 @@ local function Queued()
     return state == "queued" or state == "proposal" or state == "suspended"
 end
 
-local function Describe(teams, loaded)
-    if #teams == 0 then return "No team saved for this target" end
-    if #teams == 1 then return "Saved for this target" end
-    if loaded and loaded > 1 then return ("One of %d teams saved"):format(#teams) end
-    return ("Preferred team, %d more saved"):format(#teams - 1)
-end
-
 local function PaintEnemies()
     local enemies = target and KnownEnemies() or {}
     for index, cell in ipairs(frame.enemies) do
@@ -139,18 +149,28 @@ end
 
 function Strip.Refresh()
     if not frame or not frame:IsVisible() or InCombat() then return end
-    frame.name:SetText(target and (TargetName() or "Unknown target") or "No target")
-    frame.subtitle:SetText(target and "Current target" or "Target a pet trainer")
+    frame.hint:SetShown(target == nil)
+    frame.label:SetShown(target ~= nil)
+    frame.name:SetShown(target ~= nil)
+    frame.name:SetText(TargetName() or "Unknown target")
     PaintEnemies()
     local teams = target and TargetTeams() or {}
     local loaded = LoadedIndex(teams)
     local team = teams[loaded or 1]
     local pending = team ~= nil and not loaded
-    frame.rule:SetShown(target ~= nil)
+    frame.arrow:SetShown(target ~= nil)
     frame.team:SetShown(target ~= nil)
     frame.detail:SetShown(target ~= nil)
-    frame.team:SetText(team and team.name or "No team yet")
-    frame.detail:SetText(Describe(teams, loaded))
+    frame.team:SetText(team and team.name or "No team saved yet")
+    for slot, cell in ipairs(frame.pets) do
+        local pet = team and TeamPet(team, slot)
+        cell:SetShown(pet ~= nil)
+        cell.petName = pet and pet.name
+        cell.texture:SetTexture(pet and (pet.icon or UNKNOWN))
+    end
+    frame.detail:SetPoint("TOPLEFT", team and 376 or 288, -5)
+    frame.team:SetPoint("TOPLEFT", team and 376 or 288, -18)
+    frame.more.others = #teams - 1
     frame.load.teamID = team and team.teamID
     frame.load:SetShown(pending)
     frame.loaded:SetShown(loaded ~= nil)
@@ -162,8 +182,8 @@ function Strip.Refresh()
 end
 
 local function Enemy(index)
-    local cell = Theme.Icon(frame, 30, 1)
-    cell:SetPoint("TOPLEFT", 156 + (index - 1) * 44, -4)
+    local cell = Theme.Icon(frame, 28, 1)
+    cell:SetPoint("TOPLEFT", 148 + (index - 1) * 36, -5)
     Theme.Paint(cell.rim, { 0.75, 0.25, 0.2 })
     cell:EnableMouse(true)
     Theme.Tooltip(cell, function() return cell.petName or "Unknown pet" end, "ANCHOR_BOTTOMRIGHT")
@@ -202,40 +222,56 @@ function Strip.Mount(parent)
     sign:SetSize(20, 20)
     sign:SetPoint("TOPLEFT", 8, -8)
     sign:SetTexture("Interface\\MINIMAP\\TRACKING\\Target")
-    frame.name = Theme.Text(frame, "GameFontNormal", nil, 116)
-    frame.name:SetPoint("TOPLEFT", 34, -4)
-    frame.subtitle = Theme.Text(frame, "GameFontHighlightSmall", "muted", 116)
-    frame.subtitle:SetPoint("TOPLEFT", 34, -20)
+    frame.hint = Theme.Text(frame, "GameFontHighlightSmall", "muted", 500)
+    frame.hint:SetPoint("TOPLEFT", 34, -13)
+    frame.hint:SetText("No target. Target an enemy to see the team you saved for it.")
+    frame.label = Theme.Text(frame, "GameFontHighlightSmall", "muted", 110)
+    frame.label:SetPoint("TOPLEFT", 34, -5)
+    frame.label:SetText("Your target")
+    frame.name = Theme.Text(frame, "GameFontNormal", { 1, 0.45, 0.35 }, 110)
+    frame.name:SetPoint("TOPLEFT", 34, -18)
     frame.enemies = {}
     for index = 1, 3 do frame.enemies[index] = Enemy(index) end
-    frame.rule = frame:CreateTexture(nil, "ARTWORK")
-    frame.rule:SetSize(1, 28)
-    frame.rule:SetPoint("TOPLEFT", 292, -5)
-    Theme.Paint(frame.rule, "line")
-    frame.team = Theme.Text(frame, "GameFontNormal", "text", 156)
-    frame.team:SetPoint("TOPLEFT", 304, -4)
-    frame.detail = Theme.Text(frame, "GameFontHighlightSmall", "muted", 156)
-    frame.detail:SetPoint("TOPLEFT", 304, -20)
-    frame.load = Theme.Button(frame, "Load", 76, 28)
-    frame.load:SetPoint("TOPLEFT", 466, -4)
+    frame.arrow = frame:CreateTexture(nil, "ARTWORK")
+    frame.arrow:SetSize(14, 14)
+    frame.arrow:SetPoint("TOPLEFT", 264, -12)
+    frame.arrow:SetAtlas("common-dropdown-icon-next")
+    frame.pets = {}
+    for slot = 1, 3 do
+        local cell = Theme.Icon(frame, 28, 1)
+        cell:SetPoint("TOPLEFT", 286 + (slot - 1) * 29, -5)
+        cell:EnableMouse(true)
+        Theme.Tooltip(cell, function() return cell.petName or "Unknown pet" end, "ANCHOR_BOTTOMRIGHT")
+        frame.pets[slot] = cell
+    end
+    frame.detail = Theme.Text(frame, "GameFontHighlightSmall", "muted", 122)
+    frame.detail:SetText("Team for this target")
+    frame.team = Theme.Text(frame, "GameFontNormal", "text", 122)
+    frame.load = Theme.Button(frame, "Load", 56, 28)
+    frame.load:SetPoint("TOPLEFT", 502, -4)
     frame.load:SetPrimary(true)
     frame.load:SetScript("OnClick", function(self) Loadout.RequestLoad(self.teamID) end)
     frame.save = Theme.Button(frame, "Save team", 84, 28)
-    frame.save:SetPoint("TOPRIGHT", frame, "TOPLEFT", 542, -4)
+    frame.save:SetPoint("TOPRIGHT", frame, "TOPLEFT", 558, -4)
     frame.save:SetScript("OnClick", Strip.SaveTarget)
     Theme.Tooltip(frame.save, function() return "Save the pets in the slots as a team for this target" end, "ANCHOR_BOTTOMRIGHT")
     frame.loaded = CreateFrame("Frame", nil, frame)
-    frame.loaded:SetSize(70, 28)
-    frame.loaded:SetPoint("TOPLEFT", 472, -4)
+    frame.loaded:SetSize(56, 28)
+    frame.loaded:SetPoint("TOPLEFT", 502, -4)
     local check = frame.loaded:CreateTexture(nil, "ARTWORK")
-    check:SetSize(16, 16)
+    check:SetSize(14, 14)
     check:SetPoint("LEFT", 0, 0)
     check:SetAtlas("common-icon-checkmark")
-    local text = Theme.Text(frame.loaded, "GameFontHighlight", "good")
-    text:SetPoint("LEFT", check, "RIGHT", 4, 0)
+    local text = Theme.Text(frame.loaded, "GameFontHighlightSmall", "good")
+    text:SetPoint("LEFT", check, "RIGHT", 3, 0)
     text:SetText("Loaded")
-    frame.more = Theme.SignButton(frame, "common-dropdown-icon-next", 12, 26, 28, true, TeamsMenu)
-    frame.more:SetPoint("TOPLEFT", 548, -4)
+    frame.more = Theme.SignButton(frame, "common-dropdown-icon-next", 12, 24, 28, true, TeamsMenu)
+    frame.more:SetPoint("TOPLEFT", 562, -4)
+    Theme.Tooltip(frame.more, function()
+        local others = frame.more.others or 0
+        return others == 1 and "1 more team for this target" or others > 1 and others .. " more teams for this target"
+            or "More for this target"
+    end, "ANCHOR_BOTTOMRIGHT")
     frame.revive = Revive()
     frame.findBattle = Theme.Button(frame, "Find battle", 118, 28, "Interface\\Icons\\tracking_wildpet")
     frame.findBattle:SetPoint("TOPLEFT", 862, -4)

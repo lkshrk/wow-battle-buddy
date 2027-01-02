@@ -275,7 +275,7 @@ local one = assert(BattleBuddyTeams.CreateTeam(BattleBuddyDB, { name = "Squirt",
     targets = { { npcID = 79179, name = "Squirt" } } }))
 L.Refresh()
 Frames.AssertShown(strip.save, false); Frames.AssertShown(strip.load, true)
-Frames.AssertText(strip.detail, "Saved for this target")
+Frames.AssertText(strip.detail, "Team for this target")
 Equal(loads, nil)
 Frames.Fire(strip.load, "OnClick")
 Equal(loads, one.teamID)
@@ -286,9 +286,9 @@ Equal(opened.opts.draft.name, "Squirt (2)")
 local two = assert(BattleBuddyTeams.CreateTeam(BattleBuddyDB, { name = "Other", pets = { 77 },
     targets = { { npcID = 79179, name = "Squirt" } } }))
 L.Refresh()
-Frames.AssertText(strip.team, "Squirt"); Frames.AssertText(strip.detail, "Preferred team, 1 more saved")
+Frames.AssertText(strip.team, "Squirt"); Equal(strip.pets[1].petName, "My Pet"); Equal(strip.pets[2].petName, "Species 77"); Equal(strip.pets[3].petName, "Leveling pet")
 BattleBuddyScript.SetLoadedTeam(BattleBuddyDB, two.teamID)
-Frames.AssertText(strip.team, "Other"); Frames.AssertText(strip.detail, "One of 2 teams saved")
+Frames.AssertText(strip.team, "Other")
 Frames.AssertShown(strip.loaded, true); Frames.AssertShown(strip.load, false)
 loads = nil
 L.DropPet(1, "BattlePet-6")
@@ -320,6 +320,6 @@ Strip.SetTarget({ name = "Two of them", state = "ambiguous" })
 Frames.Fire(strip.save, "OnClick")
 Equal(#opened.opts.draft.targets, 0)
 Strip.SetTarget(nil)
-for _, part in ipairs({ "load", "save", "loaded", "more", "team", "detail" }) do Frames.AssertShown(strip[part], false) end
+for _, part in ipairs({ "load", "save", "loaded", "more", "team", "detail", "label", "arrow" }) do Frames.AssertShown(strip[part], false) end
 for _, f in ipairs({ L.events, Strip.events, Stage.events, cards[1], host }) do Equal(f:GetScript("OnUpdate"), nil) end
 print("loadout_test.lua: passed")

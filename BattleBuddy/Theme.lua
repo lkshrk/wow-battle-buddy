@@ -137,6 +137,29 @@ function Theme.Search(parent, width, hint)
     return edit
 end
 
+--- A dark field with a thin edge.
+function Theme.Well(parent, width, height, kind)
+    local well = CreateFrame(kind or "Frame", nil, parent)
+    well:SetSize(width, height)
+    well.rim = Theme.Fill(well, "line")
+    well.fill = well:CreateTexture(nil, "BORDER")
+    well.fill:SetPoint("TOPLEFT", 1, -1)
+    well.fill:SetPoint("BOTTOMRIGHT", -1, 1)
+    Theme.Paint(well.fill, "panel")
+    return well
+end
+
+function Theme.Edit(parent, width)
+    local edit = Theme.Well(parent, width, 22, "EditBox")
+    edit:SetAutoFocus(false)
+    edit:SetFontObject("GameFontHighlight")
+    edit:SetTextInsets(8, 8, 0, 0)
+    edit:SetJustifyH("LEFT")
+    edit:SetScript("OnEditFocusGained", function() Theme.Paint(edit.rim, "accent") end)
+    edit:SetScript("OnEditFocusLost", function() Theme.Paint(edit.rim, "line") end)
+    return edit
+end
+
 local function Framed(button)
     button.rim = Theme.Fill(button, "line")
     button.fill = button:CreateTexture(nil, "BORDER")

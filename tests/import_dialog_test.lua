@@ -29,7 +29,7 @@ assert(Stage(references[8]).name == "Boss: Hero")
 assert(Stage(fixtures.script).script == "standby")
 assert(Stage(fixtures.team .. "\n\nstandby\nchange(next)").script == "standby\nchange(next)")
 assert(Stage("standby\n" .. fixtures.empty).name == "Vacant")
-assert(Stage("standby").script == "standby" and opened.opts.tab == "script")
+assert(Stage("standby").script == "standby")
 for version = 0, 2 do
     local share = S.Export("standby", { version = version })
     assert(Stage(share).script == "standby")

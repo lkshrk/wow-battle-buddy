@@ -117,6 +117,19 @@ local function Groups(count)
 end
 Scenes["team-tabs"] = function() Groups(4) end
 Scenes["team-tabs-full"] = function() Groups(16) end
+local function EditTeam(name)
+    for _, team in ipairs(BattleBuddyTeams.ListTeams(BattleBuddyDB)) do
+        if team.name == name then BattleBuddySaveTeamDialog.Open("save", { store = BattleBuddyDB, teamID = team.teamID }) end
+    end
+    return BattleBuddySaveTeamDialog
+end
+Scenes["edit-team"] = function()
+    local dialog = EditTeam("Dragon breaker")
+    dialog.SetField("notes", "Open with Overtune, swap at half health")
+    dialog.SetScript("change(#2) [self(#1).hpp<50]\nuse(Overtune) [round=1]\nstandby")
+    dialog.SetMark(3, 0)
+end
+Scenes["edit-alternatives"] = function() EditTeam("Dragon breaker").FindAlternatives(3) end
 Scenes["team-herder"] = function() BattleBuddyTeamDialogs.Herder(BattleBuddyDB) end
 Scenes["group-preferences"] = function()
     Groups(1)

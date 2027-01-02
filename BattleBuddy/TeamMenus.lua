@@ -333,11 +333,10 @@ function M.Import(store, callbacks, groupID)
         if not self.preview then
             local preview, draft, reason = Parse(store, value)
             if not preview and not draft then return nil, reason end
-            local scriptOnly = preview == nil
             if draft then
                 draft.groupID = groupID or draft.groupID
                 local result, problem = BattleBuddySaveTeamDialog.Open("saveAs", {
-                    draft = draft, store = store, tab = scriptOnly and "script" or nil,
+                    draft = draft, store = store,
                 })
                 self.done = not not result
                 return result, problem
@@ -411,7 +410,7 @@ end
 local function TargetEntry(store, id, team, callbacks)
     if not team.targets or #team.targets == 0 then
         return Entry("Target", function()
-            return BattleBuddySaveTeamDialog.Open("save", { teamID = id, store = store, tab = "Targets" })
+            return BattleBuddySaveTeamDialog.Open("save", { teamID = id, store = store })
         end)
     end
     local children = {}

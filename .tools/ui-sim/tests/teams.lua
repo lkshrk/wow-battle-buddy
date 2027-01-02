@@ -112,83 +112,33 @@ K.Test("a taken name asks before overwriting and can keep both", function()
     K.Equal(K.Pet("Cat"), Named("Taken").pets[1], "the first team's pet")
 end)
 
-K.Test("the dialog stores targets, preferences, wins and a script", function()
+K.Test("the edit window stores targets, a note and a script", function()
     local frame = Open()
     K.FillSlots("Mechanical Squirrel")
     frame.stage.saveAs:Click()
     K.Pump()
-    local dialog = SaveDialog()
+    local dialog, Dialog = SaveDialog(), BattleBuddySaveTeamDialog
     K.Type(dialog.name, "Full")
-
-    dialog.tabs.Targets:Click()
-    local draft = BattleBuddySaveTeamDialog.draft
-    for wanted = 1, 2 do
-        dialog.add:Click()
-        for _, row in ipairs(dialog.targetRows) do
-            if #draft.targets < wanted and row:IsShown() and row:IsEnabled() then
-                row:Click()
-                K.Pump()
-                if #draft.targets < wanted then
-                    -- A header folds its group and a second click unfolds it; a chosen target closes the picker.
-                    if BattleBuddySaveTeamDialog.picking then row:Click() else dialog.add:Click() end
-                end
-            end
-        end
-        K.Equal(wanted, #draft.targets, "targets added")
-    end
-    K.True(not BattleBuddySaveTeamDialog.picking, "choosing a target left the picker open")
-    dialog.add:Click()
-    dialog.pickerCancel:Click()
-    local first = draft.targets[1]
-    dialog.targetRows[1]:Click()
-    dialog.down:Click()
-    K.Equal(first, draft.targets[2], "the moved target")
-    dialog.up:Click()
-    dialog.delete:Click()
-    K.Equal(1, #draft.targets, "targets after Delete")
-
-    dialog.tabs.Preferences:Click()
-    K.Type(dialog.preferences.minXP, "10")
-    K.Type(dialog.preferences.maxXP, "5")
-    K.True(not dialog.save:IsEnabled(), "Save accepts a minimum above the maximum")
-    K.Type(dialog.preferences.maxXP, "20")
-    dialog.allow:Click()
-    dialog.types[3]:Click()
-
-    dialog.tabs.Wins:Click()
-    K.Type(dialog.wins.wins, "3")
-    K.Type(dialog.wins.losses, "1")
-    K.Sees(dialog, "Win Rate: 75.0%", "the wins tab")
-
-    dialog.tabs.Script:Click()
-    K.Type(dialog.scriptEditor, "nonsense(")
-    dialog.scriptValidate:Click()
-    K.Sees(dialog, "Line 1:", "the script tab")
+    K.Type(dialog.note, "Start with the squirrel")
+    local choices = Dialog.TargetChoices()
+    K.True(#choices >= 2, "no known enemies to choose from")
+    Dialog.AddTarget(choices[1].target)
+    Dialog.AddTarget(choices[2].target)
+    K.Equal(2, #Dialog.draft.targets, "targets added")
+    K.Equal(choices[2].name, dialog.targetRows[2].name:GetText(), "the second target")
+    dialog.targetRows[2].remove:Click()
+    K.Equal(1, #Dialog.draft.targets, "targets after removing one")
     K.Type(dialog.scriptEditor, "standby")
-    dialog.scriptValidate:Click()
-    K.Sees(dialog, "Script is valid.", "the script tab")
-    dialog.scriptExport:Click()
-    K.True(dialog.scriptShare:GetText() ~= "", "no share string")
-    dialog.scriptBack:Click()
-
     dialog.save:Click()
     K.Pump()
     local team = Named("Full")
     K.True(team, "the team was not saved: " .. K.Texts(dialog))
-    K.Equal(10, team.preferences.minXP, "minimum level")
-    K.Equal(true, team.preferences.allowMM, "allow Magic or Mechanical")
-    K.Equal(3, team.preferences.expectedDD, "expected damage")
-    K.Equal(20, team.preferences.maxXP, "maximum level")
-    K.Equal(3, team.winrecord.wins, "wins")
-    K.Equal(1, team.winrecord.losses, "losses")
+    K.Equal("Start with the squirrel", team.notes, "the note")
     K.Equal("standby", team.script, "the script")
     K.Equal(1, #team.targets, "stored targets")
-
     local row = K.TeamRow("Full")
-    K.Sees(row, "PvE 3-1", "the team's row")
     K.True(row.script:IsShown() and row.target:IsShown(), "the row marks neither script nor target")
     MenuOf("Full", "Edit")
-    SaveDialog().tabs.Team:Click()
     SaveDialog().cancel:Click()
     K.True(not dialog:IsShown(), "Cancel left the dialog open")
 end)
@@ -254,7 +204,7 @@ K.Test("a team without a target opens its targets", function()
     K.Team("Aimless", { "Cat" })
     MenuOf("Aimless", "Target")
     K.True(SaveDialog(), "nothing opened")
-    K.Equal("Targets", BattleBuddySaveTeamDialog.tab, "the tab")
+    K.Equal("Aimless", SaveDialog().name:GetText(), "the team in the window")
 end)
 
 K.Test("the group and Teams menus hold only what works", function()

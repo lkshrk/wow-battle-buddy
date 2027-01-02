@@ -12,6 +12,7 @@ The M-1 identity boundary provides the clean BattleBuddy addon and native entry 
 
 - `/bb` opens Blizzard’s Pet Journal on the Pets tab.
 - `/bb config` opens BattleBuddy in Blizzard Settings.
+- `/bb autoload on`, `off` or `prompt` chooses what targeting an enemy with a saved team does. The default is `on`: it loads the team. Without a choice it prints the current one.
 - `/bb help` prints the available commands.
 
 The repository also contains encounter, persistence, and workflow modules with Lua tests. The window shell below implements the first part of the R0 replica target; the full replica and PBS integration remain unfinished. Phase A exposes only changed reference options and controls for shipped features, keeping other defaults internal.

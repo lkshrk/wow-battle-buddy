@@ -73,3 +73,28 @@ settingsOpenID = nil
 SlashCmdList.BATTLEBUDDY(nil)
 AssertEqual(openCalls, 2)
 AssertEqual(settingsOpenID, "101")
+
+dofile(sourceRoot .. "/BattleBuddy/Config.lua")
+local cancelled, printed, chat = 0, {}, print
+BattleBuddyAutoLoad = { Cancel = function() cancelled = cancelled + 1 end }
+print = function(text) printed[#printed + 1] = text end
+local function Say(command, mode, answer)
+    printed = {}
+    SlashCmdList.BATTLEBUDDY(command)
+    AssertEqual(BattleBuddyConfig.GetSetting("onTarget"), mode)
+    AssertEqual(#printed, 1)
+    assert(printed[1]:find(answer, 1, true), printed[1])
+end
+Say("autoload", "autoload", "loads its team")
+Say("autoload off", "none", "does nothing")
+AssertEqual(cancelled, 1)
+Say("autoload", "none", "does nothing")
+Say("AutoLoad  Prompt", "prompt", "asks")
+Say("autoload on", "autoload", "loads its team")
+AssertEqual(BattleBuddyDB.settingOverrides.onTarget, nil)
+Say("autoload maybe", "autoload", "/bb autoload on, off or prompt")
+AssertEqual(openCalls, 2)
+printed = {}
+SlashCmdList.BATTLEBUDDY("help")
+assert(table.concat(printed, "\n"):find("/bb autoload", 1, true))
+print = chat

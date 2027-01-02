@@ -5,6 +5,6 @@
 - BattleBuddy replaces the pet list of the Pet Journal with one window for your pets, your three battle pets and your saved teams. Uncheck BattleBuddy beside Summon to get Blizzard's journal back.
 - Search your pets by name, ability or stats, such as level=25 health>1400, and filter them by family.
 - Organize saved teams in groups, and import or export them as Rematch team strings.
-- Targeting an enemy loads the team you saved for it.
+- Targeting an enemy loads the team you saved for it. Turn this off with /bb autoload off, or use /bb autoload prompt to be asked first.
 - In pet battles, the Autobattle button runs the loaded team's script, one step per click or key press.
 - Health, power and speed show under both health bars, and the enemy's abilities show their cooldowns.

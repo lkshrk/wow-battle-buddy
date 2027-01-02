@@ -22,7 +22,29 @@ local function PrintHelp()
     print("|cff00ff98BattleBuddy|r — Available slash commands:")
     print("  |cffffd100/bb|r — Focus BattleBuddy in the Pet Journal when available; otherwise open settings.")
     print("  |cffffd100/bb config|r — Open BattleBuddy settings.")
+    print("  |cffffd100/bb autoload on|r, |cffffd100off|r or |cffffd100prompt|r — Choose what targeting an enemy with a saved team does.")
     print("  |cffffd100/bb help|r — Show this command list.")
+end
+
+local targetModes = { on = "autoload", off = "none", prompt = "prompt" }
+local targetAnswers = {
+    autoload = "Targeting an enemy loads its team.",
+    prompt = "Targeting an enemy asks before loading its team.",
+    window = "Targeting an enemy with a saved team opens the window.",
+    none = "Targeting an enemy does nothing.",
+}
+
+local function SetAutoLoad(choice)
+    local mode = targetModes[choice]
+    if choice ~= "" and not mode then
+        print("|cffff0000BattleBuddy|r — Use /bb autoload on, off or prompt.")
+        return
+    end
+    if mode then
+        BattleBuddyConfig.SetSetting("onTarget", mode)
+        BattleBuddyAutoLoad.Cancel()
+    end
+    print("|cff00ff98BattleBuddy|r — " .. targetAnswers[BattleBuddyConfig.GetSetting("onTarget")])
 end
 
 local function RegisterSettings()
@@ -49,6 +71,8 @@ local function RegisterSettings()
             if not OpenSettings(category) then
                 print("|cffff0000BattleBuddy|r — Settings are unavailable.")
             end
+        elseif command == "autoload" or command:match("^autoload%s") then
+            SetAutoLoad(command:match("^autoload%s*(.-)$"))
         elseif command == "help" then
             PrintHelp()
         elseif (command == "dev" or command:match("^dev%s")) and type(BattleBuddyDev) == "table" then

@@ -158,7 +158,7 @@ for _, capture in ipairs({ false, function() error("unavailable") end }) do
     AssertEqual(state.settings, true)
     local before = #state.lines
     SlashCmdList.BATTLEBUDDY("help")
-    AssertEqual(#state.lines - before, 4)
+    AssertEqual(#state.lines - before, 5)
     AssertEqual(state.lines[#state.lines], "  |cffffd100/bb help|r — Show this command list.")
 end
 print = realPrint

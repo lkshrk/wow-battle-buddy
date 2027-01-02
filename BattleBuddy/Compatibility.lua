@@ -66,7 +66,7 @@ function Compatibility.ReadPetCollection()
     local public = Compatibility.PublicValueOfType
     local rows, seenPets, seenSpecies, abilities = {}, {}, {}, {}
     local summoned = public(ReadCall(C_PetJournal, "GetSummonedPetGUID"), "string")
-    local function Add(petID, speciesID, owned, customName, level, favorite, speciesName, icon, petType)
+    local function Add(petID, speciesID, owned, customName, level, favorite, speciesName, icon, petType, xp, maxXP, canBattle)
         petID, speciesID = public(petID, "string"), Identifier(speciesID)
         if not speciesID or (petID and seenPets[petID]) or (not petID and seenSpecies[speciesID]) then return end
         if petID then seenPets[petID] = true end
@@ -95,7 +95,8 @@ function Compatibility.ReadPetCollection()
         end
         rows[#rows + 1] = { petID = petID, speciesID = speciesID, name = name,
             speciesName = speciesName, icon = Identifier(icon), petType = Identifier(petType, 10),
-            level = Number(level), currentHealth = Number(current), health = Number(health), wrapped = wrapped == true, power = Number(power),
+            level = Number(level), xp = Number(xp), maxXP = Number(maxXP), canBattle = public(canBattle, "boolean"),
+            currentHealth = Number(current), health = Number(health), wrapped = wrapped == true, power = Number(power),
             speed = Number(speed), quality = Number(quality),
             owned = public(owned, "boolean"), favorite = public(favorite, "boolean"),
             summoned = petID ~= nil and petID == summoned, abilities = abilities[speciesID] }
@@ -108,7 +109,8 @@ function Compatibility.ReadPetCollection()
                 local info = ReadCall(C_PetJournal, "GetPetInfoTableByPetID", id)
                 local function Field(key) return Compatibility.ReadField(info, key) end
                 Add(id, Field("speciesID"), true, Field("customName"), Field("petLevel"),
-                    Field("isFavorite"), Field("name"), Field("icon"), Field("petType"))
+                    Field("isFavorite"), Field("name"), Field("icon"), Field("petType"),
+                    Field("xp"), Field("maxXP"), Field("canBattle"))
             end
         end
     end

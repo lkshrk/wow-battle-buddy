@@ -119,6 +119,8 @@ local function FamilyTexture(family)
     return families[family] and ("Interface\\PetBattles\\PetIcon-" .. families[family]) or nil
 end
 
+List.selectionBoxes = {}
+
 local function Selection(row)
     local id = row.pet.petID or row.pet.speciesID
     row.selected:SetShown(id ~= nil and List.selectedPetID == id)
@@ -191,7 +193,7 @@ function List.BindRow(row, pet)
             if InCombat() then return end
             if button == "RightButton" then return PetMenu(self) end
             List.selectedPetID = self.pet.petID or self.pet.speciesID
-            List.frame.scrollBox:ForEachFrame(Selection)
+            for _, box in ipairs(List.selectionBoxes) do box:ForEachFrame(Selection) end
             if List.onSelectionChanged then List.onSelectionChanged() end
         end)
         row:SetScript("OnDoubleClick", function(self, button)
@@ -394,6 +396,7 @@ function List.Mount(parent)
     frame.summary:SetHeight(20)
     frame.summary:Hide()
     frame.scrollBox = CreateFrame("Frame", nil, frame, "WowScrollBoxList")
+    table.insert(List.selectionBoxes, frame.scrollBox)
     frame.scrollBar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
     frame.scrollBar:SetPoint("TOPLEFT", frame.scrollBox, "TOPRIGHT", 3, 0)
     frame.scrollBar:SetPoint("BOTTOMLEFT", frame.scrollBox, "BOTTOMRIGHT", 3, 0)

@@ -61,6 +61,35 @@ local function ReadJournal(pets)
     return byID, readable and loaded and Field(pets, "complete", "boolean") == true
 end
 
+local function Journal(name, ...)
+    local call = C.ReadField(C_PetJournal, name)
+    if type(call) ~= "function" then return end
+    local ok, value = pcall(call, ...)
+    if ok then return C.PublicValue(value) end
+end
+
+-- The collection's own rows call the maximum health "health".
+function Queue.ReadPets(store, candidate)
+    local pets, queued, readable = {}, { [candidate or 0] = true }, true
+    for _, entry in ipairs(State(store).entries) do queued[entry.petID] = true end
+    for _, row in ipairs(C.ReadPetCollection()) do
+        if row.owned == true and row.petID then
+            readable = readable and row.level ~= nil
+            pets[#pets + 1] = { petID = row.petID, owned = true, speciesID = row.speciesID, name = row.name,
+                petType = row.petType, level = row.level, xp = row.xp, maxXP = row.maxXP, quality = row.quality,
+                favorite = row.favorite, canBattle = row.canBattle, health = row.currentHealth, maxHealth = row.health,
+                summonable = queued[row.petID] and Journal("PetIsSummonable", row.petID) or nil, source = row }
+        end
+    end
+    local ids = Journal("GetOwnedPetIDs")
+    pets.complete = type(ids) == "table" and #ids > 0 and readable and #pets >= #ids
+    return pets
+end
+
+function Queue.Contains(store, petID)
+    return Find(State(store), petID) ~= nil
+end
+
 local function FullLevel(row)
     local level, xp, maximum = Number(row, "level"), Number(row, "xp"), Number(row, "maxXP")
     if level and xp and maximum and maximum > 0 and xp <= maximum then return level + xp / maximum end
@@ -337,13 +366,30 @@ local function FindCopy(state, pets, entry)
     end
 end
 
-function Queue.Update(store, pets, atLogin)
-    local state, byID, complete = State(store), ReadJournal(pets)
+-- true or false from a complete reading, nil when the journal proves nothing.
+function Queue.Absent(store, pets)
+    local byID, complete = ReadJournal(pets)
+    if not complete then return end
+    for _, entry in ipairs(State(store).entries) do
+        if not byID[entry.petID] then return true end
+    end
+    return false
+end
+
+function Queue.Signature(pets)
+    local ids = {}
+    for id in pairs((ReadJournal(pets))) do ids[#ids + 1] = id end
+    table.sort(ids)
+    return table.concat(ids, " ")
+end
+
+local function Process(store, pets, complete, atLogin, added)
+    local state, byID = State(store), ReadJournal(pets)
     local missing, resolved, kept = {}, false, {}
     for _, entry in ipairs(state.entries) do
         local row = byID[entry.petID]
         missing[entry] = not row and complete or Field(row, "owned", "boolean") == false
-        resolved = resolved or not missing[entry]
+        resolved = resolved or not missing[entry] and not (added and added[entry.petID])
     end
     for _, entry in ipairs(state.entries) do
         if missing[entry] then
@@ -358,4 +404,14 @@ function Queue.Update(store, pets, atLogin)
     end
     state.entries = kept
     KeepSorted(store, pets)
+end
+
+-- added holds the pets queued since login; they say nothing about reassigned IDs.
+function Queue.Update(store, pets, atLogin, added)
+    local _, complete = ReadJournal(pets)
+    Process(store, pets, complete, atLogin, added)
+end
+
+function Queue.Progress(store, pets)
+    Process(store, pets, false)
 end

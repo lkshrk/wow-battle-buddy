@@ -504,6 +504,7 @@ local function CreateWindow()
     frame:SetScript("OnShow", Refresh)
     if BattleBuddyLoadout then BattleBuddyLoadout.Mount(frame) end
     if BattleBuddyTeamsPanel then BattleBuddyTeamsPanel.Mount(frame.panel) end
+    if BattleBuddyQueuePanel then BattleBuddyQueuePanel.Mount(frame.panel) end
 end
 
 function Window.Show()

@@ -37,6 +37,7 @@ TeamsPanel.lua
 HealthiestPets.lua
 PetQuery.lua
 PetList.lua
+QueuePanel.lua
 EnemyAbilities.lua
 SaveTeamDialog.lua
 Dev.lua

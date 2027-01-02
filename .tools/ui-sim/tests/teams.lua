@@ -364,7 +364,7 @@ K.Test("a pasted team loads without being saved", function()
     K.Equal(K.Pet("Clockwork Gnome"), K.Slot(3), "the third slot")
 end)
 
-K.Test("exports leave out notes on request and name the pets", function()
+K.Test("exports can be imported again and leave out notes on request", function()
     Open()
     K.Team("Shared", { "Cat" }, { notes = "Private words", preferences = { minXP = 5 } })
     K.Later(function()
@@ -372,10 +372,10 @@ K.Test("exports leave out notes on request and name the pets", function()
     end)
     local row = K.TeamRow("Shared")
     for _, entry in ipairs(BattleBuddyTeamMenus.TeamEntries(BattleBuddyDB, row.data.teamID, {})) do
-        if entry.label == "Export" then entry.children[2].action() end
+        if entry.label == "Export" then entry.action() end
     end
     local dialog = TextDialog()
-    K.True(dialog.edit:GetText():find("1. Cat", 1, true), dialog.edit:GetText())
+    K.True(BattleBuddyTeamStrings.Decode(dialog.edit:GetText()), "the export cannot be imported: " .. dialog.edit:GetText())
     K.True(dialog.edit:GetText():find("Private words", 1, true), "the notes are missing")
     K.True(dialog.options.notes:IsShown() and dialog.options.notes:GetChecked(), "the notes box is not ticked")
     K.True(not dialog.load:IsShown(), "an export offers Load")

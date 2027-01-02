@@ -204,12 +204,6 @@ local function ExportWarning(teams)
     if #lines > 0 then return table.concat(lines, " ") end
 end
 
-local function PlainText(team, options)
-    options.petName = BattleBuddyAlternatives.SpeciesName
-    options.familyName = function(family) return _G["BATTLE_PET_NAME_" .. family] end
-    return X.PlainText(team, options)
-end
-
 local function ImportScript(text)
     if text:match("# Version: 2") and not text:match("^%s*#.-\n# Code Start\n.-\n# Code End%s*$") then
         return nil, "Incomplete script share string."
@@ -416,12 +410,8 @@ function M.TeamEntries(store, id, callbacks)
         Entry("Edit", function() return BattleBuddySaveTeamDialog.Open("save", { teamID = id, store = store }) end),
         TargetEntry(store, id, team, callbacks),
         Entry("Move to group", nil, nil, destinations),
-        Entry("Export", nil, nil, {
-            Entry("To import again", function() Export(callbacks, "Export Team",
-                function(options) return X.ExportTeam(store, id, options) end, ExportWarning({ team })) end),
-            Entry("As readable text", function() Export(callbacks, "Plain Text",
-                function(options) return PlainText(team, options) end, "Readable text to share. It cannot be imported again.") end),
-        }),
+        Entry("Export", function() Export(callbacks, "Export Team",
+            function(options) return X.ExportTeam(store, id, options) end, ExportWarning({ team })) end),
         Entry("Duplicate", Action(callbacks, function() return T.DuplicateTeam(store, id) end)),
         DIVIDER,
         Danger("Delete", function()

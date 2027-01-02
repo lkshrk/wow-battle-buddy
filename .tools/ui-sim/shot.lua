@@ -96,7 +96,7 @@ end
 
 -- Pictures of dialogs that need the sample teams behind them.
 local Scenes = {
-    ["team-plain-text"] = function() Menu(Entries("Dragon breaker"), "Export", "As readable text") end,
+    ["team-export"] = function() Menu(Entries("Dragon breaker"), "Export") end,
     ["team-import"] = function()
         Menu(BattleBuddyTeamMenus.TeamsEntries(BattleBuddyDB, {}), "Import teams")
         TextDialog().load:Click()

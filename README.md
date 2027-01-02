@@ -17,7 +17,7 @@ The M-1 identity boundary provides the clean BattleBuddy addon and native entry 
 
 The repository also contains encounter, persistence, and workflow modules with Lua tests. The window shell below implements the first part of the R0 replica target; the full replica and PBS integration remain unfinished. Phase A exposes only changed reference options and controls for shipped features, keeping other defaults internal.
 
-`BattleBuddyTeamStrings` provides Rematch team/group/backup codecs, readable exports, and preview-first imports with explicit apply, name-conflict choices, unresolved pets, and PBS script attachments; live interoperability checks remain pending.
+`BattleBuddyTeamStrings` provides Rematch team/group/backup codecs, scripts attached the way Pet Battle Scripts and wow-petguide do it, and preview-first imports with explicit apply, name-conflict choices, unresolved pets, and PBS script attachments; live interoperability checks remain pending.
 
 ## Pet Journal window
 

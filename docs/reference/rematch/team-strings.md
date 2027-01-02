@@ -11,7 +11,7 @@ Local references: `rematch-wowi/Rematch/process/teamStrings.lua`, `process/petTa
 - Group exports retain group metadata and ordered teams. Whole-collection exports retain group order. A group header before any team enables grouped import; if a team appears first, subsequent headers do not turn the input into a grouped import.
 - Pasting updates a preview: recognized teams/groups, name collisions, invalid input, and a three-pet preview for one team. A team-only import offers a destination group. Breed prioritization appears when breed support is available.
 - Save persists the reviewed import. Load is offered only for a single-team preview and applies that team without saving it. Cancel must preserve stored teams. Name collisions offer replacement or separate copies; never silently overwrite.
-- Export controls choose whether preferences and notes are included. Human-readable export is a separate presentation and is not a reimportable backup. Keep that distinction visible.
+- Export controls choose whether preferences and notes are included. Rematch also has a human-readable export; BattleBuddy leaves it out on purpose, so every export can be imported again.
 
 ## PBS integration and pin
 

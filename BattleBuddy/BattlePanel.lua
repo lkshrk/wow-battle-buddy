@@ -55,6 +55,7 @@ end
 
 local function Advance()
     if Reason() then return end
+    if Read("IsPlayerNPC", Enum.BattlePetOwner.Enemy) == false and Read("IsWaitingOnOpponent") == true then return end
     local acted
     local ok, problem = BattleBuddyScript.WithHardwareEvent(function()
         local script = BattleBuddyScript.ActiveScript()

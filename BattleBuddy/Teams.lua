@@ -278,7 +278,11 @@ local function Place(store, team, destination)
     team.groupID = destination
 end
 
+local batching = false
+
 local function Reconcile(store)
+    if batching then return end
+    if Teams.onReconcile then Teams.onReconcile() end
     local order, seen = { Favorites, Ungrouped }, { [Favorites] = true, [Ungrouped] = true }
     for _, id in ipairs(store.groupOrder) do
         if store.groupsByID[id] and not seen[id] then order[#order + 1], seen[id] = id, true end
@@ -371,6 +375,18 @@ function Teams.Initialize(rawStore)
     Reconcile(store)
     return store, status
 end
+
+--- Runs many changes and puts the store in order once at the end, also after an error.
+function Teams.Batch(store, change)
+    batching = true
+    local ok, result = pcall(change)
+    batching = false
+    Reconcile(store)
+    if not ok then error(result, 0) end
+    return result
+end
+
+function Teams.IsValid(team) return NormalizeTeam(team) ~= nil end
 
 function Teams.SplitRecord(team)
     local record, pve, pvp = team.winrecord or {}, {}, {}

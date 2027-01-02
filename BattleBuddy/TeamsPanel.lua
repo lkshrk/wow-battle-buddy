@@ -56,7 +56,7 @@ local function Matches(team, search)
     end
     local function Has(text) return text and text:lower():find(search, 1, true) ~= nil end
     if Has(team.name) then return true end
-    for _, name in pairs(team.targetNames or {}) do if Has(name) then return true end end
+    for _, id in ipairs(team.targets or {}) do if Has(T.TargetName(team, id)) then return true end end
     for index = 1, 3 do
         local pet = Pet(team, index)
         if Has(pet.name) or Has(pet.speciesName) then return true end

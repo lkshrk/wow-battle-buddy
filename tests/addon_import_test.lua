@@ -69,6 +69,47 @@ Rematch5SavedTeams["team:5"] = { teamID = "team:5", name = "Broken", groupID = "
 store = assert(T.Initialize(nil)); assert(X.ApplyImport(store, Read(), {}))
 local broken = T.FindByName(store, "Broken")
 Equal(broken.pets[1], "BattlePet-owned"); Equal(broken.tags[1].speciesID, 13); Equal(broken.pets[2], "BattlePet-twin")
+do
+    local teams, groups = Rematch5SavedTeams, Rematch5SavedGroups
+    Rematch5SavedTeams = {
+        ["team:1"] = { name = "No tags", groupID = "group:1", pets = { 0, "ignored", "random:3" }, tags = {} },
+        ["team:2"] = { name = "Odd", groupID = "group:1", pets = { 14 }, tags = {}, targets = { 1.5, 0, 88 }, preferences = { minXP = math.huge, maxHP = 9 },
+            winrecord = { battles = "4", wins = "x", losses = -1 } },
+        [7] = { name = "Number key", groupID = "group:1", pets = {}, tags = {} },
+        ["team:3"] = { name = "Two\nlines", groupID = "group:1", pets = {}, tags = {} },
+        ["team:4"] = { name = 5, groupID = "group:1" },
+        ["team:5"] = "junk",
+    }
+    Rematch5SavedGroups = { ["group:1"] = { name = " ", icon = 1.5, teams = "junk" }, [3] = { teams = {} } }
+    store = assert(T.Initialize(nil))
+    local odd = Read()
+    assert(X.ApplyImport(store, odd, {}))
+    local plain, strange = T.FindByName(store, "No tags"), T.FindByName(store, "Odd")
+    Equal(plain.pets[1], 0); Equal(plain.pets[2], "ignored"); Equal(plain.pets[3], "random:3")
+    Equal(#strange.targets, 1); Equal(strange.targets[1], 88); Equal(strange.winrecord, nil)
+    Equal(strange.preferences.minXP, nil); Equal(strange.preferences.maxHP, 9)
+    assert(T.FindByName(store, "Number key"), "a team with an odd key")
+    Equal(T.GetGroup(store, plain.groupID).name, "Group"); Equal(T.GetGroup(store, plain.groupID).icon, nil)
+    assert(T.FindByName(store, "Two lines"), "a name with a line break")
+    Equal(odd.skipped, 1, "teams that cannot be read")
+    Rematch5SavedTeams, Rematch5SavedGroups = teams, groups
+end
+do
+    local passes, list = 0, T.ListTeams
+    local many = {}
+    for index = 1, 400 do many["team:" .. index] = { name = "Team " .. index, groupID = "group:2", pets = { 14 }, tags = { "0000E" }, favorite = index % 9 == 0 or nil, homeID = "group:2" } end
+    local teams = Rematch5SavedTeams
+    Rematch5SavedTeams = many
+    store = assert(T.Initialize(nil))
+    local big = Read()
+    T.onReconcile = function() passes = passes + 1 end
+    assert(X.ApplyImport(store, big, {}))
+    T.onReconcile = nil
+    assert(passes <= 4, "the store was put in order " .. passes .. " times")
+    Equal(#list(store), 400); Equal(#list(store, "group:favorites"), 44)
+    Equal(T.FindByName(store, "Team 9").homeID, T.FindByName(store, "Team 1").groupID)
+    Rematch5SavedTeams = teams
+end
 TD_DB_BATTLEPETSCRIPT_GLOBAL = nil
 Equal(Read().scripts, 0, "scripts without Pet Battle Scripts")
 print("addon_import_test.lua: passed")

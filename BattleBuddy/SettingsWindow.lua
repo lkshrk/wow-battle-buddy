@@ -145,6 +145,7 @@ function Window.Refresh()
     frame.key:SetText(listening and "Press a key" or key ~= "" and key or "No key")
     frame.key:SetPrimary(listening == true)
     frame.save:SetEnabled(next(changed) ~= nil)
+    frame.journal:SetEnabled(next(changed) == nil)
     frame.save:SetPrimary(next(changed) ~= nil)
 end
 

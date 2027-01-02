@@ -6,6 +6,8 @@ local sorts = { "alpha", "wins", "custom" }
 local FAVORITES, UNGROUPED = "group:favorites", "group:none"
 
 local function Table(value) return type(value) == "table" and value or {} end
+local function Whole(value, least) return type(value) == "number" and value >= least and value < math.huge and value % 1 == 0 and value or nil end
+local function ByText(a, b) return tostring(a) < tostring(b) end
 
 --- What Rematch and Pet Battle Scripts have saved. The game only loads it while they are turned on.
 function Import.Source()
@@ -21,7 +23,7 @@ local function Preferences(value)
     local result = {}
     for _, key in ipairs({ "minHP", "maxHP", "minXP", "maxXP", "expectedDD" }) do
         local number = Table(value)[key]
-        if type(number) == "number" and number >= 0 then result[key] = number end
+        if type(number) == "number" and number >= 0 and number < math.huge then result[key] = number end
     end
     if type(Table(value).allowMM) == "boolean" then result.allowMM = value.allowMM end
     return next(result) and result or nil
@@ -31,12 +33,13 @@ end
 local function Icon(value)
     local id = tonumber(value)
     if not id and type(value) == "string" and value ~= "" and GetFileIDFromPath then id = GetFileIDFromPath(value) end
-    return type(id) == "number" and id > 0 and id or nil
+    return Whole(id, 1)
 end
 
 local function Group(id, source)
     if id == UNGROUPED then return Teams.GetGroup(Teams.Initialize(nil), id) end
-    return { name = source.name, sortMode = sorts[source.sortMode], isExpanded = source.isExpanded == true, showTab = source.showTab == true or nil,
+    local name = type(source.name) == "string" and source.name:find("%S") and not source.name:find("[\r\n]") and source.name or "Group"
+    return { name = name, sortMode = sorts[source.sortMode], isExpanded = source.isExpanded == true, showTab = source.showTab == true or nil,
         color = type(source.color) == "string" and source.color:match("^%x%x%x%x%x%x$") or nil,
         icon = Icon(source.icon), preferences = Preferences(source.preferences), teams = {} }
 end
@@ -49,7 +52,7 @@ local function GroupOrder(source)
     for id, group in pairs(source.groups) do
         if type(group) == "table" and not seen[id] then seen[id] = true; rest[#rest + 1] = id end
     end
-    table.sort(rest)
+    table.sort(rest, ByText)
     for _, id in ipairs(rest) do order[#order + 1] = id end
     if not seen[UNGROUPED] then table.insert(order, 1, UNGROUPED) end
     return order
@@ -71,7 +74,7 @@ local function Members(source)
     end
     local rest = {}
     for id in pairs(left) do rest[#rest + 1] = id end
-    table.sort(rest)
+    table.sort(rest, ByText)
     for _, id in ipairs(rest) do
         members[left[id]] = members[left[id]] or {}
         table.insert(members[left[id]], id)
@@ -87,6 +90,7 @@ local function Pets(team, species, find)
         local ok, pet, tag = pcall(Strings.PetTag, Table(team.tags)[slot] or "")
         if not ok or pet == "empty" then
             pet, tag = "empty", {}
+            if raw == 0 or raw == "ignored" or type(raw) == "string" and raw:match("^random:%d+$") then pet = raw end
             local known = type(raw) == "number" and raw > 0 and raw or type(raw) == "string" and species(raw)
             if known then pet, tag = known, { speciesID = known } end
         end
@@ -113,31 +117,36 @@ function Import.Preview(store, source, species, find)
             document.entries[#document.entries + 1] = { group = index }
             for _, id in ipairs(list) do
                 local old = source.teams[id]
-                if type(old.name) ~= "string" or not old.name:find("%S") then document.skipped = document.skipped + 1
-                else
-                    local team = { name = old.name:match("^%s*(.-)%s*$"), notes = type(old.notes) == "string" and old.notes or nil,
+                local usable = type(old.name) == "string" and old.name:find("%S") ~= nil
+                if usable then
+                    local team = { name = old.name:gsub("%s+", " "):match("^ ?(.-) ?$"), notes = type(old.notes) == "string" and old.notes or nil,
                         preferences = Preferences(old.preferences), targets = {} }
                     for _, target in ipairs(Table(old.targets)) do
                         target = tonumber(target) or tonumber(tostring(target):match("^target:(%d+)$"))
-                        if target and target > 0 then team.targets[#team.targets + 1] = target end
+                        if Whole(target, 1) then team.targets[#team.targets + 1] = target end
                     end
                     local record = Table(old.winrecord)
-                    if (record.battles or 0) > 0 then
-                        team.winrecord = { wins = record.wins or 0, losses = record.losses or 0, draws = record.draws or 0 }
+                    if Whole(record.battles, 1) then
+                        team.winrecord = { wins = Whole(record.wins, 0) or 0, losses = Whole(record.losses, 0) or 0, draws = Whole(record.draws, 0) or 0 }
                     end
-                    local code = Table(source.scripts[id]).code
+                    local pets
+                    team.pets, team.tags, pets = Pets(old, species, find)
+                    usable = Teams.IsValid(team)
+                    local code = usable and Table(source.scripts[id]).code
                     if type(code) == "string" and code:find("%S") then
                         document.scripts = document.scripts + 1
                         if #select(2, BattleBuddyScript.Parse(code)) == 0 then team.script = code
                         else team.scriptDraft, document.drafts = code, document.drafts + 1 end
                     end
-                    local number = #document.teams + 1
-                    team.pets, team.tags, document.pets[number] = Pets(old, species, find)
-                    for _, pet in ipairs(document.pets[number]) do if pet.unresolved then document.missing = document.missing + 1 end end
-                    document.teams[number] = team
-                    document.favorites[number] = old.favorite == true or nil
-                    document.entries[#document.entries + 1] = { team = number, group = index }
+                    if usable then
+                        local number = #document.teams + 1
+                        document.teams[number], document.pets[number] = team, pets
+                        for _, pet in ipairs(pets) do if pet.unresolved then document.missing = document.missing + 1 end end
+                        document.favorites[number] = old.favorite == true or nil
+                        document.entries[#document.entries + 1] = { team = number, group = index }
+                    end
                 end
+                if not usable then document.skipped = document.skipped + 1 end
             end
         end
     end

@@ -511,7 +511,7 @@ local function FindGroup(store, name, meta, used)
     end
 end
 
-local function Apply(store, preview, choices)
+local function Change(store, preview, choices)
     local T, result, groups = BattleBuddyTeams, { teams = {}, groups = {} }, {}
     local replaceable, used = {}, {}
     if choices.conflicts == "replace" then
@@ -558,7 +558,14 @@ local function Apply(store, preview, choices)
             result.teams[#result.teams + 1] = saved
         end
     end
-    for index, id in ipairs(groups) do result.groups[index] = T.GetGroup(store, id) end
+    return result, groups
+end
+
+local function Apply(store, preview, choices)
+    local result, groups
+    BattleBuddyTeams.Batch(store, function() result, groups = Change(store, preview, choices) end)
+    for index, team in ipairs(result.teams) do result.teams[index] = BattleBuddyTeams.GetTeam(store, team.teamID) end
+    for index, id in ipairs(groups) do result.groups[index] = BattleBuddyTeams.GetGroup(store, id) end
     return result
 end
 

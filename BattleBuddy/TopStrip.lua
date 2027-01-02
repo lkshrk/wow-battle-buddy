@@ -7,7 +7,7 @@ local REVIVE = 125439
 -- Battle Pet Bandage, Tidespray Pet Bandage, Little Buddy Biscuits.
 local HEALING = { 86143, 158383, 223970 }
 local LEVELING, UNKNOWN = "Interface\\Icons\\INV_Pet_BattlePetTraining", "Interface\\Icons\\INV_Misc_QuestionMark"
-local frame, target
+local frame, target, observed
 
 local function InCombat() return Read(InCombatLockdown) ~= false end
 
@@ -81,6 +81,8 @@ end
 --- Saves the pets in the slots as a new team for the target.
 function Strip.SaveTarget()
     if not target then return end
+    -- The strip remembers the last creature, but a passer-by is no reason to name a team after it.
+    if observed and Read(UnitExists, "target") ~= true and #KnownEnemies(target) == 0 then return end
     local key, name = TargetKey(), TargetName()
     local base = name or key and ("NPC " .. key) or "New Team"
     local draft = { name = base, targets = { key }, targetNames = key and { [key] = base } or {} }
@@ -94,7 +96,7 @@ function Strip.SaveTarget()
 end
 
 function Strip.SetTarget(value)
-    target = Public(value, "table")
+    target, observed = Public(value, "table"), false
     Strip.Refresh()
 end
 
@@ -102,7 +104,7 @@ local function ObserveTarget()
     if Read(UnitExists, "target") ~= true or Read(UnitIsPlayer, "target") ~= false then return end
     local guid = Public(Read(UnitGUID, "target"), "string")
     if guid and not guid:match("^Creature%-") and not guid:match("^Vehicle%-") then return end
-    target = BattleBuddyTargetDetection.ForUnit("target")
+    target, observed = BattleBuddyTargetDetection.ForUnit("target"), true
 end
 
 local function TeamsMenu(_, root)

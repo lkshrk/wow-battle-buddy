@@ -315,6 +315,7 @@ function M.ImportAddons(store, callbacks)
     local notes = {}
     if preview.missing > 0 then notes[#notes + 1] = Counted(preview.missing, "pet is", "pets are") .. " missing." end
     if preview.drafts > 0 then notes[#notes + 1] = Counted(preview.drafts, "script has", "scripts have") .. " errors and stay drafts." end
+    if preview.skipped > 0 then notes[#notes + 1] = Counted(preview.skipped, "team", "teams") .. " could not be read." end
     if #preview.conflicts > 0 then notes[#notes + 1] = Counted(#preview.conflicts, "name is", "names are") .. " already used." end
     Ask(model, preview, names, Counted(#preview.teams, "team", "teams") .. " in " .. Counted(#preview.groups, "group", "groups")
         .. ", " .. Counted(preview.scripts, "script", "scripts") .. ". " .. table.concat(notes, " "))

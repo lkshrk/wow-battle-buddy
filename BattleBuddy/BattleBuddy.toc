@@ -31,6 +31,7 @@ Script/Runtime.lua
 WorkflowState.lua
 TargetDetection.lua
 Loadout.lua
+BreedTips.lua
 PetQuery.lua
 PetCard.lua
 Stage.lua

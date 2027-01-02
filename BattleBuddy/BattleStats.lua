@@ -54,6 +54,7 @@ function Stats.ReadPet(owner)
         speed = Read("GetSpeed", owner, slot),
         family = Number(Read("GetPetType", owner, slot)),
         explode = explode,
+        breed = BattleBuddyBreedTips and BattleBuddyBreedTips.Beside(owner, slot) or nil,
     }
 end
 
@@ -141,6 +142,7 @@ local function CreateDisplay(parent)
             stat.background:SetPoint("BOTTOMRIGHT", stat.text, "BOTTOMRIGHT", 2, -2)
             stat.background:SetColorTexture(0, 0, 0, 0.35)
         end
+        side.breed = side.row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         side.row:Hide()
     end
     return display
@@ -166,6 +168,12 @@ local function Render(display, pets, round)
             stat.icon:SetShown(values[key] ~= nil)
             stat.background:SetShown(values[key] ~= nil)
         end
+        side.breed:SetText(pets[index].breed or "")
+        -- Beside the name as it is written, not beside the wider field that holds it.
+        local name, inner = side.unit.Name, index == 1 and "LEFT" or "RIGHT"
+        local offset = math.min(name:GetStringWidth(), name:GetWidth()) + 8
+        side.breed:ClearAllPoints()
+        side.breed:SetPoint(inner, name, inner, index == 1 and offset or -offset, 0)
     end
 end
 
@@ -200,6 +208,11 @@ local function ShowPreview()
             unit.HealthBarBG:SetSize(180, 36)
             unit.HealthBarBG:SetPoint("BOTTOMLEFT", unit, "BOTTOMLEFT", index == 1 and 66 or 36, 16)
             unit.HealthBarBG:SetColorTexture(0, 0.5, 0, 1)
+            unit.Name = unit:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            unit.Name:SetSize(180, 16)
+            unit.Name:SetJustifyH(index == 1 and "LEFT" or "RIGHT")
+            unit.Name:SetPoint("BOTTOM", unit.HealthBarBG, "TOP", 0, 0)
+            unit.Name:SetText(index == 1 and "Your pet" or "Enemy pet")
             unit.HealthText = unit:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
             unit.HealthText:SetPoint("CENTER", unit.HealthBarBG, "CENTER", 0, 0)
             unit.HealthText:SetText(index == 1 and "1363/1400" or "923/923")
@@ -208,8 +221,8 @@ local function ShowPreview()
         Stats.preview = preview
     end
     Render(Stats.preview.display, {
-        { health = 1363, maximum = 1400, power = 341, speed = 244 },
-        { health = 923, maximum = 923, power = 152, speed = 226 },
+        { health = 1363, maximum = 1400, power = 341, speed = 244, breed = "P/P" },
+        { health = 923, maximum = 923, power = 152, speed = 226, breed = "S/S" },
     }, 1)
     Stats.preview:Show()
     return true

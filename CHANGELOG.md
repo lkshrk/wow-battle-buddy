@@ -22,4 +22,5 @@
 - The cog opens five settings: what targeting an enemy does, loading the healthiest copy of a pet, battle info, enemy abilities and the Autobattle key.
 - Farm an enemy with one key: target it, load its team and click Repeat. Your Autobattle key then does one step per press: heal, use XP buffs, talk to the enemy, start the battle and run the script. It stops with the cross, after two losses in a row, or when the enemy offers no more battles.
 - In pet battles, the Autobattle button runs the loaded team's script, one step per click or key press.
+- In battle, the breed stands beside both pets' names. Rest the mouse on a pet to see which ones you own and what each of its breeds becomes at level 25. Caged pets and pet links show their breed too.
 - Health, power and speed show under both health bars, and the enemy's abilities show their cooldowns.

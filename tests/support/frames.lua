@@ -128,6 +128,7 @@ function Methods:SetSize(width, height) self.width, self.height = width, height 
 function Methods:SetWidth(width) self.width = width end
 function Methods:SetHeight(height) self.height = height end
 function Methods:GetWidth() return self.width end
+function Methods:GetStringWidth() return 7 * #(self.text or "") end
 function Methods:GetHeight() return self.height end
 function Methods:Show() self.shown = true end
 function Methods:Hide() self.shown = false end

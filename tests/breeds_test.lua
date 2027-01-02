@@ -34,6 +34,31 @@ Is("", 68, 25, 4, nil, 325, 260)
 Is("", 68, 25, 9, 1400, 325, 260)
 Is("", nil, 25, 4, 1400, 325, 260)
 
+-- In battle a wild pet has less health and power, and a flying pet is half again as fast.
+local function Battle(expected, what, ...)
+    local found = table.concat(Breeds.FindInBattle(...), " ")
+    assert(found == expected, ("%s: expected '%s', got '%s'"):format(what, expected, found))
+end
+local function Fighter(health, power, speed, fields)
+    local pet = { species = 68, level = 25, quality = 4, health = health, power = power, speed = speed }
+    for key, value in pairs(fields or {}) do pet[key] = value end
+    return pet
+end
+Battle("H/P", "a trainer's or own pet", Fighter(1546, 289, 260))
+Battle("H/P", "a wild pet", Fighter(1288, 231, 260, { wild = true }))
+Battle("B/B", "a young wild pet", Fighter(313, 39, 55, { wild = true, level = 5 }))
+Battle("H/H", "a flying pet", Fighter(1725, 260, 390, { flying = true }))
+Battle("", "an unreadable pet", Fighter(nil, 260, 260))
+
+do
+    local health, power, speed = Breeds.At25(68, "P/P")
+    Battle("", "a breed the species does not come in", Fighter(health, power, speed))
+end
+
+local health, power, speed = Breeds.At25(68, "H/P")
+assert(health == 1546 and power == 289 and speed == 260, "rare H/P snake at 25: " .. tostring(health))
+assert(Breeds.At25(999999, "H/P") == nil)
+
 assert(Breeds.Text({ "P/S" }) == "P/S")
 assert(Breeds.Text({ "B/B", "H/P" }) == "B/B or H/P")
 assert(Breeds.Text({ "B/B", "H/P", "S/S" }) == "B/B, H/P or S/S")

@@ -192,5 +192,7 @@ K.Test("the XP button fits between its neighbours", function()
     K.True(strip.xpMore:GetRight() < strip.revive:GetLeft(), "it runs into Revive")
     Player({ auras = { [SAVAGE] = Aura("Savage Safari Hat"), [LESSER] = Aura("a", 9), [TREAT] = Aura("b", 9), [186406] = Aura("c") } })
     K.Equal("XP +195%", button:GetText(), "the label")
-    K.True(button.label:GetRight() < button:GetRight() and button.icon:GetLeft() > button:GetLeft(), "the longest label does not fit")
+    K.True(button.label:GetRight() < button:GetRight() and button.icon:GetLeft() > button:GetLeft(),
+        ("the longest label does not fit: button %.1f to %.1f, icon from %.1f, label %.1f to %.1f, %.1f wide"):format(button:GetLeft(),
+            button:GetRight(), button.icon:GetLeft(), button.label:GetLeft(), button.label:GetRight(), button.label:GetStringWidth()))
 end)

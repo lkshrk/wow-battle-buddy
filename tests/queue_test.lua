@@ -57,6 +57,59 @@ end
 
 local tests = {}
 
+local function WithJournal(owned, callback)
+    local function Find(id) for _, pet in ipairs(owned) do if pet.id == id then return pet end end end
+    C_PetJournal = {
+        GetOwnedPetIDs = function()
+            local ids = {}
+            for index, pet in ipairs(owned) do ids[index] = pet.id end
+            return ids
+        end,
+        GetPetInfoTableByPetID = function(id)
+            local pet = Find(id)
+            if pet.unread then return end
+            return { speciesID = 7, name = id, petType = 2, petLevel = pet.level, xp = 30, maxXP = 120, isFavorite = false,
+                icon = 1, canBattle = pet.canBattle ~= false }
+        end,
+        GetPetStats = function(id) return Find(id).health or 400, 500, 200, 200, 4 end,
+        GetNumPets = function() return 0 end,
+        PetIsSummonable = function(id) return Find(id).barred ~= true end,
+    }
+    local ok, problem = pcall(callback)
+    C_PetJournal = nil
+    assert(ok, problem)
+end
+
+function tests.reads_real_pets_from_the_journal()
+    WithJournal({ { id = "young", level = 3 }, { id = "tame", level = 3, canBattle = false }, { id = "tired", level = 4, barred = true },
+        { id = "grown", level = 25 } }, function()
+        local store = BattleBuddyStore.New()
+        local pets = Q.ReadPets(store)
+        Equal(pets.complete, true, "a fully read journal")
+        Equal(Q.Add(store, pets, { "young", "tame", "tired", "grown" }), true)
+        Equal(Order(store), "young tired", "only pets that can level")
+        pets = Q.ReadPets(store)
+        Equal(pets[1].health, 400, "current health")
+        Equal(pets[1].maxHealth, 500, "maximum health")
+        Equal(pets[1].xp / pets[1].maxXP, 0.25, "experience")
+        local rows = Q.List(store, pets)
+        Equal(rows[1].available, true, "a pet that can be summoned")
+        Equal(rows[2].available, false, "a pet that cannot be summoned")
+        Equal(Picks(store, pets, 3), "young")
+    end)
+end
+
+function tests.a_half_read_journal_is_not_complete()
+    local store = BattleBuddyStore.New()
+    WithJournal({}, function() Equal(Q.ReadPets(store).complete, false, "no pets") end)
+    WithJournal({ { id = "a", level = 3 }, { id = "b", unread = true } }, function()
+        Equal(Q.ReadPets(store).complete, false, "a pet without data")
+    end)
+    WithJournal({ { id = "a", level = 3 }, { id = "b" } }, function()
+        Equal(Q.ReadPets(store).complete, false, "a pet without a level")
+    end)
+end
+
 function tests.adds_one_or_many_in_order()
     local pets = Journal(Pet("a", 1), Pet("b", 2), Pet("c", 3), Pet("d", 4))
     local store = BattleBuddyStore.New()
@@ -347,6 +400,31 @@ function tests.unavailable_pets_stay()
     end
     Q.Update(store, Journal(kept, { owned = false, speciesID = 9 }))
     Equal(Order(store), "kept", "an uncollected species has no pet ID and hides nothing")
+end
+
+function tests.progress_drops_grown_pets_but_no_missing_ones()
+    local done = Pet("done", 24)
+    local store = Filled(Journal(done, Pet("gone", 4), Pet("kept", 3)))
+    done.level = 25
+    local short = Journal(done, Pet("kept", 3), Pet("copy", 4))
+    Q.Progress(store, short)
+    Equal(Order(store), "gone kept", "one short reading")
+    Equal(Q.Absent(store, short), true, "a complete reading without the pet")
+    Equal(Q.Absent(store, Journal(Pet("gone", 4), Pet("kept", 3))), false, "every queued pet was read")
+    Equal(Q.Absent(store, { Pet("kept", 3) }), nil, "an incomplete reading")
+end
+
+function tests.the_owned_pets_are_compared_by_id()
+    local first = Q.Signature(Journal(Pet("a", 1), Pet("b", 2)))
+    Equal(Q.Signature(Journal(Pet("b", 2), Pet("a", 1))), first, "the order does not matter")
+    Equal(Q.Signature(Journal(Pet("a", 1), Pet("c", 2))) ~= first, true, "same count, other pets")
+end
+
+function tests.a_pet_added_before_login_settles_does_not_lose_the_others()
+    local store = Filled(Journal(Pet("old", 4), Pet("fresh", 2, { speciesID = 7 })))
+    local pets = Journal(Pet("new", 4), Pet("fresh", 2, { speciesID = 7 }))
+    Q.Update(store, pets, true, { fresh = true })
+    Equal(Order(store), "new fresh")
 end
 
 function tests.missing_pets_are_replaced_by_a_matching_copy()

@@ -126,7 +126,7 @@ scripts/ui-sim.sh shots            # draw views to PNG and list layout problems
 
 Everything is cached in `~/.cache/battlebuddy/ui-sim` (`BB_UI_SIM_DIR` overrides it). Runs that share the cache wait for each other.
 
-`test` runs without game art, so a missing texture or atlas goes unnoticed. It fails on a Lua error, a failed test, a test file that ran nothing, a missing canary or too little coverage.
+`test` runs without game art, so a missing texture or atlas goes unnoticed. It measures text with Liberation Sans, which `setup` downloads; run `setup` again when it asks for it. It fails on a Lua error, a failed test, a test file that ran nothing, a missing canary or too little coverage.
 
 `shots` takes view names as arguments. It also needs an installed game for the art (`WOW_ROOT`; mounted read-only) and a Vulkan or GL driver. Without names it draws `journal`, `window-queue`, `save-team-dialog`, `autoload-prompt`, `battle-panel`, `battle-stats`, `battle-enemy-abilities` and `battle` (all three on Blizzard's battle frame); other `/bb dev` view names work too. It prints the folder with the pictures. It lists layout problems without failing on them, so read the list.
 

@@ -32,6 +32,7 @@ Loadout.lua
 PetQuery.lua
 PetCard.lua
 Stage.lua
+XPBuffs.lua
 TopStrip.lua
 Window.lua
 AlternativesView.lua

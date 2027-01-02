@@ -144,6 +144,18 @@ Scenes["revive"] = function()
     C_Spell.GetSpellCooldown = function() return { startTime = GetTime() - 18, duration = 480 } end
     BattleBuddyTopStrip.Refresh()
 end
+Scenes["xp-buffs"] = function()
+    K.FillSlots("Cat", "Iron Starlette", "Anubisath Idol")
+    PlayerHasToy = function(toy) return toy == 92738 end
+    C_Item.GetItemCount = function(item) return item == 98112 and 18 or item == 98114 and 3 or 0 end
+    C_Item.GetItemNameByID = function() end
+    C_Item.GetItemIconByID = function(item) return ({ [92738] = 774766, [98112] = 134009, [98114] = 134021 })[item] or 669449 end
+    C_UnitAuras.GetPlayerAuraBySpellID = function(spell)
+        return spell == 158486 and { expirationTime = 0 } or spell == 186406 and { name = "Sign of the Critter", expirationTime = 0 } or nil
+    end
+    BattleBuddyTopStrip.Refresh()
+    BattleBuddyXPBuffs.Toggle()
+end
 Scenes["settings"] = function() BattleBuddySettingsWindow.Open() end
 Scenes["import"] = function() BattleBuddyTeamMenus.Import(BattleBuddyDB, {}) end
 Scenes["edit-target"] = function()
@@ -256,6 +268,7 @@ local function Windows()
     end
     Take(BattleBuddyAutoLoad.frame)
     Take(BattleBuddySettingsWindow.frame)
+    Take(BattleBuddyXPBuffs.list)
     Take(BattleBuddyBattlePanel.preview)
     Take(BattleBuddyBattleStats.preview)
     Take(BattleBuddyEnemyAbilities.preview)

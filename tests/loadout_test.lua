@@ -73,13 +73,14 @@ end
 dofile(root .. "/BattleBuddy/Compatibility.lua")
 dofile(root .. "/BattleBuddy/BreedData.lua")
 dofile(root .. "/BattleBuddy/Breeds.lua")
+dofile(root .. "/BattleBuddy/Config.lua")
 dofile(root .. "/BattleBuddy/Store.lua")
 dofile(root .. "/BattleBuddy/Teams.lua")
 BattleBuddyScript = {}
 dofile(root .. "/BattleBuddy/Script/Runtime.lua")
 BattleBuddyPetList = { Find = function() end }
 BattleBuddyPetCard = { Attach = function() end, Update = function() end }
-for _, name in ipairs({ "Theme", "TargetDetection", "Loadout", "Stage", "TopStrip" }) do
+for _, name in ipairs({ "Theme", "TargetDetection", "Loadout", "Stage", "XPBuffs", "TopStrip" }) do
     dofile(root .. "/BattleBuddy/" .. name .. ".lua")
 end
 local L, Stage, Strip = BattleBuddyLoadout, BattleBuddyStage, BattleBuddyTopStrip

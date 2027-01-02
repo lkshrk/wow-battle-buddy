@@ -171,8 +171,16 @@ function Strip.Refresh()
     frame.loaded:SetShown(loaded ~= nil)
     frame.more:SetShown(target ~= nil)
     frame.findBattle:SetText(Queued() and "Leave queue" or "Find battle")
-    frame.findBattle:SetPrimary(not pending)
+    frame.pending = pending
+    Strip.PaintXP()
     Strip.PaintRevive(frame.revive)
+end
+
+--- Only one button is gold: Load, then a missing buff, then Find battle.
+function Strip.PaintXP()
+    if not frame or not frame:IsVisible() or InCombat() then return end
+    local missing = BattleBuddyXPBuffs.Refresh(frame.pending)
+    frame.findBattle:SetPrimary(not frame.pending and not missing)
 end
 
 local function HealingItemsText()
@@ -265,6 +273,8 @@ function Strip.Mount(parent)
         return others == 1 and "1 more team for this target" or others > 1 and others .. " more teams for this target"
             or "More for this target"
     end, "ANCHOR_BOTTOMRIGHT")
+    frame.xp, frame.xpMore = BattleBuddyXPBuffs.Mount(frame)
+    frame.xp:SetPoint("TOPLEFT", 620, -5)
     frame.revive = Strip.ReviveButton(frame)
     frame.revive:SetPoint("TOPLEFT", 750, -5)
     frame.findBattle = Theme.Button(frame, "Find battle", 112, 26, "Interface\\Icons\\tracking_wildpet")
@@ -282,10 +292,13 @@ end
 if CreateFrame then
     Strip.events = CreateFrame("Frame")
     for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_TARGET_CHANGED", "PET_BATTLE_QUEUE_STATUS",
-        "PLAYER_REGEN_ENABLED", "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED" }) do
+        "PLAYER_REGEN_ENABLED", "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED", "TOYS_UPDATED" }) do
         Strip.events:RegisterEvent(event)
     end
+    Strip.events:RegisterUnitEvent("UNIT_AURA", "player")
     Strip.events:SetScript("OnEvent", function(_, event)
+        if event == "UNIT_AURA" or event == "TOYS_UPDATED" or event == "BAG_UPDATE_DELAYED" then Strip.PaintXP() end
+        if event == "UNIT_AURA" or event == "TOYS_UPDATED" then return end
         if event == "PLAYER_TARGET_CHANGED" then ObserveTarget() end
         if event ~= "SPELL_UPDATE_COOLDOWN" and event ~= "BAG_UPDATE_DELAYED" then return Strip.Refresh() end
         if frame and frame:IsVisible() then Strip.PaintRevive(frame.revive) end

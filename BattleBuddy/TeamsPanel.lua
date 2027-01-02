@@ -313,11 +313,39 @@ function P.UnloadReplaced(store, teams)
     end
 end
 
+local waiting
+
+local function Blocked()
+    return LockReason() or BattleBuddyLoadout and BattleBuddyLoadout.Blocked and BattleBuddyLoadout.Blocked()
+end
+
+--- Puts a changed team into the slots, after the fight if there is one.
 function P.ReloadIfLoaded(store, teamID)
     if loadedStore ~= store or loadedID ~= teamID then return end
+    if Blocked() then
+        waiting = { store = store, teamID = teamID }
+        local battle = Read(C_PetBattles and C_PetBattles.IsInBattle) ~= false
+        return Report("The changed team goes into the slots " .. (Combat() and "after combat." or battle and "after the pet battle."
+            or "as soon as they can change again."))
+    end
+    waiting = nil
     local ok, reason = P.Load(teamID, true)
     if not ok then P.UnloadReplaced(store, { { teamID = teamID } }) end
     return ok, reason
+end
+
+--- Unloads a team that no longer matches the player's own changes in the slots, but keeps its script for a running fight.
+function P.LetGo(store, teamID)
+    if Blocked() then waiting = { store = store, teamID = teamID, unload = true }
+    else P.UnloadReplaced(store, { { teamID = teamID } }) end
+end
+
+local function Follow()
+    if not waiting or Blocked() then return end
+    local job = waiting
+    waiting = nil
+    if not job.unload then P.ReloadIfLoaded(job.store, job.teamID)
+    elseif BattleBuddyLoadout.HasChanges() then P.LetGo(job.store, job.teamID) end
 end
 
 function P.Toggle(groupID)
@@ -729,10 +757,15 @@ end
 if CreateFrame then
     P.events = CreateFrame("Frame")
     for _, event in ipairs({ "PET_JOURNAL_LIST_UPDATE", "PET_JOURNAL_PET_DELETED", "PET_JOURNAL_PETS_HEALED",
-        "PET_BATTLE_CLOSE", "PLAYER_REGEN_ENABLED" }) do
+        "PET_BATTLE_CLOSE", "PLAYER_REGEN_ENABLED", "PET_BATTLE_QUEUE_STATUS", "PLAYER_ENTERING_WORLD" }) do
         P.events:RegisterEvent(event)
     end
-    P.events:SetScript("OnEvent", P.Refresh)
+    P.events:SetScript("OnEvent", function(_, event)
+        Follow()
+        -- The game may still report the battle while it closes.
+        if waiting and event == "PET_BATTLE_CLOSE" then C_Timer.After(1, Follow) end
+        P.Refresh()
+    end)
 end
 
 if hooksecurefunc and BattleBuddyWindow then hooksecurefunc(BattleBuddyWindow, "SelectView", P.SelectView) end

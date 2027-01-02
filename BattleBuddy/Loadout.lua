@@ -196,6 +196,11 @@ function Loadout.ChooseAbility(slot, tier, abilityID, settle)
     local reason = LockReason(slot)
     if reason then return Report(reason) end
     local pet = Pet(slot)
+    -- A low pet's slot already holds abilities it has not unlocked.
+    if pet.id and pet.selected[tier] == abilityID then
+        Report(nil)
+        return true
+    end
     local usable = false
     for _, index in ipairs({ tier, tier + 3 }) do
         local id, level = Number(Field(pet.abilities, index)), Number(Field(pet.levels, index))

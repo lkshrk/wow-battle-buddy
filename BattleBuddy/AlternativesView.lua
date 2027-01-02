@@ -71,13 +71,16 @@ local function Replace()
         frame.status:SetText("This team changed meanwhile. Close this window and open it again.")
         return
     end
+    local _, store, loadedID = BattleBuddyLoadout.Loaded()
+    local unsaved = store == BattleBuddyDB and loadedID == frame.teamID and BattleBuddyLoadout.HasChanges()
     if not A.Apply(team, frame.slot, frame.choice.pet.petID, true) then
         frame.status:SetText("This pet cannot be put in the team.")
         return
     end
     frame:Hide()
     BattleBuddyTeamsPanel.Refresh()
-    BattleBuddyTeamsPanel.ReloadIfLoaded(BattleBuddyDB, frame.teamID)
+    if unsaved then BattleBuddyLoadout.DropPet(frame.slot, frame.choice.pet.petID)
+    else BattleBuddyTeamsPanel.ReloadIfLoaded(BattleBuddyDB, frame.teamID) end
 end
 
 local function Build()

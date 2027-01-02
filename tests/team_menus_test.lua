@@ -32,7 +32,7 @@ assert(opened.mode == "save" and opened.opts.teamID == team.teamID and opened.op
 Find(entries, "Target").action()
 assert(opened.opts.teamID == team.teamID)
 assert(#Find(entries, "Move to group").children == #T.ListGroups(db) - 1, "The team's own group is offered")
-assert(#Find(entries, "Export").children == 2)
+assert(not Find(entries, "Export").children, "Export offers a choice")
 local requested
 BattleBuddyLoadout = { RequestLoad = function(id) requested = id end }
 Find(entries, "Load").action()
@@ -111,33 +111,32 @@ do
     local noted = assert(T.CreateTeam(db, { name = "Noted", pets = { 13 }, tags = { { speciesID = 13, abilities = { 1, 1, 1 } } },
         notes = "private words", preferences = { minXP = 7 } }))
     C_PetJournal = { GetPetInfoBySpeciesID = function(species) return species == 13 and "Clockwork Gnome" or nil end }
-    local share = Find(M.TeamEntries(db, noted.teamID, callbacks), "Export").children
-    Find(share, "As readable text").action()
-    assert(dialog.text:find("Clockwork Gnome", 1, true) and not dialog.text:find("Species", 1, true))
-    Find(share, "To import again").action()
+    local share = Find(M.TeamEntries(db, noted.teamID, callbacks), "Export")
+    share.action()
+    assert(BattleBuddyTeamStrings.Decode(dialog.text), "The export cannot be imported")
     assert(dialog.text:find("private words", 1, true) and dialog.text:find("P:", 1, true))
     assert(not dialog.message:find("draft", 1, true))
     assert(T.EditTeam(db, noted.teamID, { scriptDraft = "oops(" }))
-    local draftShare = Find(M.TeamEntries(db, noted.teamID, callbacks), "Export").children
-    for _, export in ipairs({ function() Find(draftShare, "To import again").action() end,
+    local draftShare = Find(M.TeamEntries(db, noted.teamID, callbacks), "Export")
+    for _, export in ipairs({ draftShare.action,
         function() Find(M.GroupEntries(db, "group:none", callbacks), "Export").action() end,
         function() Find(M.TeamsEntries(db, callbacks), "Back up all teams").action() end }) do
         export()
         assert(dialog.message:find("Noted", 1, true) and dialog.message:find("draft", 1, true), dialog.message)
     end
     assert(T.EditTeam(db, noted.teamID, { scriptDraft = "", targets = { { name = "Aki" } } }))
-    Find(Find(M.TeamEntries(db, noted.teamID, callbacks), "Export").children, "To import again").action()
+    Find(M.TeamEntries(db, noted.teamID, callbacks), "Export").action()
     assert(dialog.message:find("known only by name", 1, true) and dialog.message:find("Noted", 1, true), dialog.message)
     assert(not dialog.message:find("draft", 1, true))
     assert(T.EditTeam(db, noted.teamID, { targets = {} }))
-    Find(share, "To import again").action()
+    share.action()
     dialog:SetOption("notes", false)
     assert(not dialog.text:find("private words", 1, true) and dialog.text:find("P:", 1, true))
     dialog:SetOption("preferences", false)
     assert(not dialog.text:find("P:", 1, true))
     for _, open in ipairs({ function() Find(M.TeamsEntries(db, callbacks), "Back up all teams").action() end,
         function() Find(M.GroupEntries(db, "group:none", callbacks), "Export").action() end,
-        function() Find(share, "As readable text").action() end }) do
+        share.action }) do
         open()
         assert(dialog.options.notes == false and dialog.options.preferences == false, "The choice is remembered")
         assert(not dialog.text:find("private words", 1, true))
@@ -181,7 +180,7 @@ end
 MenuUtil = { CreateContextMenu = function(owner, generate) generate(owner, Description()) end }
 M.Team({}, db, imported.teamID, callbacks)
 assert(rendered["Edit"].action and rendered["Edit"].enabled ~= false)
-assert(rendered["To import again"].action)
+assert(rendered["Export"].action)
 assert(rendered["Duplicate"].action() == nil, "A menu stays open when its action returns a value")
 T.DeleteTeam(db, T.FindByName(db, "Imported (2)").teamID, true)
 Find(M.TeamsEntries(db, callbacks), "Import teams").action()

@@ -115,6 +115,29 @@ local function ValidateScript(code)
     return code
 end
 
+local letters = { lt = 60, gt = 62, amp = 38, quot = 34, apos = 39 }
+do
+    local code = 160
+    for name in ("nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 "
+        .. "acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave Aacute Acirc Atilde Auml Aring "
+        .. "AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times "
+        .. "Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave aacute acirc atilde auml aring aelig ccedil egrave "
+        .. "eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute "
+        .. "ucirc uuml yacute thorn yuml"):gmatch("%S+") do
+        letters[name], code = code, code + 1
+    end
+end
+
+local function Letter(name)
+    local code = letters[name] or tonumber(name:match("^#(%d+)$")) or tonumber(name:match("^#[xX](%x+)$") or "", 16)
+    if code == 9 or code == 160 then return " " elseif code == 10 then return "\n" elseif code == 13 then return "" end
+    if not code or code < 32 or code > 65535 then return end
+    if code < 128 then return string.char(code) end
+    local last = string.char(128 + code % 64)
+    if code < 2048 then return string.char(192 + math.floor(code / 64)) .. last end
+    return string.char(224 + math.floor(code / 4096), 128 + math.floor(code / 64) % 64) .. last
+end
+
 local function ExtractScript(notes)
     local first, finish = notes:find(beginScript, 1, true)
     local last, ending = notes:find(endScript, 1, true)
@@ -122,6 +145,8 @@ local function ExtractScript(notes)
     assert(first and last and last > finish and notes:sub(finish + 1, finish + 1) == "\n", "Truncated script block")
     assert(not notes:find(beginScript, finish + 1, true) and not notes:find(endScript, ending + 1, true), "Multiple script blocks")
     local code = notes:sub(finish + 2, last - 1):gsub("\n$", "")
+    -- wow-petguide escapes the characters of a script for the web.
+    code = code:gsub("&(#?%w+);", Letter)
     ValidateScript(code)
     local before, after = notes:sub(1, first - 1):gsub("\n$", ""), notes:sub(ending + 1):gsub("^\n", "")
     return before .. (before ~= "" and after ~= "" and "\n" or "") .. after, code
@@ -565,34 +590,4 @@ end
 
 function X.ExportBackup(store, options)
     return Safe(function() return ExportGroups(store, BattleBuddyTeams.ListGroups(store), options) end)
-end
-
-function X.PlainText(team, options)
-    return Safe(function()
-        options = options or {}
-        local lines = { team.name }
-        for slot = 1, 3 do
-            local tag, pet = team.tags[slot] or {}, team.pets[slot]
-            local species = tag.speciesID or type(pet) == "number" and pet > 0 and pet
-            local random = type(pet) == "string" and tonumber(pet:match("^random:(%d+)$"))
-            local family = random and random > 0 and options.familyName and options.familyName(random)
-            local name = pet == 0 and "Leveling pet" or pet == "ignored" and "Ignored slot"
-                or (pet == nil or pet == "empty") and "Empty slot"
-                or random and ("Random " .. (family and family .. " " or "") .. "pet")
-                or species and (options.petName and options.petName(species) or "Species " .. species) or "Unknown pet"
-            lines[#lines + 1] = slot .. ". " .. name .. (tag.abilities and " (" .. table.concat(tag.abilities, "/") .. ")" or "")
-        end
-        if team.targets then
-            local targets = {}
-            for index, id in ipairs(team.targets) do targets[index] = tostring((team.targetNames or {})[id] or id) end
-            lines[#lines + 1] = "Targets: " .. table.concat(targets, ", ")
-        end
-        if options.includePreferences ~= false and team.preferences then
-            for _, key in ipairs(preferenceKeys) do
-                if team.preferences[key] ~= nil then lines[#lines + 1] = key .. ": " .. tostring(team.preferences[key]) end
-            end
-        end
-        if options.includeNotes ~= false and team.notes then lines[#lines + 1] = team.notes end
-        return table.concat(lines, "\n")
-    end)
 end

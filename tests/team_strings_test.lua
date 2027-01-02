@@ -111,18 +111,18 @@ Equal(omitted.teams[1].notes, nil)
 Equal(omitted.teams[1].preferences, nil)
 decoded.teams[1].name = "Changed"
 assert(assert(X.Encode(decoded)):find("Changed:", 1, true))
-local plain = assert(X.PlainText(team))
-assert(plain:find("Changed", 1, true) and plain:find("13", 1, true) and plain:find("first\nsecond", 1, true))
-assert(not X.Decode(plain))
-assert(not X.PlainText(team, { includeNotes = false }):find("first\nsecond", 1, true))
 do
-    local readable = assert(X.PlainText({ name = "Names", pets = { 13, "random:8", "random:0" },
-        tags = { { speciesID = 13, abilities = { 1, 2, 0 } }, {}, {} }, targets = { 77, 78 }, targetNames = { [77] = "Trainer" } },
-        { petName = function(species) return species == 13 and "Clockwork Gnome" end, familyName = function(family) return family == 8 and "Beast" end }))
-    assert(readable:find("1. Clockwork Gnome (1/2/0)", 1, true), readable)
-    assert(readable:find("2. Random Beast pet", 1, true) and readable:find("3. Random pet", 1, true), readable)
-    assert(readable:find("Targets: Trainer, 78", 1, true), readable)
-
+    -- wow-petguide escapes a script's characters for the web.
+    local web = "Web:::::N:Hi\\n-----BEGIN PET BATTLE SCRIPT-----\\n%s\\n-----END PET BATTLE SCRIPT-----\\n"
+    local function Script(code) return assert(X.Decode((web:gsub("%%s", function() return code end)))).teams[1].script end
+    Equal(Script("standby [self.hp&lt;50 &amp; enemy.hp&gt;=20]"), "standby [self.hp<50 & enemy.hp>=20]")
+    Equal(Script("use(M&acirc;choire&#39;s) [round=1]"), "use(M\195\162choire's) [round=1]")
+    Equal(Script("use(&#x26;amp;)"), "use(&amp;)")
+    Equal(Script("use(A&nope;)"), "use(A&nope;)")
+    Equal(Script("standby&nbsp;[round=1]"), "standby [round=1]")
+    Equal(Script("standby&#9;[round=1]&#13;"), "standby [round=1]")
+end
+do
     local flat = assert(BattleBuddyTeams.Initialize(BattleBuddyStore.New()))
     local home = assert(BattleBuddyTeams.CreateGroup(flat, { name = "Home" }))
     local old = assert(BattleBuddyTeams.CreateTeam(flat, { name = "Same", groupID = home.groupID, notes = "old", pets = { 5 }, tags = { { speciesID = 5 } } }))

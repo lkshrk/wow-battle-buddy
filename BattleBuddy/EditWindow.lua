@@ -6,7 +6,7 @@ local Alternatives, Teams = BattleBuddyAlternatives, BattleBuddyTeams
 local TARGET = "Interface\\Icons\\Ability_Hunter_MarkedForDeath"
 local UNKNOWN = "Interface\\Icons\\INV_Misc_QuestionMark"
 local CHOICES, TARGETS = 3, 3
-local frame
+local frame, droppedAt
 local specials = {
     [0] = { "Leveling slot", "Takes the first pet that fits from the leveling queue each time the team loads.", "Interface\\Icons\\INV_Pet_BattlePetTraining" },
     ignored = { "Ignored slot", "Loading the team leaves the pet in this slot alone.", "Interface\\Icons\\INV_Pet_ExitBattle" },
@@ -52,13 +52,17 @@ local function TakeCursor(slot)
     local kind, id = GetCursorInfo()
     if C.PublicValue(kind) ~= "battlepet" then return false end
     if Dialog.SetPet(slot, C.PublicValueOfType(id, "string")) then ClearCursor() end
+    droppedAt = GetTime()
     return true
 end
 
 -- The game does not hand a drop on to the parent, so each button of a column takes it.
 local function OnClick(button, slot, action)
     button:SetScript("OnReceiveDrag", function() TakeCursor(slot) end)
-    button:SetScript("OnClick", function() if not TakeCursor(slot) then action() end end)
+    button:SetScript("OnClick", function()
+        -- One drop can fire both OnReceiveDrag and OnClick.
+        if not TakeCursor(slot) and droppedAt ~= GetTime() then action() end
+    end)
 end
 
 local function Cell(column, slot, tier, side)
@@ -206,7 +210,7 @@ local function PaintSpecial(column, slot, id)
     column.family:SetTexture(nil)
     column.kind:SetText("")
     column.about:SetText(special[2])
-    column.fixed:SetEnabled(Dialog.FixedPet(slot) ~= nil)
+    column.fixed:SetShown(Dialog.FixedPet(slot) ~= nil)
 end
 
 local function PaintChoices(column)
@@ -236,8 +240,9 @@ local function PaintColumn(column, slot)
     column.special:SetShown(not concrete)
     column.marks:SetShown(not finding)
     column.list:SetShown(finding)
-    column.leveling:SetEnabled(id ~= 0)
-    column.ignore:SetEnabled(id ~= "ignored")
+    -- A greyed-out button would take a dropped pet and do nothing.
+    column.leveling:SetShown(id ~= 0)
+    column.ignore:SetShown(id ~= "ignored")
     if concrete then PaintPet(column, id, tag) else PaintSpecial(column, slot, id) end
     if finding then PaintChoices(column) else
         column.list.offset = 0

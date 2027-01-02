@@ -271,3 +271,140 @@ K.Test("a damaged shared script says so", function()
     K.Sees(frame, "This shared script is incomplete or damaged.", "the script's state")
     K.True(not Dialog.scriptValid, "the damaged script counts as valid")
 end)
+
+K.Test("pets changed during a pet battle go into the slots after it", function()
+    local _, team = EditLoaded()
+    local fighting = true
+    K.Stub(C_PetBattles, "IsInBattle", function() return fighting end)
+    Dialog.SetPet(2, K.Pet("Cat"))
+    Save()
+    K.True(IsLoaded(team), "the team was unloaded during the battle")
+    K.Equal(team.pets[2] ~= nil and K.Pet(trio[2]), K.Slot(2), "the second slot during the battle")
+    A_Admin.FireEvent("PET_BATTLE_CLOSE")
+    K.Equal(K.Pet(trio[2]), K.Slot(2), "the second slot while the battle still closes")
+    fighting = false
+    K.Pump(1.5)
+    K.True(IsLoaded(team), "the team was unloaded after the battle")
+    K.Equal(K.Pet("Cat"), K.Slot(2), "the second slot after the battle")
+    K.True(not Loadout.HasChanges(), "the journal reports unsaved changes")
+end)
+
+K.Test("no greyed-out button lies in the way of a dropped pet", function()
+    local frame = Edit()
+    K.Stub(Dialog, "FixedPet", function() end)
+    local column = frame.columns[2]
+    for mark, button in pairs({ [0] = column.leveling, ignored = column.ignore }) do
+        Dialog.SetMark(2, mark)
+        for _, part in ipairs({ column.leveling, column.ignore, column.fixed }) do
+            K.True(not part:IsVisible() or part:IsEnabled(), "a greyed-out button is in the way")
+        end
+        K.True(not button:IsShown(), "the button for the chosen kind is still there")
+    end
+end)
+
+K.Test("replacing the loaded team leaves no team loaded", function()
+    local _, beta = EditLoaded()
+    Dialog.Close()
+    local alpha = K.Team("Alpha", { "Cat" })
+    K.True(Dialog.Open("save", { store = BattleBuddyDB, teamID = alpha.teamID }), "the window did not open")
+    K.Type(Dialog.frame.name, beta.name)
+    Dialog.frame.save:Click()
+    Dialog.frame.confirm.overwrite:Click()
+    K.Pump()
+    K.True(not Saved(beta) and Saved(alpha), "the wrong team was replaced")
+    K.Equal(nil, (Loadout.Loaded()), "the loaded team")
+    K.Equal(nil, BattleBuddyDB.loadedTeam, "the team to bring back after a reload")
+end)
+
+K.Test("the mouse wheel reaches every alternative", function()
+    local frame = Edit()
+    local column = frame.columns[2]
+    column.find:Click()
+    local found = {}
+    for index, name in ipairs({ "Cat", "Bombay Cat", "Clockwork Gnome", "Lil' Ragnaros", "Xu-Fu, Cub of Xuen" }) do
+        found[index] = { pet = { petID = K.Pet(name) } }
+    end
+    K.Stub(BattleBuddyAlternatives, "Describe", function() return "" end)
+    Dialog.found = found
+    for _ = 1, 9 do column.list:GetScript("OnMouseWheel")(column.list, -1) end
+    K.Equal(found[5].pet.petID, column.choices[3].petID, "the last row")
+    column.choices[3]:Click()
+    K.Equal(found[5].pet.petID, Dialog.draft.pets[2], "the chosen pet")
+end)
+
+K.Test("pets changed while saving from the slots go into the slots too", function()
+    EditLoaded(function() K.True(Loadout.DropPet(2, K.Pet("Cat")), "the slot did not change") end)
+    Dialog.Close()
+    local team = Loadout.Loaded()
+    K.True(Loadout.OpenSaveTeam("save"), "the window did not open")
+    Dialog.SetPet(1, K.Pet("Clockwork Gnome"))
+    Dialog.frame.save:Click()
+    Dialog.frame.confirm.overwrite:Click()
+    K.Pump()
+    K.Equal(K.Pet("Clockwork Gnome"), Saved(team).pets[1], "the saved first pet")
+    K.Equal(K.Pet("Clockwork Gnome"), K.Slot(1), "the first slot")
+    K.Equal(K.Pet("Cat"), K.Slot(2), "the second slot")
+    K.Equal(team.teamID, select(3, Loadout.Loaded()), "the loaded team")
+    K.True(not Loadout.HasChanges(), "the journal reports unsaved changes")
+end)
+
+K.Test("pets changed while queued go into the slots after leaving the queue", function()
+    local _, team = EditLoaded()
+    local queue = "queued"
+    K.Stub(C_PetBattles, "GetPVPMatchmakingInfo", function() return queue end)
+    Dialog.SetPet(2, K.Pet("Cat"))
+    Save()
+    K.True(IsLoaded(team), "the team was unloaded in the queue")
+    K.Equal(K.Pet(trio[2]), K.Slot(2), "the second slot in the queue")
+    queue = nil
+    A_Admin.FireEvent("PET_BATTLE_QUEUE_STATUS")
+    K.Pump()
+    K.True(IsLoaded(team), "the team was unloaded after the queue")
+    K.Equal(K.Pet("Cat"), K.Slot(2), "the second slot after the queue")
+end)
+
+K.Test("the slots wait for a journal that unlocks after the battle", function()
+    local _, team = EditLoaded()
+    local fighting, unlocked = true, true
+    K.Stub(C_PetBattles, "IsInBattle", function() return fighting end)
+    K.Stub(C_PetJournal, "IsJournalUnlocked", function() return unlocked end)
+    Dialog.SetPet(2, K.Pet("Cat"))
+    Save()
+    fighting, unlocked = false, false
+    A_Admin.FireEvent("PET_BATTLE_CLOSE")
+    K.Pump(1.5)
+    K.True(IsLoaded(team), "the team was unloaded while the journal was locked")
+    unlocked = true
+    A_Admin.FireEvent("PET_JOURNAL_LIST_UPDATE")
+    K.Pump()
+    K.Equal(K.Pet("Cat"), K.Slot(2), "the second slot")
+end)
+
+K.Test("unsaved slot changes unload an edited team only after the battle", function()
+    local _, team = EditLoaded(function() K.True(Loadout.DropPet(2, K.Pet("Cat")), "the slot did not change") end)
+    local fighting = true
+    K.Stub(C_PetBattles, "IsInBattle", function() return fighting end)
+    Dialog.SetPet(1, K.Pet("Clockwork Gnome"))
+    Save()
+    K.True(IsLoaded(team), "the team was unloaded during the battle")
+    fighting = false
+    A_Admin.FireEvent("PET_BATTLE_CLOSE")
+    K.Pump(1.5)
+    K.Equal(nil, (Loadout.Loaded()), "the loaded team after the battle")
+    K.Equal(K.Pet("Cat"), K.Slot(2), "the unsaved second slot")
+    K.Equal(team.pets[1], K.Slot(1), "the first slot")
+end)
+
+K.Test("a drop that also counts as a click does not press the button", function()
+    local frame = Edit()
+    K.Later(ClearCursor)
+    K.Stub(_G, "GetTime", function() return 100 end)
+    local column = frame.columns[2]
+    for _, part in ipairs({ column.ignore, column.leveling, column.cells[2] }) do
+        C_PetJournal.PickupPet(K.Pet("Cat"))
+        part:GetScript("OnReceiveDrag")(part)
+        part:GetScript("OnClick")(part, "LeftButton")
+        K.Equal(K.Pet("Cat"), Dialog.draft.pets[2], "the pet after a drop")
+    end
+    K.True((Dialog.draft.tags[2].abilities or {})[1] ~= 2, "the drop also chose an ability")
+end)

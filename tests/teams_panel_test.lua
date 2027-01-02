@@ -259,15 +259,15 @@ dofile(root .. "/BattleBuddy/Loadout.lua")
 Frames.Fire(BattleBuddyLoadout.events, "OnEvent", "PLAYER_ENTERING_WORLD")
 BattleBuddyDB = store
 assert(P.Load(team.teamID))
-Equal(nativeSets, 2); Equal(nativeAbilities, 2)
+Equal(nativeSets, 2); Equal(nativeAbilities, 1)
 Equal(current[1][1], "BattlePet-a"); Equal(current[1][3], 22)
-P.Refresh(); Equal(nativeSets, 2); Equal(nativeAbilities, 2)
+P.Refresh(); Equal(nativeSets, 2); Equal(nativeAbilities, 1)
 battle = true
 Equal(P.Load(team.teamID), false)
-Equal(nativeSets, 2); Equal(nativeAbilities, 2)
+Equal(nativeSets, 2); Equal(nativeAbilities, 1)
 battle, combat = false, true
 Equal(P.Load(team.teamID), false)
-Equal(nativeSets, 2); Equal(nativeAbilities, 2)
+Equal(nativeSets, 2); Equal(nativeAbilities, 1)
 combat = false
 local beforeLoads = loads
 current[1][1] = "BattlePet-other"
@@ -278,9 +278,12 @@ do
     local held = assert(T.CreateTeam(store, { name = "Held", pets = {}, tags = {} }))
     BattleBuddyScript.SetLoadedTeam(store, held.teamID)
     battle = true
+    local before = loads
     assert(not P.ReloadIfLoaded(store, held.teamID))
     battle = false
-    assert(P.message:find("pet battle", 1, true), P.message)
-    Equal(P.ReloadIfLoaded(store, held.teamID), nil)
+    assert(P.message:find("after the pet battle", 1, true), P.message)
+    Equal(loads, before)
+    P.events:GetScript("OnEvent")(P.events, "PET_JOURNAL_LIST_UPDATE")
+    Equal(loads, before + 1)
 end
 print("teams_panel_test.lua: passed")

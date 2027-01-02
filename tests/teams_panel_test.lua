@@ -52,7 +52,7 @@ C_PetJournal = {
     GetPetAbilityList = function() return { 11, 12, 13, 21, 22, 23 } end,
 }
 local sets, abilities, loads = {}, {}, 0
-BattleBuddyLoadout = {
+BattleBuddyLoadout = { Once = function(work, ...) return work(...) end, Held = function() return false end,
     DropPet = function(slot, id) sets[#sets + 1] = { slot, id }; return true end,
     RequestLoad = function(id) return BattleBuddyTeamsPanel.Load(id) end,
     ChooseAbility = function(slot, tier, id) abilities[#abilities + 1] = { slot, tier, id }; return true end,

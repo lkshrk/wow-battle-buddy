@@ -801,3 +801,40 @@ K.Test("teams, groups and scripts come over from Rematch", function()
     K.Pump()
     K.Equal(1, #Teams(), "teams after replacing")
 end)
+
+local function Repaints(work)
+    local count = { slots = 0, teams = 0 }
+    K.Stub(BattleBuddyStage, "Refresh", (function(original)
+        return function(...) count.slots = count.slots + 1 return original(...) end
+    end)(BattleBuddyStage.Refresh))
+    K.Stub(BattleBuddyTeamsPanel, "Rows", (function(original)
+        return function(...) count.teams = count.teams + 1 return original(...) end
+    end)(BattleBuddyTeamsPanel.Rows))
+    work()
+    return count.slots .. " slots, " .. count.teams .. " teams"
+end
+
+K.Test("loading a team repaints the slots and the list once", function()
+    K.Open("teams")
+    local team = K.Team("Once", { "Iron Starlette", "Cat", "Anubisath Idol" })
+    K.FillSlots("Mechanical Squirrel", "Clockwork Gnome", "Bombay Cat")
+    K.Equal("1 slots, 1 teams", Repaints(function()
+        K.True(BattleBuddyTeamsPanel.Load(team.teamID), "the team did not load")
+    end), "the repaints")
+    K.Equal(K.Pet("Cat"), K.Slot(2), "the second slot")
+    K.Sees(BattleBuddyWindow.frame.stage, "Once", "the stage")
+end)
+
+K.Test("a failing load still repaints and later changes show", function()
+    K.Open("teams")
+    local team = K.Team("Breaks", { "Iron Starlette", "Cat", "Anubisath Idol" })
+    K.FillSlots("Mechanical Squirrel", "Clockwork Gnome", "Bombay Cat")
+    BattleBuddyTeamsPanel.afterLoad = function() error("broken") end
+    K.Later(function() BattleBuddyTeamsPanel.afterLoad = nil end)
+    K.Equal("1 slots, 1 teams", Repaints(function()
+        local ok, problem = pcall(BattleBuddyTeamsPanel.Load, team.teamID)
+        K.True(not ok and tostring(problem):find("broken", 1, true), "the error was swallowed")
+    end), "the repaints")
+    BattleBuddyTeamsPanel.afterLoad = nil
+    K.Equal("1 slots, 0 teams", Repaints(function() BattleBuddyLoadout.Refresh() end), "a repaint afterwards")
+end)

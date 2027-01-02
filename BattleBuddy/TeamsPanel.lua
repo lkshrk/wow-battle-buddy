@@ -294,13 +294,13 @@ function P.Load(teamID, keepDrawn)
     local store = Store()
     local team = store and T.GetTeam(store, teamID)
     if not team then return Report("This team no longer exists.") end
-    return Apply(team, store, teamID, keepDrawn)
+    return BattleBuddyLoadout.Once(Apply, team, store, teamID, keepDrawn)
 end
 
 function P.LoadUnsaved(team)
     local reason = LockReason()
     if reason then return Report(reason) end
-    return Apply(team)
+    return BattleBuddyLoadout.Once(Apply, team)
 end
 
 function P.UnloadReplaced(store, teams)
@@ -678,6 +678,7 @@ function P.Refresh()
         loadedStore, loadedID = nil, nil
         BattleBuddyScript.SetLoadedTeam(nil, nil)
     end
+    if BattleBuddyLoadout and BattleBuddyLoadout.Held and BattleBuddyLoadout.Held("teams") then return end
     if BattleBuddyLoadout and BattleBuddyLoadout.Refresh then BattleBuddyLoadout.Refresh() end
     if not frame:IsVisible() then return end
     if P.herd and not T.GetGroup(store, P.herd) then P.herd = nil end
@@ -761,10 +762,12 @@ if CreateFrame then
         P.events:RegisterEvent(event)
     end
     P.events:SetScript("OnEvent", function(_, event)
-        Follow()
-        -- The game may still report the battle while it closes.
-        if waiting and event == "PET_BATTLE_CLOSE" then C_Timer.After(1, Follow) end
-        P.Refresh()
+        BattleBuddyLoadout.Once(function()
+            Follow()
+            -- The game may still report the battle while it closes.
+            if waiting and event == "PET_BATTLE_CLOSE" then C_Timer.After(1, Follow) end
+            P.Refresh()
+        end)
     end)
 end
 

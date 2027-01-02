@@ -526,7 +526,8 @@ function M.TeamsEntries(store, callbacks)
         Entry("Move several teams", function() BattleBuddyTeamDialogs.Herder(store) end),
         Entry("Back up all teams", function() Export(callbacks, "Backup All Teams",
             function(options) return X.ExportBackup(store, options) end, ExportWarning(T.ListTeams(store))) end),
-        Entry(open and "Collapse all groups" or "Expand all groups", callbacks.toggleAll),
+        Entry(open and "Collapse all groups" or "Expand all groups", callbacks.toggleAll,
+            callbacks.searching and "Clear the search first." or nil),
     }
 end
 

@@ -5,6 +5,7 @@ local Queue, List, C, Theme = BattleBuddyQueue, BattleBuddyPetList, BattleBuddyC
 local HINT = "Drag a pet here to add it. Drag a row to change the order."
 local ROW_HEIGHT, CONFIRM_SECONDS = 38, 3
 local confirming, refreshing, droppedAt
+local shown = {}
 local added = {}
 
 local function Combat() return not InCombatLockdown or InCombatLockdown() end
@@ -54,8 +55,7 @@ local function Drop(position)
     if not id or Combat() or not Store() then return false end
     droppedAt = GetTime()
     if Queue.Contains(Store(), id) then
-        if not position then return Report("This pet is already in the queue.") end
-        Change(Queue.Move, id, position)
+        Change(Queue.Move, id, position or math.huge)
     elseif not Panel.Add(id, position) then return false end
     if ClearCursor then ClearCursor() end
     return true
@@ -110,7 +110,11 @@ local function CreateRow(row)
     row.remove.sign:SetSize(13, 13)
     row.remove.sign:SetPoint("CENTER")
     row.remove.sign:SetAtlas("common-search-clearbutton")
-    row.remove:SetScript("OnClick", function() if not Combat() then Panel.Remove(row.petID) end end)
+    row.remove:SetScript("OnClick", function()
+        if Combat() or droppedAt == GetTime() then return end
+        if CursorPet() then Drop(row.position) else Panel.Remove(row.petID) end
+    end)
+    row.remove:SetScript("OnReceiveDrag", function() Drop(row.position) end)
     Theme.Tooltip(row.remove, function() return "Remove from the queue" end)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row:RegisterForDrag("LeftButton")
@@ -167,6 +171,17 @@ local function Rows(store, pets)
     return rows
 end
 
+--- Puts new facts into the rows already listed, if the order is still the same.
+local function Keep(rows)
+    if #rows ~= #shown then return false end
+    for index, row in ipairs(rows) do if shown[index].petID ~= row.petID then return false end end
+    for index, row in ipairs(rows) do
+        for key in pairs(shown[index]) do shown[index][key] = nil end
+        for key, value in pairs(row) do shown[index][key] = value end
+    end
+    return true
+end
+
 -- A pet only counts as gone when two complete readings some time apart list the same pets without it.
 local function Confirm(pets)
     if confirming then return end
@@ -194,10 +209,12 @@ function Panel.Refresh(pets)
     if absent then Confirm(pets) elseif absent == false then Panel.settled = true end
     local rows = Rows(store, pets)
     frame.empty:SetShown(#rows == 0)
+    if Keep(rows) then return frame.scrollBox:ForEachFrame(Panel.BindRow) end
+    shown = rows
     frame.scrollBox:SetDataProvider(CreateDataProvider(rows), true)
 end
 
-local function RefreshSoon()
+function Panel.RefreshSoon()
     if refreshing or not Panel.frame or not Panel.frame:IsVisible() then return end
     refreshing = true
     C_Timer.After(0, function()
@@ -258,7 +275,7 @@ if CreateFrame then
     end
     Panel.events:SetScript("OnEvent", function(_, event, petID)
         if event == "PET_JOURNAL_PET_DELETED" and Store() then Queue.Remove(Store(), petID) end
-        if event ~= "CURSOR_CHANGED" then return RefreshSoon() end
+        if event ~= "CURSOR_CHANGED" then return Panel.RefreshSoon() end
         if Panel.frame then Panel.frame.drop:SetShown(CursorPet() ~= nil) end
     end)
 end

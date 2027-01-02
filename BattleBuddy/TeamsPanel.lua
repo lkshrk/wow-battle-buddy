@@ -358,7 +358,7 @@ function P.Move(teamID, groupID, targetID, after)
 end
 
 local function Callbacks()
-    return { refresh = P.Refresh, toggleAll = P.ToggleAll, loadedTeamID = loadedStore == Store() and loadedID or nil,
+    return { refresh = P.Refresh, toggleAll = P.ToggleAll, searching = query ~= "", loadedTeamID = loadedStore == Store() and loadedID or nil,
         unload = function()
             if Combat() then return Report("Teams cannot be unloaded in combat.") end
             BattleBuddyScript.SetLoadedTeam(nil, nil)
@@ -454,10 +454,22 @@ end
 
 local function Note(team) return (team.notes or ""):gsub("%s+", " "):match("^ ?(.-) ?$") end
 
+local function PetNames(team)
+    local names = {}
+    for index = 1, 3 do
+        local id = team.pets[index]
+        if id == 0 then names[#names + 1] = "Leveling pet"
+        elseif RandomFamily(id) then names[#names + 1] = "Random pet"
+        elseif id and id ~= "empty" and id ~= "ignored" then names[#names + 1] = Pet(team, index).name or "Unknown pet" end
+    end
+    return #names > 0 and table.concat(names, ", ") or nil
+end
+
 local function Describe(data)
     if data.kind ~= "team" then return end
     local team, lines = data.team, {}
     if Note(team) ~= "" then lines[1] = team.notes end
+    lines[#lines + 1] = PetNames(team)
     local targets = {}
     for _, id in ipairs(team.targets or {}) do targets[#targets + 1] = BattleBuddyTeamMenus.TargetName(team, id) end
     if #targets > 0 then lines[#lines + 1] = "Target: " .. table.concat(targets, ", ") end
@@ -578,10 +590,10 @@ local function BindTeam(row, team)
     row.name:SetText(team.name)
     row.subtitle:SetText(Note(team))
     for index, face in ipairs(row.pets) do
-        local pet = Pet(team, index)
-        local special = team.pets[index] == 0 and "Interface\\Icons\\INV_Pet_BattlePetTraining"
-            or RandomFamily(team.pets[index]) and "Interface\\Icons\\INV_Misc_Dice_01"
-        face:SetShown(special ~= false or pet.species ~= nil)
+        local pet, id = Pet(team, index), team.pets[index]
+        local special = id == 0 and "Interface\\Icons\\INV_Pet_BattlePetTraining"
+            or RandomFamily(id) and "Interface\\Icons\\INV_Misc_Dice_01"
+        face:SetShown(id ~= nil and id ~= "empty" and id ~= "ignored")
         face.texture:SetTexture(special or pet.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
         face.texture:SetDesaturated(not special and pet.id == nil)
     end

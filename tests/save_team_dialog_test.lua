@@ -30,7 +30,7 @@ issecretvalue = function(v) return rawequal(v, secret) end
 canaccessvalue = function(v) return not rawequal(v, secret) end
 InCombatLockdown = function() return false end
 local target = { npcID = 123, name = "Opponent" }
-BattleBuddyTargetDetection = { Current = function() return target end, GetRecent = function() return {123} end }
+BattleBuddyTargetDetection = { Current = function() return target end, ForUnit = function() return target, {} end, GetRecent = function() return {123} end }
 local mutations = 0
 C_PetJournal = {
     GetPetLoadOutInfo = function(slot) return "BattlePet-" .. slot, 104, 102, 106 end,
@@ -47,7 +47,11 @@ BattleBuddyDev = { RegisterView = function(name, show) views[name] = show end }
 BattleBuddyScript = {SetLoadedTeam = function() end}
 hooksecurefunc = function(object, key, callback)
     local original = object[key]
-    object[key] = function(...) original(...); callback(...) end
+    object[key] = function(...)
+        local result, reason = original(...)
+        callback(...)
+        return result, reason
+    end
 end
 for _, file in ipairs({ "Store", "Teams", "Compatibility", "EncounterContent", "Script/Parser", "Script/Share", "SaveTeamDialog" }) do
     dofile(root .. "/BattleBuddy/" .. file .. ".lua")

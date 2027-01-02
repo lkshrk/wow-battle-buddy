@@ -47,6 +47,10 @@ function Script.SetLoadedTeam(store, id)
     return true
 end
 
+function Script.LoadedTeam()
+    return loadedStore, loadedID
+end
+
 function Script.ActiveScript()
     if not loadedStore then return end
     local team = BattleBuddyTeams.GetTeam(loadedStore, loadedID)

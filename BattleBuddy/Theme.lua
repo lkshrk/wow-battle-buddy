@@ -65,9 +65,9 @@ local function PaintButton(button)
     local enabled = button:IsEnabled()
     button.art:SetAtlas(not enabled and "common-button-tertiary-disabled"
         or button.hovered and "common-button-tertiary-hover" or "common-button-tertiary-normal")
-    Theme.Paint(button.label, not enabled and "dim" or button.primary and "accent" or "text")
-    button.icon:SetDesaturated(not enabled)
-    button.icon:SetAlpha(enabled and 1 or 0.55)
+    Theme.Paint(button.label, (not enabled or button.quiet) and "dim" or button.primary and "accent" or "text")
+    button.icon:SetDesaturated(not enabled or button.quiet == true)
+    button.icon:SetAlpha(enabled and not button.quiet and 1 or 0.55)
 end
 
 local function PlaceLabel(button)
@@ -95,6 +95,7 @@ function Theme.Button(parent, text, width, height, icon, template, kind)
     button.SetText = function(_, value) button.label:SetText(value) end
     button.GetText = function() return button.label:GetText() end
     button.SetPrimary = function(_, primary) button.primary = primary; PaintButton(button) end
+    button.SetQuiet = function(_, quiet) button.quiet = quiet == true; PaintButton(button) end
     button:SetMotionScriptsWhileDisabled(true)
     button:HookScript("OnEnter", function() button.hovered = true; PaintButton(button) end)
     button:HookScript("OnLeave", function() button.hovered = false; PaintButton(button) end)

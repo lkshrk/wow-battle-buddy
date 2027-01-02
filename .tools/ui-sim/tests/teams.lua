@@ -213,7 +213,7 @@ K.Test("the menus of a group and the team list hold only what works", function()
     K.Equal("Edit, Sort, Show as side tab, Export, Import into this group, Delete group",
         Labels(BattleBuddyTeamMenus.GroupEntries(BattleBuddyDB, group.groupID, {})), "an empty group")
     K.Equal("Export, Import into this group", Labels(BattleBuddyTeamMenus.GroupEntries(BattleBuddyDB, "group:none", {})), "Ungrouped")
-    K.Equal("Import teams, New group, Move several teams, Back up all teams, Expand all groups",
+    K.Equal("Import teams, Import from Rematch, New group, Move several teams, Back up all teams, Expand all groups",
         Labels(BattleBuddyTeamMenus.TeamsEntries(BattleBuddyDB, { toggleAll = function() end })), "the team list's menu")
 end)
 
@@ -749,4 +749,54 @@ K.Test("a swap for a healthier copy keeps the slot's random mark", function()
     K.Equal("random:0", BattleBuddyLoadout.KeptSlot(3), "the mark after a healthier copy")
     K.True(BattleBuddyLoadout.DropPet(3, K.Pet("Cat")), "the pet was not dropped")
     K.Equal(nil, BattleBuddyLoadout.KeptSlot(3), "the mark after the player's own pet")
+end)
+
+local function Rematch(teams, groups, scripts)
+    K.Stub(_G, "Rematch5SavedTeams", teams)
+    K.Stub(_G, "Rematch5SavedGroups", groups)
+    K.Stub(_G, "Rematch5Settings", { GroupOrder = { "group:favorites", "group:none", "group:1" } })
+    K.Stub(_G, "TD_DB_BATTLEPETSCRIPT_GLOBAL", { global = { scripts = { Rematch = scripts } } })
+end
+
+local function ImportEntry()
+    for _, entry in ipairs(BattleBuddyTeamMenus.TeamsEntries(BattleBuddyDB, { refresh = BattleBuddyTeamsPanel.Refresh })) do
+        if entry.label == "Import from Rematch" then return entry end
+    end
+end
+
+K.Test("teams, groups and scripts come over from Rematch", function()
+    Open()
+    K.True(ImportEntry().disabled:find("Turn Rematch on", 1, true), "the menu does not say how to get at Rematch's teams")
+    K.Later(K.ForgetTeams)
+    local cat = K.Pet("Cat")
+    Rematch({ ["team:7"] = { teamID = "team:7", name = "From Rematch", groupID = "group:1", targets = { 4242 }, notes = "Old note",
+        pets = { cat, 0 }, tags = { "1110D", "ZL" } } },
+        { ["group:1"] = { groupID = "group:1", name = "Old group", sortMode = 1, teams = { "team:7" }, isExpanded = true } },
+        { ["team:7"] = { name = "From Rematch", code = "standby" } })
+    K.Stub(C_TooltipInfo, "GetHyperlink", function(link)
+        return link:find("-4242-", 1, true) and { lines = { { leftText = "Old Trainer" } } } or nil
+    end)
+    K.Equal(nil, ImportEntry().disabled, "the reason")
+    ImportEntry().action()
+    local dialog = TextDialog()
+    K.Sees(dialog, "1 team in 1 group, 1 script.", "the summary")
+    K.Equal("From Rematch", dialog.edit:GetText(), "the teams")
+    K.Equal(0, #Teams(), "teams saved before the click")
+    dialog.accept:Click()
+    K.Pump()
+    K.True(not dialog:IsShown(), "the dialog stayed open: " .. tostring(dialog.error:GetText()))
+    local team = Named("From Rematch")
+    K.Later(function() BattleBuddyTeams.DeleteGroup(BattleBuddyDB, team.groupID, true) end)
+    K.Equal(cat, team.pets[1], "the same pet")
+    K.Equal(0, team.pets[2], "the leveling slot")
+    K.Equal("standby", team.script, "the script")
+    K.Equal("Old group", BattleBuddyTeams.GetGroup(BattleBuddyDB, team.groupID).name, "the group")
+    K.Equal("Old Trainer", BattleBuddyTeams.TargetName(team, 4242), "the target's name")
+    ImportEntry().action()
+    K.Sees(dialog, "1 name is already used.", "the summary of a second import")
+    K.True(dialog.conflicts.copy:IsShown() and dialog.conflicts.replace:IsShown(), "nothing asks about the used name")
+    dialog.conflicts.replace:Click()
+    dialog.accept:Click()
+    K.Pump()
+    K.Equal(1, #Teams(), "teams after replacing")
 end)

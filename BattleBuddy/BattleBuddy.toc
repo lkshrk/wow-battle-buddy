@@ -18,6 +18,7 @@ Persistence.lua
 Teams.lua
 Queue.lua
 TeamStrings.lua
+AddonImport.lua
 Alternatives.lua
 RandomPet.lua
 SpecialSlots.lua

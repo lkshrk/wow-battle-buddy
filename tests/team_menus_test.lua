@@ -11,6 +11,7 @@ dofile(root .. "/BattleBuddy/Teams.lua")
 dofile(root .. "/BattleBuddy/Script/Parser.lua")
 dofile(root .. "/BattleBuddy/Script/Share.lua")
 dofile(root .. "/BattleBuddy/TeamStrings.lua")
+dofile(root .. "/BattleBuddy/AddonImport.lua")
 dofile(root .. "/BattleBuddy/Alternatives.lua")
 dofile(root .. "/BattleBuddy/TeamMenus.lua")
 local T, M = BattleBuddyTeams, BattleBuddyTeamMenus

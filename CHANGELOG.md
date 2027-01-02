@@ -11,6 +11,7 @@
 - Every team in the list shows its note, its target and script, and its record against the game and against players. A right-click holds everything you can do with it.
 - Line up pets for leveling in the queue, change the order by dragging, and see how far each one is.
 - Organize saved teams in groups, and import or export them as the strings Rematch, Pet Battle Scripts and wow-petguide use, scripts included.
+- Take over your teams, groups and scripts from Rematch and Pet Battle Scripts: More > Import from Rematch.
 - Targeting an enemy loads the team you saved for it. If your slots have unsaved changes, it asks first. Turn this off with /bb autoload off, or use /bb autoload prompt to choose from your teams for it first.
 - Wins, losses and draws of every team are counted automatically, separately for battles against NPCs and players.
 - Edit a team on one page: name, group, note, pets with all their abilities, targets and script. Script errors show while you type.

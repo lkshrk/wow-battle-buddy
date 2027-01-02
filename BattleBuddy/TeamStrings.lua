@@ -109,6 +109,8 @@ local function PetTag(text)
     return species, { speciesID = species, breedID = breed, abilities = { tonumber(a), tonumber(b), tonumber(c) } }
 end
 
+X.PetTag = PetTag
+
 local function ValidateScript(code)
     assert(BattleBuddyScript and BattleBuddyScript.Parse, "Script parser unavailable")
     assert(BattleBuddyScript.Parse(code), "Invalid script syntax")
@@ -444,19 +446,32 @@ end
 
 function X.Encode(document, options) return Safe(Encode, document, options) end
 
+local function FindConflicts(store, teams)
+    local conflicts, seen = {}, {}
+    for index, team in ipairs(teams) do
+        local owner = BattleBuddyTeams.FindByName(store, team.name)
+        if owner or seen[team.name:lower()] then
+            conflicts[#conflicts + 1] = { index = index, teamID = owner and owner.teamID,
+                previousIndex = seen[team.name:lower()], name = team.name }
+        end
+        seen[team.name:lower()] = index
+    end
+    return conflicts
+end
+
+--- Makes a document that did not come from text ready for ApplyImport.
+function X.Preview(store, document)
+    document.conflicts = FindConflicts(store, document.teams)
+    previews[document] = Copy(document)
+    return document
+end
+
 function X.Import(store, text, resolver)
     return Safe(function()
         assert(resolver == nil or type(resolver) == "function", "Invalid pet resolver")
         local preview = Decode(text)
-        preview.conflicts, preview.pets, preview.scriptPresent, preview.warnings = {}, {}, {}, {}
-        local seen = {}
+        preview.conflicts, preview.pets, preview.scriptPresent, preview.warnings = FindConflicts(store, preview.teams), {}, {}, {}
         for index, team in ipairs(preview.teams) do
-            local owner = BattleBuddyTeams.FindByName(store, team.name)
-            if owner or seen[team.name:lower()] then
-                preview.conflicts[#preview.conflicts + 1] = { index = index, teamID = owner and owner.teamID,
-                    previousIndex = seen[team.name:lower()], name = team.name }
-            end
-            seen[team.name:lower()] = index
             preview.scriptPresent[index], preview.pets[index] = team.script ~= nil, {}
             local used = {}
             for slot = 1, 3 do
@@ -531,14 +546,15 @@ local function Apply(store, preview, choices)
             local saved, reason
             if owner and replaceable[owner.teamID] then
                 replaceable[owner.teamID] = nil
-                team.notes, team.script, team.scriptDraft = team.notes or "", team.script or "", ""
+                team.notes, team.script, team.scriptDraft = team.notes or "", team.script or "", team.scriptDraft or ""
                 team.targets, team.preferences = team.targets or {}, team.preferences or {}
-                team.winrecord = { wins = 0, losses = 0, draws = 0 }
+                team.winrecord = team.winrecord or { wins = 0, losses = 0, draws = 0 }
                 if entry.group then team.favorite = false
                 elseif owner.favorite then team.groupID, team.homeID = nil, choices.groupID or owner.homeID end
                 saved, reason = T.EditTeam(store, owner.teamID, team)
             else saved, reason = T.CreateTeam(store, team) end
             assert(saved, reason)
+            if preview.favorites and preview.favorites[entry.team] then saved = assert(T.SetFavorite(store, saved.teamID, true)) end
             result.teams[#result.teams + 1] = saved
         end
     end

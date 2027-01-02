@@ -144,3 +144,19 @@ function Compatibility.PickupPet(petID)
     if not Identifier((Compatibility.ReadField(info, "speciesID"))) then return false end
     return pcall(pickup, petID)
 end
+
+local creatureNames = {}
+
+--- An enemy's name in the player's language. The game may need a moment to fetch it, so nil can change to a name later.
+function BattleBuddyCompatibility.CreatureName(npcID)
+    if creatureNames[npcID] then return creatureNames[npcID] end
+    local get = BattleBuddyCompatibility.ReadField(C_TooltipInfo, "GetHyperlink")
+    if type(get) ~= "function" or type(npcID) ~= "number" then return end
+    local ok, data = pcall(get, ("unit:Creature-0-0-0-0-%d-0000000000"):format(npcID))
+    local lines = ok and BattleBuddyCompatibility.ReadField(data, "lines")
+    local line = BattleBuddyCompatibility.ReadField(lines, 1)
+    local name = BattleBuddyCompatibility.PublicValueOfType(BattleBuddyCompatibility.ReadField(line, "leftText"), "string")
+    if not name or name == "" or name == UNKNOWN or name == RETRIEVING_DATA then return end
+    creatureNames[npcID] = name
+    return name
+end

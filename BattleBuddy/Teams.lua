@@ -687,3 +687,16 @@ function Teams.EffectivePreferences(store, id, defaults)
     end
     return result
 end
+
+--- The name of a team's target, as good as it is known.
+function Teams.TargetName(team, id)
+    local name = (team.targetNames or {})[id]
+    if name then return name end
+    if type(id) == "string" then return id:sub(6) end
+    for _, record in ipairs(BattleBuddyEncounterContent and BattleBuddyEncounterContent.Records or {}) do
+        for _, selector in ipairs(record.selectors) do
+            if selector.npcID == id then return record.display.fallbackLabel end
+        end
+    end
+    return BattleBuddyCompatibility.CreatureName(id) or "NPC " .. id
+end

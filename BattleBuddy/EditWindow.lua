@@ -263,7 +263,7 @@ local function PaintTargets()
         local id = list[position]
         row.position = position
         row:SetShown(id ~= nil)
-        row.name:SetText(id and (Dialog.draft.targetNames[id] or tostring(id)) or "")
+        row.name:SetText(id and Teams.TargetName(Dialog.draft, id) or "")
     end
     frame.noTarget:SetShown(#list == 0)
 end

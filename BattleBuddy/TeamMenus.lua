@@ -279,6 +279,53 @@ local function Describe(store, text, find)
     return draft.name .. ": " .. (#pets > 0 and table.concat(pets, ", ") or "no pets") .. (draft.script and ", with a script" or "") .. "."
 end
 
+local function Ask(model, preview, names, message)
+    model.preview, model.acceptLabel, model.text = preview, "Import " .. #preview.teams .. " teams", table.concat(names, "\n")
+    for _, conflict in ipairs(preview.conflicts) do if conflict.teamID then model.conflicts = "copy" end end
+    model.message = message .. (model.conflicts
+        and " Replace also overwrites notes, script, targets and preferences, and resets the win record." or "")
+end
+
+local function Finish(model, store, callbacks, groupID)
+    local result, reason = X.ApplyImport(store, model.preview, { groupID = groupID, conflicts = model.conflicts or "copy" })
+    if result then
+        model.done = true
+        if BattleBuddyTeamsPanel then BattleBuddyTeamsPanel.UnloadReplaced(store, result.teams) end
+        if callbacks.refresh then callbacks.refresh() end
+    end
+    return result, reason
+end
+
+local function Counted(count, one, many) return count .. " " .. (count == 1 and one or many) end
+
+--- Takes over teams, groups and scripts that Rematch and Pet Battle Scripts have saved.
+function M.ImportAddons(store, callbacks)
+    callbacks = callbacks or {}
+    if Combat() then return nil, "Team changes are unavailable in combat." end
+    local source, missing = BattleBuddyAddonImport.Source()
+    if not source then return nil, missing end
+    local find = BattleBuddyAlternatives.Resolver()
+    local preview = BattleBuddyAddonImport.Preview(store, source, function(petID)
+        local species = C_PetJournal.GetPetInfoByPetID(petID)
+        return BattleBuddyCompatibility.PublicValueOfType(species, "number")
+    end, function(species, used, abilities) return find(species, used, abilities) end)
+    local names = {}
+    for index, team in ipairs(preview.teams) do names[index] = team.name end
+    local model = { title = "Import from Rematch", import = true }
+    local notes = {}
+    if preview.missing > 0 then notes[#notes + 1] = Counted(preview.missing, "pet is", "pets are") .. " missing." end
+    if preview.drafts > 0 then notes[#notes + 1] = Counted(preview.drafts, "script has", "scripts have") .. " errors and stay drafts." end
+    if #preview.conflicts > 0 then notes[#notes + 1] = Counted(#preview.conflicts, "name is", "names are") .. " already used." end
+    Ask(model, preview, names, Counted(#preview.teams, "team", "teams") .. " in " .. Counted(#preview.groups, "group", "groups")
+        .. ", " .. Counted(preview.scripts, "script", "scripts") .. ". " .. table.concat(notes, " "))
+    function model:Submit()
+        if Combat() then return nil, "Team changes are unavailable in combat." end
+        if self.done then return nil, "This dialog is already complete" end
+        return Finish(self, store, callbacks)
+    end
+    return Present(model, callbacks)
+end
+
 function M.Import(store, callbacks, groupID)
     callbacks = callbacks or {}
     if Combat() then return nil, "Team changes are unavailable in combat." end
@@ -310,7 +357,6 @@ function M.Import(store, callbacks, groupID)
                 self.done = not not result
                 return result, problem
             end
-            self.preview, self.acceptLabel = preview, "Import " .. #preview.teams .. " teams"
             local names, unresolved = {}, 0
             for index, team in ipairs(preview.teams) do
                 names[#names + 1] = team.name .. (preview.scriptPresent[index] and " (script included)" or "")
@@ -318,24 +364,11 @@ function M.Import(store, callbacks, groupID)
                     if pet.unresolved then unresolved = unresolved + 1 end
                 end
             end
-            self.text = table.concat(names, "\n")
-            for _, conflict in ipairs(preview.conflicts) do
-                if conflict.teamID then self.conflicts = "copy" end
-            end
-            self.message = #preview.teams .. " teams; " .. #preview.conflicts .. " name conflicts; "
-                .. unresolved .. " unresolved pets; " .. #preview.warnings .. " warnings. Confirm to import."
-            if self.conflicts then
-                self.message = self.message .. " Replace also overwrites notes, script, targets and preferences, and resets the win record."
-            end
+            Ask(self, preview, names, #preview.teams .. " teams; " .. #preview.conflicts .. " name conflicts; "
+                .. unresolved .. " unresolved pets; " .. #preview.warnings .. " warnings. Confirm to import.")
             return true
         end
-        local result, reason = X.ApplyImport(store, self.preview, { groupID = groupID, conflicts = self.conflicts or "copy" })
-        if result then
-            self.done = true
-            if BattleBuddyTeamsPanel then BattleBuddyTeamsPanel.UnloadReplaced(store, result.teams) end
-            if callbacks.refresh then callbacks.refresh() end
-        end
-        return result, reason
+        return Finish(self, store, callbacks, groupID)
     end
     return Present(model, callbacks)
 end
@@ -363,17 +396,7 @@ local function NewGroup(store, callbacks)
     end))
 end
 
-function M.TargetName(team, id)
-    local name = (team.targetNames or {})[id]
-    if name then return name end
-    if type(id) == "string" then return id:sub(6) end
-    for _, record in ipairs(BattleBuddyEncounterContent and BattleBuddyEncounterContent.Records or {}) do
-        for _, selector in ipairs(record.selectors) do
-            if selector.npcID == id then return record.display.fallbackLabel end
-        end
-    end
-    return "NPC " .. id
-end
+M.TargetName = T.TargetName
 
 --- Shows the enemy in the top strip and opens the teams saved for it.
 local function TargetEntry(store, id, team, callbacks)
@@ -486,6 +509,7 @@ function M.TeamsEntries(store, callbacks)
     for _, group in ipairs(T.ListGroups(store)) do open = open or group.isExpanded == true end
     return {
         Entry("Import teams", function() M.Import(store, callbacks) end),
+        Entry("Import from Rematch", function() M.ImportAddons(store, callbacks) end, select(2, BattleBuddyAddonImport.Source())),
         Entry("New group", function() NewGroup(store, callbacks) end),
         Entry("Move several teams", function() BattleBuddyTeamDialogs.Herder(store) end),
         Entry("Back up all teams", function() Export(callbacks, "Backup All Teams",

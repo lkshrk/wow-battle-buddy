@@ -30,6 +30,7 @@ Frames.Create = function(...)
     function frame:SetDataProvider(provider, retain)
         self.provider, self.retain = provider, retain
     end
+    if select(4, ...) == "SearchBoxTemplate" then frame.Instructions = create("FontString", nil, frame) end
     return frame
 end
 CreateFrame = Frames.Create
@@ -140,8 +141,9 @@ eq(row.levelBadge.atlas, "PetJournal-LevelBubble")
 Frames.AssertAnchor(row.level, 1, { "CENTER", row.levelBadge, "CENTER", 0, 0 })
 Frames.AssertAnchor(row.family, 1, { "RIGHT", row, "RIGHT", -1, 0 })
 eq(row.family.layer, "BORDER")
-eq(row.family.texCoord[1], 0.4921875)
-eq(row.family.texCoord[4], 0.65625)
+eq(table.concat(row.family.texCoord, ","), "0.0078125,0.7109375,0.74609375,0.91796875")
+eq(row.border.texture, "Interface\\Common\\WhiteIconFrame")
+eq(row.levelBadge.layer, "OVERLAY")
 Frames.AssertAnchor(row.favorite, 1, { "TOPLEFT", row.icon, "TOPLEFT", -3, 3 })
 Frames.AssertAnchor(row.breed, 1, { "BOTTOMRIGHT", row.family, "BOTTOMRIGHT", -2, 0 })
 eq(row.breed.justifyH, "RIGHT")

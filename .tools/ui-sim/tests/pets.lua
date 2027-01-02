@@ -124,3 +124,16 @@ K.Test("the Summon button and a double click call and dismiss a pet", function()
     row:GetScript("OnDoubleClick")(row, "LeftButton")
     K.Equal(K.Pet("Cat"), calls[2], "the double-clicked pet")
 end)
+
+K.Test("the X in the search box brings every pet back", function()
+    K.Open()
+    local list = BattleBuddyPetList
+    local all = #list.results
+    K.Type(list.frame.search, "Anubisath")
+    K.Equal(1, #list.results, "pets found")
+    K.True(list.frame.search.clearButton:IsShown(), "there is no X to click")
+    list.frame.search.clearButton:Click()
+    K.Pump()
+    K.Equal("", list.frame.search:GetText(), "the search after the X")
+    K.Equal(all, #list.results, "pets after the X")
+end)

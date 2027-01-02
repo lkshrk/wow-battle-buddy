@@ -166,3 +166,22 @@ K.Test("/bb opens the journal and /bb help lists the commands", function()
     print = original
     K.True(table.concat(lines, "\n"):find("/bb config", 1, true), "/bb help does not list /bb config")
 end)
+
+K.Test("nothing of Blizzard's journal frame shows or takes clicks under the window", function()
+    local frame = K.Open()
+    for _, key in ipairs({ "NineSlice", "TitleContainer", "PortraitContainer", "CloseButton" }) do
+        local part = CollectionsJournal[key]
+        K.True(part, "the journal has no " .. key)
+        K.Equal(0, part:GetAlpha(), "the opacity of " .. key)
+    end
+    K.True(not CollectionsJournal.CloseButton:IsMouseEnabled(), "the hidden close button still takes clicks")
+    frame.bottom.toggle:Click()
+    K.Pump()
+    K.Later(function()
+        if not BattleBuddyWindow.toggle:GetChecked() then BattleBuddyWindow.toggle:Click() end
+    end)
+    for _, key in ipairs({ "NineSlice", "TitleContainer", "PortraitContainer", "CloseButton" }) do
+        K.Equal(1, CollectionsJournal[key]:GetAlpha(), "the opacity of " .. key .. " in the Pet Journal")
+    end
+    K.True(CollectionsJournal.CloseButton:IsMouseEnabled(), "the Pet Journal cannot be closed")
+end)

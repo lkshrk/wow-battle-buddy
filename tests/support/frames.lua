@@ -133,6 +133,7 @@ end
 function Methods:SetText(text) self.text = text end
 function Methods:GetText() return self.text end
 function Methods:SetTexture(texture) self.texture, self.color = texture, nil end
+function Methods:SetTexCoord(...) self.texCoord = { ... } end
 function Methods:SetColorTexture(...) self.color, self.texture = { ... }, nil end
 function Methods:SetFont(...) self.font = { ... }; return true end
 function Methods:SetBackdrop(backdrop) self.backdrop = backdrop end

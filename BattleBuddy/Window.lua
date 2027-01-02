@@ -20,7 +20,7 @@ end
 
 local function HideArt()
     local regions = { CollectionsJournal:GetRegions() }
-    for _, key in ipairs({ "NineSlice", "BorderFrame", "TitleContainer", "PortraitContainer", "CloseButton" }) do
+    for _, key in ipairs({ "NineSlice", "BorderFrame", "TitleContainer", "PortraitContainer", "CloseButton", "backdrop" }) do
         if CollectionsJournal[key] then regions[#regions + 1] = CollectionsJournal[key] end
     end
     for _, region in ipairs(regions) do
@@ -89,7 +89,7 @@ end
 
 local function CreateWindow()
     if Window.frame then return end
-    local frame = Theme.Window(nil, WIDTH, HEIGHT, "BattleBuddy", UIParent, "SecureHandlerStateTemplate")
+    local frame = Theme.Window("BattleBuddyMainWindow", WIDTH, HEIGHT, "BattleBuddy", UIParent, "SecureHandlerStateTemplate")
     Window.frame = frame
     frame:SetFrameRef("journal", PetJournal)
     -- Secure descendants protect their ancestors; combat visibility must change securely.

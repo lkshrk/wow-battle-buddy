@@ -833,6 +833,18 @@ K.Test("loading a team repaints the slots and the list once", function()
     K.Sees(BattleBuddyWindow.frame.stage, "Once", "the stage")
 end)
 
+K.Test("dropping a pet and choosing an ability repaint the slots once", function()
+    K.Open("teams")
+    K.FillSlots("Iron Starlette", "Clockwork Gnome", "Bombay Cat")
+    local drop = Repaints(function() K.True(BattleBuddyLoadout.DropPet(2, K.Pet("Anubisath Idol")), "the pet did not go in") end)
+    K.Equal("1 slots", drop:match("^%d+ slots"), "the repaints of a drop")
+    local pet = BattleBuddyLoadout.Pet(1)
+    local other = pet.selected[1] == pet.abilities[1] and pet.abilities[4] or pet.abilities[1]
+    local choice = Repaints(function() K.True(BattleBuddyLoadout.ChooseAbility(1, 1, other), "the ability did not change") end)
+    K.Equal("1 slots", choice:match("^%d+ slots"), "the repaints of a choice")
+    K.Equal(K.Pet("Anubisath Idol"), K.Slot(2), "the second slot")
+end)
+
 K.Test("a failing load still repaints and later changes show", function()
     K.Open("teams")
     local team = K.Team("Breaks", { "Iron Starlette", "Cat", "Anubisath Idol" })

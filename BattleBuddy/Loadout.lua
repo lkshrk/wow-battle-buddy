@@ -145,8 +145,7 @@ function Loadout.Loaded()
     if team then return team, loadedStore, loadedID end
 end
 
---- keepMark is for swaps the player did not make, such as a healthier copy of the same pet.
-function Loadout.DropPet(slot, petID, keepMark)
+local function Drop(slot, petID, keepMark)
     slot, petID = Index(slot), Public(petID, "string")
     if not slot or not petID or not petID:match("^BattlePet%-.+") then return Report("Choose an owned battle pet and a valid slot.") end
     local reason = LockReason(slot)
@@ -190,7 +189,10 @@ function Loadout.DropPet(slot, petID, keepMark)
     return true
 end
 
-function Loadout.ChooseAbility(slot, tier, abilityID, settle)
+--- keepMark is for swaps the player did not make, such as a healthier copy of the same pet.
+function Loadout.DropPet(...) return Loadout.Once(Drop, ...) end
+
+local function Choose(slot, tier, abilityID, settle)
     slot, tier, abilityID = Index(slot), Index(tier), Number(abilityID)
     if not slot or not tier or not abilityID then return Report("Choose an available ability.") end
     local reason = LockReason(slot)
@@ -216,6 +218,8 @@ function Loadout.ChooseAbility(slot, tier, abilityID, settle)
     Loadout.Refresh()
     return true
 end
+
+function Loadout.ChooseAbility(...) return Loadout.Once(Choose, ...) end
 
 function Loadout.ChangeMark(slot, mark)
     local reason = LockReason(slot)

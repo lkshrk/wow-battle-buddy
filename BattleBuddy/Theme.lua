@@ -20,8 +20,30 @@ function Theme.FamilyIcon(family)
     return families[family] and "Interface\\Icons\\Pet_Type_" .. families[family] or nil
 end
 
+local handed, painted = {}, setmetatable({}, { __mode = "k" })
+
+--- Passes a control to the skin, also when the skin arrives later.
+local function Hand(kind, object)
+    handed[#handed + 1] = { kind, object }
+    if Theme.skin then Theme.skin(kind, object) end
+end
+
+function Theme.EachHanded(visit)
+    for _, entry in ipairs(handed) do visit(entry[1], entry[2]) end
+end
+
+function Theme.SetSkin(skin)
+    Theme.skin = skin
+    Theme.EachHanded(skin)
+end
+
+function Theme.Repaint()
+    for region, color in pairs(painted) do Theme.Paint(region, color) end
+end
+
 function Theme.Paint(region, color)
     local c = Theme.colors[color] or color
+    painted[region] = Theme.colors[color] and color or nil
     if region:GetObjectType() == "Texture" then region:SetColorTexture(c[1], c[2], c[3], 1)
     else region:SetTextColor(c[1], c[2], c[3]) end
 end
@@ -31,6 +53,9 @@ function Theme.Text(parent, font, color, width, justify)
     text:SetJustifyH(justify or "LEFT")
     text:SetWordWrap(false)
     if width then text:SetWidth(width) end
+    Hand("text", text)
+    -- Blizzard's golden fonts are the accent.
+    color = color or type(font) == "string" and font:match("^GameFontNormal") and "accent"
     if color then Theme.Paint(text, color) end
     return text
 end
@@ -102,6 +127,7 @@ function Theme.Button(parent, text, width, height, icon, template, kind)
     button:HookScript("OnEnable", PaintButton)
     button:HookScript("OnDisable", PaintButton)
     PaintButton(button)
+    Hand("button", button)
     return button
 end
 
@@ -135,6 +161,7 @@ function Theme.Search(parent, width, hint)
     edit:SetMaxLetters(256)
     edit.Instructions:SetText(hint)
     edit:SetScript("OnEscapePressed", edit.ClearFocus)
+    Hand("edit", edit)
     return edit
 end
 
@@ -147,6 +174,7 @@ function Theme.Well(parent, width, height, kind)
     well.fill:SetPoint("TOPLEFT", 1, -1)
     well.fill:SetPoint("BOTTOMRIGHT", -1, 1)
     Theme.Paint(well.fill, "panel")
+    Hand(kind == "EditBox" and "edit" or "well", well)
     return well
 end
 
@@ -156,8 +184,19 @@ function Theme.Edit(parent, width)
     edit:SetFontObject("GameFontHighlight")
     edit:SetTextInsets(8, 8, 0, 0)
     edit:SetJustifyH("LEFT")
-    edit:SetScript("OnEditFocusGained", function() Theme.Paint(edit.rim, "accent") end)
-    edit:SetScript("OnEditFocusLost", function() Theme.Paint(edit.rim, "line") end)
+    -- A skin hides the rim, but not what lies on a child frame.
+    edit.focus = Theme.Layer(edit):CreateTexture(nil, "OVERLAY")
+    edit.focus:SetPoint("BOTTOMLEFT")
+    edit.focus:SetPoint("BOTTOMRIGHT")
+    edit.focus:SetHeight(2)
+    Theme.Paint(edit.focus, "accent")
+    edit.focus:Hide()
+    local function Focus(focused)
+        Theme.Paint(edit.rim, focused and "accent" or "line")
+        edit.focus:SetShown(focused and Theme.skin ~= nil)
+    end
+    edit:SetScript("OnEditFocusGained", function() Focus(true) end)
+    edit:SetScript("OnEditFocusLost", function() Focus(false) end)
     return edit
 end
 
@@ -181,6 +220,7 @@ function Theme.TextArea(parent, width, height)
     bar:SetPoint("BOTTOMRIGHT", -5, 8)
     bar:SetHideIfUnscrollable(true)
     ScrollUtil.InitScrollFrameWithScrollBar(area.scroll, bar)
+    Hand("scrollbar", bar)
     edit:SetScript("OnCursorChanged", function(_, _, y, _, cursor)
         local public = BattleBuddyCompatibility.PublicValueOfType
         y, cursor = public(y, "number"), public(cursor, "number")
@@ -211,6 +251,7 @@ function Theme.Check(parent, text, radio)
     check.label:SetPoint("LEFT", check, "RIGHT", 5, 0)
     check.label:SetText(text or "")
     check:SetHitRectInsets(0, -math.ceil(check.label:GetStringWidth()) - 5, 0, 0)
+    if not radio then Hand("check", check) end
     return check
 end
 
@@ -283,6 +324,7 @@ function Theme.ScrollList(parent, view)
     bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 2, 0)
     bar:SetHideIfUnscrollable(true)
     ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
+    Hand("scrollbar", bar)
     return box, bar
 end
 
@@ -299,8 +341,15 @@ function Theme.Card(parent, width, height)
     return card
 end
 
+function Theme.Layer(parent)
+    local layer = CreateFrame("Frame", nil, parent)
+    layer:SetAllPoints()
+    return layer
+end
+
 function Theme.Rule(parent, width, y)
-    local line = parent:CreateTexture(nil, "ARTWORK")
+    -- Skins hide textures that lie directly on a window.
+    local line = Theme.Layer(parent):CreateTexture(nil, "ARTWORK")
     line:SetSize(width, 1)
     line:SetPoint("TOP", 0, y)
     Theme.Paint(line, "line")
@@ -381,7 +430,7 @@ function Theme.Tooltip(owner, content, anchor)
     end)
 end
 
---- Named windows close with Escape.
+--- Named windows close with Escape, except those with a template of their own.
 function Theme.Window(name, width, height, title, parent, template)
     local window = CreateFrame("Frame", name, parent or UIParent,
         "DefaultPanelFlatTemplate" .. (template and "," .. template or ""))
@@ -390,6 +439,8 @@ function Theme.Window(name, width, height, title, parent, template)
     window:EnableMouse(true)
     window.TitleText = window.TitleContainer.TitleText
     window.TitleText:SetText(title)
+    Theme.Paint(window.TitleText, "accent")
+    Hand("text", window.TitleText)
     local back = window:CreateTexture(nil, "BACKGROUND", nil, -8)
     back:SetPoint("TOPLEFT", 4, -4)
     back:SetPoint("BOTTOMRIGHT", -4, 4)
@@ -403,6 +454,7 @@ function Theme.Window(name, width, height, title, parent, template)
     window.close.cross:SetPoint("CENTER")
     window.close.cross:SetAtlas("uitools-icon-close")
     window.close:SetScript("OnClick", function() window:Hide() end)
-    if name then table.insert(UISpecialFrames, name) end
+    if name and not template then table.insert(UISpecialFrames, name) end
+    Hand("window", window)
     return window
 end

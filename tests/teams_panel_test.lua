@@ -229,6 +229,12 @@ do
     local said
     GameTooltip = { SetOwner = function() end, SetText = function(_, text) said = text end, Show = function() end, Hide = function() end }
     Frames.Fire(row, "OnEnter"); Equal(said, "Hurt\nInjured: Custom pet")
+    Frames.Fire(row.petButtons[1], "OnEnter"); assert(said:find("Injured: Custom pet", 1, true), said)
+    for _, event in ipairs({ "PET_JOURNAL_PETS_HEALED", "PET_BATTLE_CLOSE" }) do
+        frame.scrollBox.provider = nil
+        assert(P.events.events[event], event)
+        Frames.Fire(P.events, "OnEvent", event); assert(frame.scrollBox.provider, event)
+    end
     health["BattlePet-b"] = 0
     P.BindRow(row, data); Frames.Fire(row, "OnEnter"); Equal(said, "Hurt\nDead: Custom pet")
     health["BattlePet-b"] = secret

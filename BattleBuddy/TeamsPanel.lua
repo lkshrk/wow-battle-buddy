@@ -405,7 +405,8 @@ function P.BindRow(row, data)
             local hit = Button(row, 28, 40, "TOPLEFT", 2 + (index - 1) * 29, -2)
             hit:SetScript("OnEnter", function(self)
                 local info = Pet(row.data.team, index)
-                Tip(self, (info.name or "Unknown pet") .. "\nPet card: Not available yet")
+                local injuries = Injuries(row.data.team)
+                Tip(self, (info.name or "Unknown pet") .. (injuries and "\n" .. injuries or "") .. "\nPet card: Not available yet")
             end)
             hit:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
             hit:SetScript("OnClick", function() Report("Pet card: Not available yet") end)
@@ -685,7 +686,8 @@ end
 
 if CreateFrame then
     P.events = CreateFrame("Frame")
-    for _, event in ipairs({ "PET_JOURNAL_LIST_UPDATE", "PET_JOURNAL_PET_DELETED", "PLAYER_REGEN_ENABLED" }) do
+    for _, event in ipairs({ "PET_JOURNAL_LIST_UPDATE", "PET_JOURNAL_PET_DELETED", "PET_JOURNAL_PETS_HEALED",
+        "PET_BATTLE_CLOSE", "PLAYER_REGEN_ENABLED" }) do
         P.events:RegisterEvent(event)
     end
     P.events:SetScript("OnEvent", P.Refresh)

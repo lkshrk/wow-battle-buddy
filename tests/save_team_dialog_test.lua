@@ -323,6 +323,8 @@ open("save", {teamID = starred.teamID}); D.SetName("Starred again"); D.Save(); e
 local fielded = {name = "Starred again", pets = {}, tags = {}}
 for slot = 1, 3 do fielded.pets[slot], fielded.tags[slot] = "BattlePet-" .. slot, {speciesID = 1, abilities = {2, 1, 2}} end
 open("saveAs", {draft = fielded}); eq(D.Save("overwrite"), starred.teamID); eq(unloaded, nil)
+fielded.tags[2].abilities = {0, 1, 2}
+open("saveAs", {draft = fielded}); D.Save("overwrite"); eq(unloaded, nil)
 fielded.tags[2].abilities = {1, 1, 2}
 open("saveAs", {draft = fielded}); D.Save("overwrite"); eq(unloaded, starred.teamID)
 open("saveAs", {draft = pasted}); D.SetName("Starred again")

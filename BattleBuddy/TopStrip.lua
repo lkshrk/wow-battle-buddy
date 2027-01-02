@@ -3,7 +3,9 @@ BattleBuddyTopStrip = {}
 local Strip = BattleBuddyTopStrip
 local Theme, Loadout, Compatibility = BattleBuddyTheme, BattleBuddyLoadout, BattleBuddyCompatibility
 local Public, Field, Read = Compatibility.PublicValueOfType, Compatibility.ReadField, Loadout.Call
-local REVIVE, BANDAGE = 125439, 86143
+local REVIVE = 125439
+-- Battle Pet Bandage, Tidespray Pet Bandage, Little Buddy Biscuits.
+local HEALING = { 86143, 158383, 223970 }
 local LEVELING, UNKNOWN = "Interface\\Icons\\INV_Pet_BattlePetTraining", "Interface\\Icons\\INV_Misc_QuestionMark"
 local frame, target
 
@@ -117,7 +119,6 @@ local function TeamsMenu(_, root)
             end)
         end
         root:CreateDivider()
-        root:CreateButton("Save the slots as another team", Strip.SaveTarget)
     end
     root:CreateButton("Clear target", function() Strip.SetTarget(nil) end)
 end
@@ -140,11 +141,40 @@ function Strip.PaintEnemies(cells, enemy)
     end
 end
 
-function Strip.PaintRevive(button)
+local function HealingItem()
+    for _, id in ipairs(HEALING) do
+        local count = Public(Read(C_Item and C_Item.GetItemCount, id), "number") or 0
+        if count > 0 then return id, count end
+    end
+end
+
+local function SecondsLeft()
     local cooldown = Read(C_Spell and C_Spell.GetSpellCooldown, REVIVE)
     local start, duration = Public(Field(cooldown, "startTime"), "number"), Public(Field(cooldown, "duration"), "number")
-    button.cooldown:Clear()
-    if start and duration and duration > 0 then button.cooldown:SetCooldown(start, duration) end
+    -- Every spell reports the short global cooldown too.
+    if not start or not duration or duration <= 2 then return 0 end
+    return math.max(0, math.ceil(start + duration - GetTime()))
+end
+
+function Strip.PaintRevive(button)
+    local left = SecondsLeft()
+    button:SetText(left > 0 and ("%d:%02d"):format(math.floor(left / 60), left % 60) or "Revive")
+    button.icon:SetDesaturated(left > 0)
+    if left > 0 and not button.ticking and C_Timer then
+        button.ticking = true
+        C_Timer.After(1, function()
+            button.ticking = false
+            if button:IsVisible() then Strip.PaintRevive(button) end
+        end)
+    end
+    if InCombat() then return end
+    local id, count = HealingItem()
+    button:SetWidth(id and 74 or 112)
+    button:SetAttribute("*item2", id and "item:" .. id or nil)
+    button.item:SetAttribute("*item1", id and "item:" .. id or nil)
+    button.item:SetShown(id ~= nil)
+    button.item.icon:SetTexture(id and Read(C_Item and C_Item.GetItemIconByID, id) or UNKNOWN)
+    button.item.count:SetText(id and count or "")
 end
 
 function Strip.Refresh()
@@ -174,7 +204,6 @@ function Strip.Refresh()
     frame.load.teamID = team and team.teamID
     frame.load:SetShown(pending)
     frame.loaded:SetShown(loaded ~= nil)
-    frame.save:SetShown(target ~= nil and not team)
     frame.more:SetShown(target ~= nil)
     frame.findBattle:SetText(Queued() and "Leave queue" or "Find battle")
     frame.findBattle:SetPrimary(not pending)
@@ -195,20 +224,40 @@ function Strip.EnemyIcon(parent, size)
     return cell
 end
 
+local function HealingItemsText()
+    local lines = {}
+    for _, id in ipairs(HEALING) do
+        local count = Public(Read(C_Item and C_Item.GetItemCount, id), "number") or 0
+        if count > 0 then
+            lines[#lines + 1] = (Public(Read(C_Item.GetItemNameByID, id), "string") or "Healing item") .. " x" .. count
+        end
+    end
+    return table.concat(lines, "\n")
+end
+
+--- Revive Battle Pets, with the first healing item from the bags beside it.
 function Strip.ReviveButton(parent)
     local button = Theme.Button(parent, "Revive", 112, 26, "Interface\\Icons\\spell_misc_petheal", "SecureActionButtonTemplate")
     button:RegisterForClicks("AnyDown", "AnyUp")
     button:SetAttribute("*type1", "spell")
     button:SetAttribute("*spell1", REVIVE)
     button:SetAttribute("*type2", "item")
-    button:SetAttribute("*item2", "item:" .. BANDAGE)
-    button.cooldown = CreateFrame("Cooldown", nil, button.face, "CooldownFrameTemplate")
-    button.cooldown:SetAllPoints(button.icon)
     Theme.Tooltip(button, function()
-        local count = Public(Read(C_Item and C_Item.GetItemCount, BANDAGE), "number") or 0
-        return "Heal and revive your pets", "Left-click: Revive Battle Pets\nRight-click: Battle Pet Bandage ("
-            .. count .. " in your bags)"
+        local left, items = SecondsLeft(), HealingItemsText()
+        return "Heal and revive your pets", "Revive Battle Pets, " .. (left > 0 and "ready in " .. button:GetText() or "ready")
+            .. (items ~= "" and "\n\nRight-click uses an item:\n" .. items or "")
     end, "ANCHOR_BOTTOMRIGHT")
+    local item = Theme.Button(parent, "", 36, 26, UNKNOWN, "SecureActionButtonTemplate")
+    button.item = item
+    item:SetPoint("LEFT", button, "RIGHT", 2, 0)
+    item:RegisterForClicks("AnyDown", "AnyUp")
+    item:SetAttribute("*type1", "item")
+    item.icon:ClearAllPoints()
+    item.icon:SetPoint("CENTER")
+    item.icon:SetSize(18, 18)
+    item.count = item.face:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    item.count:SetPoint("BOTTOMRIGHT", -3, 2)
+    Theme.Tooltip(item, function() return "Heal and revive your pets with an item", HealingItemsText() end, "ANCHOR_BOTTOMRIGHT")
     button:SetScript("OnShow", Strip.PaintRevive)
     return button
 end
@@ -253,10 +302,6 @@ function Strip.Mount(parent)
     frame.load:SetPoint("TOPLEFT", 502, -5)
     frame.load:SetPrimary(true)
     frame.load:SetScript("OnClick", function(self) Loadout.RequestLoad(self.teamID) end)
-    frame.save = Theme.Button(frame, "Save team", 84)
-    frame.save:SetPoint("TOPLEFT", 502, -5)
-    frame.save:SetScript("OnClick", Strip.SaveTarget)
-    Theme.Tooltip(frame.save, function() return "Save the pets in the slots as a team for this target" end, "ANCHOR_BOTTOMRIGHT")
     frame.loaded = CreateFrame("Frame", nil, frame)
     frame.loaded:SetSize(56, 28)
     frame.loaded:SetPoint("TOPLEFT", 502, -4)
@@ -291,12 +336,12 @@ end
 if CreateFrame then
     Strip.events = CreateFrame("Frame")
     for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_TARGET_CHANGED", "PET_BATTLE_QUEUE_STATUS",
-        "PLAYER_REGEN_ENABLED", "SPELL_UPDATE_COOLDOWN" }) do
+        "PLAYER_REGEN_ENABLED", "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED" }) do
         Strip.events:RegisterEvent(event)
     end
     Strip.events:SetScript("OnEvent", function(_, event)
         if event == "PLAYER_TARGET_CHANGED" then ObserveTarget() end
-        if event ~= "SPELL_UPDATE_COOLDOWN" then return Strip.Refresh() end
+        if event ~= "SPELL_UPDATE_COOLDOWN" and event ~= "BAG_UPDATE_DELAYED" then return Strip.Refresh() end
         if frame and frame:IsVisible() then Strip.PaintRevive(frame.revive) end
     end)
 end

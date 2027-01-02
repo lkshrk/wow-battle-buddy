@@ -84,10 +84,10 @@ local function Build()
     end)
     frame.revive = BattleBuddyTopStrip.ReviveButton(frame)
     frame.revive:SetPoint("BOTTOMLEFT", 14, 14)
-    for _, event in ipairs({ "PET_JOURNAL_LIST_UPDATE", "PET_JOURNAL_PETS_HEALED", "SPELL_UPDATE_COOLDOWN" }) do frame:RegisterEvent(event) end
+    for _, event in ipairs({ "PET_JOURNAL_LIST_UPDATE", "PET_JOURNAL_PETS_HEALED", "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED" }) do frame:RegisterEvent(event) end
     frame:SetScript("OnEvent", function(_, event)
         if not frame:IsShown() or BattleBuddyCompatibility.PublicValue(InCombatLockdown()) ~= false then return end
-        if event == "SPELL_UPDATE_COOLDOWN" then BattleBuddyTopStrip.PaintRevive(frame.revive) else Prompt.Show(current) end
+        if event == "SPELL_UPDATE_COOLDOWN" or event == "BAG_UPDATE_DELAYED" then BattleBuddyTopStrip.PaintRevive(frame.revive) else Prompt.Show(current) end
     end)
     frame.cancel = Theme.Button(frame, "Not now", 112)
     frame.cancel:SetPoint("BOTTOMRIGHT", -132, 14)

@@ -50,10 +50,16 @@ K.Test("the stage names the loaded team with its note and both records", functio
     K.Equal("PvP  3 won, 1 lost", frame.stage.pvp:GetText(), "the PvP record")
 end)
 
-K.Test("Save is only offered when the slots differ from the loaded team", function()
+K.Test("Save is only offered when there is something to save", function()
     local frame = K.Open()
+    local pet = BattleBuddyLoadout.Pet
+    BattleBuddyLoadout.Pet = function() return { selected = {}, locked = false } end
+    BattleBuddyStage.Refresh()
+    local offered = frame.stage.save:IsEnabled()
+    BattleBuddyLoadout.Pet = pet
+    K.True(not offered, "Save is offered for three empty slots")
     K.FillSlots("Mechanical Squirrel", "Anubisath Idol", "Cat")
-    K.True(not frame.stage.save:IsEnabled(), "Save works without a team")
+    K.True(frame.stage.save:IsEnabled(), "Save is off for pets without a team")
     local team = K.Team("Saved", { "Mechanical Squirrel", "Anubisath Idol", "Cat" })
     BattleBuddyTeamsPanel.Load(team.teamID)
     K.Pump()
@@ -148,13 +154,15 @@ K.Test("the strip names the target and can clear it", function()
     K.Sees(strip, "No target.", "the cleared strip")
 end)
 
-K.Test("Save team opens Save Team with the target filled in", function()
-    local strip = K.Open().strip
+K.Test("Save fills in the target when it makes a new team", function()
+    local frame = K.Open()
+    local strip = frame.strip
+    K.True(not strip.save, "the strip has its own Save")
     K.FillSlots("Mechanical Squirrel", "Anubisath Idol", "Cat")
     K.Later(BattleBuddySaveTeamDialog.Close)
     Aim(99182, "Sir Galveston")
     K.True(not strip.load:IsShown(), "Load is offered without a saved team")
-    strip.save:Click()
+    frame.stage.save:Click()
     K.Pump()
     local draft = BattleBuddySaveTeamDialog.draft
     K.True(draft, "Save Team did not open")
@@ -165,7 +173,6 @@ K.Test("Save team opens Save Team with the target filled in", function()
     K.Later(K.ForgetTeams)
     K.True(BattleBuddySaveTeamDialog.Save(), "the team was not saved")
     K.Pump()
-    K.True(not strip.save:IsShown(), "Save team stayed")
     K.True(strip.load:IsShown() or strip.loaded:IsShown(), "the saved team is not offered")
 end)
 

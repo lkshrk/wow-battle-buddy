@@ -723,7 +723,7 @@ function P.Mount(parent)
         P.Refresh()
     end)
     frame.search:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus(); query = ""; P.Refresh() end)
-    frame.menu = Theme.ArrowButton(frame, "Teams menu", 112, 26, function(_, root)
+    frame.menu = Theme.ArrowButton(frame, "More", 112, 26, function(_, root)
         if not Combat() and Store() then BattleBuddyTeamMenus.Teams(root, Store(), Callbacks()) end
     end)
     frame.menu:SetPoint("TOPLEFT", 360, -2)

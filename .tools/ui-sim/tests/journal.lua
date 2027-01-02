@@ -31,12 +31,14 @@ K.Test("the strip, the team and both shelves sit inside the window without overl
 end)
 
 local function ShowJournal(frame)
-    frame.cog:OpenMenu()
+    frame.cog:Click()
     K.Pump()
-    K.Choose("Show Blizzard's pet journal")
+    BattleBuddySettingsWindow.frame.journal:Click()
+    K.Pump()
+    K.True(not BattleBuddySettingsWindow.frame:IsShown(), "the settings stayed open")
 end
 
-K.Test("the cog's menu switches to the Pet Journal, its checkbox switches back", function()
+K.Test("the settings switch to the Pet Journal, its checkbox switches back", function()
     local frame = K.Open()
     ShowJournal(frame)
     K.True(not BattleBuddyWindow.IsActive(), "the window stayed up")
@@ -48,13 +50,13 @@ K.Test("the cog's menu switches to the Pet Journal, its checkbox switches back",
     K.True(not PetJournal:IsShown(), "the Pet Journal stayed")
 end)
 
-K.Test("the cog's menu opens the settings", function()
+K.Test("the cog opens the settings and closes them again", function()
     local frame = K.Open()
     K.Later(function() BattleBuddySettingsWindow.frame:Hide() end)
-    frame.cog:OpenMenu()
-    K.Pump()
-    K.Choose("Settings")
+    frame.cog:Click()
     K.True(BattleBuddySettingsWindow.frame:IsShown(), "the settings did not open")
+    frame.cog:Click()
+    K.True(not BattleBuddySettingsWindow.frame:IsShown(), "a second click left the settings open")
 end)
 
 K.Test("closing the window closes the journal, reopening brings it back", function()
@@ -147,19 +149,51 @@ K.Test("Find Battle queues and leaves the queue", function()
     K.Sees(frame.strip, "Find battle", "the top strip")
 end)
 
-K.Test("Revive heals with the spell on the left button and a bandage on the right", function()
-    local revive = K.Open().strip.revive
+local function Bags(counts)
+    K.Stub(C_Item, "GetItemCount", function(id) return counts[id] or 0 end)
+    A_Admin.FireEvent("BAG_UPDATE_DELAYED")
+    K.Pump()
+end
+
+local function Uses(button, kind, mouse)
     for _, held in ipairs({ "", "shift-", "ctrl-", "alt-" }) do
-        local function Used(name, suffix) return revive:GetAttribute(held, name, suffix) end
-        K.Equal("spell", Used("type", "1"), held .. "left click")
-        K.Equal(125439, Used("spell", "1"), held .. "left click's spell")
-        K.Equal("item", Used("type", "2"), held .. "right click")
-        K.Equal("item:86143", Used("item", "2"), held .. "right click's item")
+        K.Equal(kind, button:GetAttribute(held, "type", mouse), held .. "click " .. mouse)
     end
+    return button:GetAttribute("", kind, mouse)
+end
+
+K.Test("Revive casts the spell and has the healing item beside it", function()
+    local revive = K.Open().strip.revive
+    Bags({})
+    K.Equal(125439, Uses(revive, "spell", "1"), "the spell")
+    K.True(not revive.item:IsShown(), "an item is offered without one in the bags")
+    K.Equal(112, math.floor(revive:GetWidth() + 0.5), "the width without an item")
+    for _, id in ipairs({ 223970, 158383, 86143 }) do
+        Bags({ [id] = 12 })
+        K.True(revive.item:IsVisible(), "item " .. id .. " is not offered")
+        K.Equal("item:" .. id, Uses(revive.item, "item", "1"), "the item on the left button")
+        K.Equal("item:" .. id, Uses(revive, "item", "2"), "the item on Revive's right button")
+        K.Equal("12", revive.item.count:GetText(), "the count")
+    end
+    K.Equal(112, math.floor(revive.item:GetRight() - revive:GetLeft() + 0.5), "the width of both")
     K.Later(function() GameTooltip:Hide() end)
     revive:GetScript("OnEnter")(revive)
-    K.Sees(GameTooltip, "Left-click: Revive Battle Pets", "the tooltip")
-    K.Sees(GameTooltip, "Right-click: Battle Pet Bandage (0 in your bags)", "the tooltip")
+    K.Sees(GameTooltip, "Heal and revive your pets", "the tooltip")
+end)
+
+K.Test("Revive shows the time left instead of its name", function()
+    local revive = K.Open().strip.revive
+    local left, duration = 462, 480
+    K.Stub(C_Spell, "GetSpellCooldown", function() return { startTime = GetTime() + left - duration, duration = duration } end)
+    A_Admin.FireEvent("SPELL_UPDATE_COOLDOWN")
+    K.True(revive:GetText():match("^7:4[12]$"), "the label: " .. tostring(revive:GetText()))
+    K.True(not revive.cooldown, "a cooldown still lies on the icon")
+    left, duration = 1, 1.5
+    A_Admin.FireEvent("SPELL_UPDATE_COOLDOWN")
+    K.Equal("Revive", revive:GetText(), "the label during the global cooldown")
+    left, duration = 0, 0
+    A_Admin.FireEvent("SPELL_UPDATE_COOLDOWN")
+    K.Equal("Revive", revive:GetText(), "the label when the spell is ready")
 end)
 
 K.Test("/bb opens the journal and /bb help lists the commands", function()

@@ -66,50 +66,72 @@ local function SettingsWindow()
         K.Later(function() Settings.GetSetting("BattleBuddy_" .. key):SetValue(BattleBuddyConfig.Defaults[key]) end)
     end
     K.Later(function() BattleBuddyBattlePanel.SaveKey("A"); BattleBuddySettingsWindow.frame:Hide() end)
-    BattleBuddyWindow.frame.cog:OpenMenu()
-    K.Pump()
-    K.Choose("Settings")
+    BattleBuddyWindow.frame.cog:Click()
     K.Pump()
     local frame = BattleBuddySettingsWindow.frame
     K.True(frame and frame:IsShown(), "the settings did not open")
     return frame
 end
 
-K.Test("the settings window changes all five settings", function()
+K.Test("Save in the settings applies all five at once", function()
     local frame = SettingsWindow()
     local read = BattleBuddyConfig.GetSetting
+    local before = {}
+    K.True(not frame.save:IsEnabled(), "Save is offered without a change")
     for _, key in ipairs({ "loadHealthiestPets", "battleInfo", "enemyAbilities" }) do
-        local before = read(key)
-        K.Equal(before, frame.checks[key]:GetChecked(), key .. " in the window")
+        before[key] = read(key)
+        K.Equal(before[key], frame.checks[key]:GetChecked(), key .. " in the window")
         frame.checks[key]:Click()
-        K.Equal(not before, read(key), key .. " after a click")
-        K.Equal(not before, Settings.GetSetting("BattleBuddy_" .. key):GetValue(), key .. " in Blizzard's settings")
+        K.Equal(not before[key], frame.checks[key]:GetChecked(), key .. " after a click")
+        K.Equal(before[key], read(key), key .. " before Save")
     end
     frame.target:OpenMenu()
     K.Pump()
     K.Choose("Ask me")
-    K.Equal("prompt", read("onTarget"), "the choice")
     K.Equal("Ask me", frame.target:GetText(), "the button")
     frame.key:Click()
     frame:GetScript("OnKeyDown")(frame, "LSHIFT")
     frame:GetScript("OnKeyDown")(frame, "G")
-    K.Equal("G", read("battleAutobattleKey"), "the key")
     K.Equal("G", frame.key:GetText(), "the key's button")
     frame.key:Click()
     frame:GetScript("OnKeyDown")(frame, "ESCAPE")
     K.Equal("G", frame.key:GetText(), "the key after Escape")
     K.True(frame:IsShown(), "Escape closed the window while it asked for a key")
+    K.Equal("autoload", read("onTarget"), "the choice before Save")
+    K.Equal("A", read("battleAutobattleKey"), "the key before Save")
+    frame.save:Click()
+    K.True(not frame:IsShown(), "Save left the window open")
+    for key, old in pairs(before) do
+        K.Equal(not old, read(key), key .. " after Save")
+        K.Equal(not old, Settings.GetSetting("BattleBuddy_" .. key):GetValue(), key .. " in Blizzard's settings")
+    end
+    K.Equal("prompt", read("onTarget"), "the choice after Save")
+    K.Equal("G", read("battleAutobattleKey"), "the key after Save")
 end)
 
-K.Test("Defaults puts all five settings back", function()
+K.Test("Cancel in the settings forgets the changes", function()
     local frame = SettingsWindow()
+    local before = BattleBuddyConfig.GetSetting("battleInfo")
     frame.checks.battleInfo:Click()
+    frame.cancel:Click()
+    K.True(not frame:IsShown(), "Cancel left the window open")
+    K.Equal(before, BattleBuddyConfig.GetSetting("battleInfo"), "the setting")
+    BattleBuddySettingsWindow.Open()
+    K.Equal(before, frame.checks.battleInfo:GetChecked(), "the box after opening again")
+end)
+
+K.Test("Defaults fills in all five settings, away from Save", function()
+    local frame = SettingsWindow()
+    Settings.GetSetting("BattleBuddy_battleInfo"):SetValue(not BattleBuddyConfig.Defaults.battleInfo)
     BattleBuddyBattlePanel.SaveKey("G")
+    K.True(frame.defaults:GetRight() < frame.cancel:GetLeft() and frame.cancel:GetRight() < frame.save:GetLeft(), "the order of the buttons")
     frame.defaults:Click()
+    K.Equal("A", frame.key:GetText(), "the key's button")
+    K.Equal("G", BattleBuddyConfig.GetSetting("battleAutobattleKey"), "the key before Save")
+    frame.save:Click()
     for _, key in ipairs({ "onTarget", "loadHealthiestPets", "battleInfo", "enemyAbilities", "battleAutobattleKey" }) do
         K.Equal(BattleBuddyConfig.Defaults[key], BattleBuddyConfig.GetSetting(key), key)
     end
-    K.Equal("A", frame.key:GetText(), "the key's button")
 end)
 
 K.Test("the load prompt follows healing and the revive cooldown", function()
@@ -128,10 +150,9 @@ K.Test("the load prompt follows healing and the revive cooldown", function()
     K.Pump()
     K.Equal("", frame.rows[1].injured:GetText() or "", "the first row after healing")
     K.Stub(C_Spell, "GetSpellCooldown", function() return { startTime = start, duration = 180 } end)
-    K.Stub(frame.revive.cooldown, "SetCooldown", function(_, from) frame.revive.started = from end)
-    start = 42
+    start = GetTime() - 60
     A_Admin.FireEvent("SPELL_UPDATE_COOLDOWN")
-    K.Equal(42, frame.revive.started, "the cooldown on the button")
+    K.True(frame.revive:GetText():match("^[12]:%d%d$"), "the time on the button: " .. frame.revive:GetText())
 end)
 
 K.Test("the mouse wheel in the load prompt reaches every team", function()

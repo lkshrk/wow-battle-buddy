@@ -210,17 +210,16 @@ C_PetBattles.GetPVPMatchmakingInfo = originalQueue
 Equal(sets, beforeUnknownSets); Equal(choices, beforeUnknownChoices)
 petName, health, species = "My Pet", 50, 1
 
-local swept = 0
-strip.revive.cooldown.SetCooldown = function() swept = swept + 1 end
+GetTime = function() return 30 end
 for _, answer in ipairs({ function() error("unavailable") end, function() return secret end,
     function() return { startTime = secret, duration = 40 } end, function() return { startTime = 20, duration = secret } end }) do
     C_Spell = { GetSpellCooldown = answer }
     Frames.Fire(Strip.events, "OnEvent", "SPELL_UPDATE_COOLDOWN")
-    Equal(swept, 0)
+    Frames.AssertText(strip.revive.label, "Revive")
 end
 C_Spell = { GetSpellCooldown = function() return { startTime = 20, duration = 40 } end }
 Frames.Fire(Strip.events, "OnEvent", "SPELL_UPDATE_COOLDOWN")
-Equal(swept, 1)
+Frames.AssertText(strip.revive.label, "0:30")
 Strip.SetTarget({ name = secret, enemies = secret })
 Frames.AssertText(strip.name, "Unknown target")
 for _, event in ipairs({ "PET_JOURNAL_LIST_UPDATE", "PET_JOURNAL_PETS_HEALED", "PET_JOURNAL_PET_DELETED",
@@ -251,14 +250,14 @@ for index, id in ipairs({ 1400, 1401, 1402 }) do
     Equal(strip.enemies[index].petName, "Species " .. id)
     Frames.AssertShown(strip.enemies[index].badge, true)
 end
-Frames.AssertShown(strip.save, true); Frames.AssertShown(strip.load, false); Frames.AssertShown(strip.loaded, false)
+Frames.AssertShown(strip.load, false); Frames.AssertShown(strip.loaded, false)
 
 BattleBuddyScript.SetLoadedTeam(nil, nil)
 openResult = {}
 current[1] = { "BattlePet-1", 104, 102, 999, false }
 current[3] = { nil, nil, nil, nil, false }
 L.Refresh()
-Frames.Fire(strip.save, "OnClick")
+Frames.Fire(stage.save, "OnClick")
 Equal(opened.mode, "saveAs"); Equal(opened.opts.store, BattleBuddyDB)
 local draft = opened.opts.draft
 Equal(draft.name, "Squirt")
@@ -267,18 +266,18 @@ Equal(draft.pets[1], "BattlePet-1"); Equal(draft.pets[3], "empty")
 Equal(draft.tags[1].speciesID, 1)
 Equal(table.concat(draft.tags[1].abilities, ","), "2,1,0")
 openResult = nil
-Frames.Fire(strip.save, "OnClick")
+Frames.Fire(stage.save, "OnClick")
 Frames.AssertText(stage.message, "Save Team could not be opened.")
 local open = BattleBuddySaveTeamDialog.Open
 BattleBuddySaveTeamDialog.Open = function() return nil, "Save or discard the team you are editing first." end
-Frames.Fire(strip.save, "OnClick")
+Frames.Fire(stage.save, "OnClick")
 Frames.AssertText(stage.message, "Save or discard the team you are editing first.")
 BattleBuddySaveTeamDialog.Open = open
 
 local one = assert(BattleBuddyTeams.CreateTeam(BattleBuddyDB, { name = "Squirt", pets = { "BattlePet-1", 77, 0 },
     targets = { { npcID = 79179, name = "Squirt" } } }))
 L.Refresh()
-Frames.AssertShown(strip.save, false); Frames.AssertShown(strip.load, true)
+Frames.AssertShown(strip.load, true)
 Frames.AssertText(strip.detail, "Team for this target")
 Equal(loads, nil)
 Frames.Fire(strip.load, "OnClick")
@@ -316,14 +315,14 @@ BattleBuddyScript.SetLoadedTeam(nil, nil)
 npcID, targetName = 555, "Stranger"
 Target()
 for _, enemy in ipairs(strip.enemies) do Frames.AssertShown(enemy, false) end
-Frames.AssertShown(strip.load, false); Frames.AssertShown(strip.save, true)
+Frames.AssertShown(strip.load, false)
 assert(BattleBuddyTeams.CreateTeam(BattleBuddyDB, { name = "By name", pets = { 77 }, targets = { { name = "Stranger" } } }))
 L.Refresh()
 Frames.AssertShown(strip.load, true)
 Strip.SetTarget({ name = "Two of them", state = "ambiguous" })
-Frames.Fire(strip.save, "OnClick")
+Frames.Fire(stage.save, "OnClick")
 Equal(#opened.opts.draft.targets, 0)
 Strip.SetTarget(nil)
-for _, part in ipairs({ "load", "save", "loaded", "more", "team", "detail", "label", "arrow" }) do Frames.AssertShown(strip[part], false) end
+for _, part in ipairs({ "load", "loaded", "more", "team", "detail", "label", "arrow" }) do Frames.AssertShown(strip[part], false) end
 for _, f in ipairs({ L.events, Strip.events, Stage.events, cards[1], host }) do Equal(f:GetScript("OnUpdate"), nil) end
 print("loadout_test.lua: passed")

@@ -693,11 +693,10 @@ end)
 
 K.Test("the buttons beside the target and the loaded team line up", function()
     local frame = Open()
-    for _, pair in ipairs({ { frame.strip.revive, frame.stage.save }, { frame.strip.findBattle, frame.stage.saveAs } }) do
-        K.Equal(math.floor(pair[1]:GetLeft() + 0.5), math.floor(pair[2]:GetLeft() + 0.5), "the left edge")
-        K.Equal(math.floor(pair[1]:GetRight() + 0.5), math.floor(pair[2]:GetRight() + 0.5), "the right edge")
-        K.Equal(math.floor(pair[1]:GetHeight() + 0.5), math.floor(pair[2]:GetHeight() + 0.5), "the height")
-    end
+    local find, save, more = frame.strip.findBattle, frame.stage.save, frame.stage.saveMenu
+    K.Equal(math.floor(find:GetLeft() + 0.5), math.floor(save:GetLeft() + 0.5), "the left edge")
+    K.Equal(math.floor(find:GetRight() + 0.5), math.floor(more:GetRight() + 0.5), "the right edge")
+    K.Equal(math.floor(find:GetHeight() + 0.5), math.floor(save:GetHeight() + 0.5), "the height")
 end)
 
 K.Test("Shift adds what the abilities do to the card", function()

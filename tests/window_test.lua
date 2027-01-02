@@ -215,11 +215,9 @@ Window.SelectView("teams")
 queued = 3
 BattleBuddyQueue.onChange()
 Frames.AssertText(frame.tabs.queue, "Leveling queue (3)")
-local entries = {}
 local opened = 0
 BattleBuddyConfig.OpenSettings = function() opened = opened + 1 end
-frame.cog.menu(nil, { CreateButton = function(_, label, action) entries[label] = action end })
-entries.Settings()
+Frames.Fire(frame.cog, "OnClick")
 AssertEqual(opened, 1)
 AssertEqual(backdrop:GetAlpha(), 0)
 AssertEqual(CollectionsJournal.NineSlice:GetAlpha(), 0)
@@ -227,7 +225,7 @@ for _, key in ipairs({ "TitleContainer", "PortraitContainer", "CloseButton" }) d
     AssertEqual(CollectionsJournal[key]:GetAlpha(), 0)
 end
 AssertEqual(CollectionsJournal.CloseButton.mouseEnabled, false)
-entries["Show Blizzard's pet journal"]()
+Window.ShowJournal()
 AssertEqual(Window.IsActive(), false)
 AssertEqual(frame:GetParent(), UIParent)
 Frames.AssertShown(PetJournal, true)

@@ -123,6 +123,21 @@ do
     assert(dialog.text:find("Clockwork Gnome", 1, true) and not dialog.text:find("Species", 1, true))
     Find(share, "Export Team").action()
     assert(dialog.text:find("private words", 1, true) and dialog.text:find("P:", 1, true))
+    assert(not dialog.message:find("draft", 1, true))
+    assert(T.EditTeam(db, noted.teamID, { scriptDraft = "oops(" }))
+    local draftShare = Find(M.TeamEntries(db, noted.teamID, callbacks), "Share").children
+    for _, export in ipairs({ function() Find(draftShare, "Export Team").action() end,
+        function() Find(M.GroupEntries(db, "group:none", callbacks), "Export Group").action() end,
+        function() Find(M.TeamsEntries(db, callbacks), "Backup All Teams").action() end }) do
+        export()
+        assert(dialog.message:find("Noted", 1, true) and dialog.message:find("draft", 1, true), dialog.message)
+    end
+    assert(T.EditTeam(db, noted.teamID, { scriptDraft = "", targets = { { name = "Aki" } } }))
+    Find(Find(M.TeamEntries(db, noted.teamID, callbacks), "Share").children, "Export Team").action()
+    assert(dialog.message:find("known only by name", 1, true) and dialog.message:find("Noted", 1, true), dialog.message)
+    assert(not dialog.message:find("draft", 1, true))
+    assert(T.EditTeam(db, noted.teamID, { targets = {} }))
+    Find(share, "Export Team").action()
     dialog:SetOption("notes", false)
     assert(not dialog.text:find("private words", 1, true) and dialog.text:find("P:", 1, true))
     dialog:SetOption("preferences", false)

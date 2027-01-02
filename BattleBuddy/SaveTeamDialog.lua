@@ -135,6 +135,9 @@ function Dialog.ValidateScript()
     local _, errors = BattleBuddyScript.Parse(Dialog.draft.script or "")
     local messages = {}
     for _, err in ipairs(errors) do messages[#messages + 1] = "Line " .. err.line .. ": " .. err.message end
+    if #messages > 0 and Dialog.hasDraft and Dialog.activeScript then
+        table.insert(messages, 1, "Draft. Save empty to keep the last working script.")
+    end
     Dialog.scriptMessage = #messages > 0 and table.concat(messages, "\n") or "Script is valid."
     Refresh()
     return #messages == 0, Dialog.scriptMessage
@@ -294,8 +297,7 @@ end
 function Dialog.Save(choice)
     local valid, reason = Dialog.CanSave()
     if not valid then return nil, reason end
-    valid, reason = Dialog.ValidateScript()
-    if not valid then Dialog.SelectTab("Script"); return nil, reason end
+    local scriptValid = Dialog.ValidateScript()
     local draft = Copy(Dialog.draft)
     draft.name = draft.name:match("^%s*(.-)%s*$")
     local owner = Teams.FindByName(Dialog.store, draft.name)
@@ -315,6 +317,16 @@ function Dialog.Save(choice)
     draft.teamID = nil
     draft.notes, draft.script = draft.notes or "", draft.script or ""
     if not draft.script:find("%S") then draft.script = "" end
+    draft.scriptDraft = ""
+    if draft.script == "" and Dialog.hasDraft then draft.script = Dialog.activeScript or "" end
+    if not scriptValid then
+        local active = Dialog.activeScript
+        if not active and not Dialog.imported and destination and destination == loadedID and Dialog.store == loadedStore then
+            active = Teams.GetTeam(Dialog.store, destination).script
+        end
+        if active and #select(2, BattleBuddyScript.Parse(active)) > 0 then active = nil end
+        draft.script, draft.scriptDraft = active or "", draft.script
+    end
     -- Validate the complete transaction before deleting a collided identity.
     local trial = Teams.Initialize(Dialog.store)
     if not trial then return nil, "unavailable_store" end
@@ -331,6 +343,9 @@ function Dialog.Save(choice)
     local continue = CloseAndContinue()
     if BattleBuddyTeamsPanel then BattleBuddyTeamsPanel.Refresh() end
     if callback then callback(result.teamID) end
+    if not scriptValid then
+        print("|cff00ff98BattleBuddy|r — The script has errors and is kept as a draft. Battles do not use it.")
+    end
     continue()
     return result.teamID
 end
@@ -363,6 +378,9 @@ function Dialog.Open(mode, opts)
     draft.targets, draft.targetNames = draft.targets or {}, draft.targetNames or {}
     draft.preferences, draft.winrecord = draft.preferences or {}, draft.winrecord or {}
     draft.winrecord.battles = nil
+    Dialog.activeScript = not opts.draft and team and team.script or nil
+    Dialog.hasDraft = draft.scriptDraft ~= nil
+    draft.script, draft.scriptDraft = draft.scriptDraft or draft.script, nil
     Dialog.draft, Dialog.onSaved = draft, opts.onSaved
     Dialog.tab, Dialog.selected, Dialog.picking, Dialog.query, Dialog.collapsed = "Team", nil, false, "", {}
     Dialog.scriptMessage, Dialog.scriptTransfer = nil, nil
@@ -372,7 +390,7 @@ function Dialog.Open(mode, opts)
     Dialog.original = Copy(draft)
     Dialog.frame.confirm:Hide(); Dialog.frame.unsaved:Hide()
     if opts.tab then Dialog.SelectTab(opts.tab) end
-    Refresh()
+    if Dialog.hasDraft then Dialog.ValidateScript() else Refresh() end
     Dialog.frame:Show()
     Sound("IG_MAINMENU_OPEN")
     return Dialog.frame

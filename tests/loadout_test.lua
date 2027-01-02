@@ -355,6 +355,13 @@ Frames.Fire(header.load, "OnClick")
 Equal(loads, second.teamID)
 BattleBuddyConfig = nil
 
+assert(BattleBuddyTeams.EditTeam(BattleBuddyDB, second.teamID, { script = "", scriptDraft = "oops(" }))
+BattleBuddyScript.SetLoadedTeam(BattleBuddyDB, second.teamID)
+Equal(host.team.script.hasDraft, true); Equal(host.team.script.hasScript, false)
+assert(BattleBuddyTeams.EditTeam(BattleBuddyDB, second.teamID, { scriptDraft = "" }))
+L.Refresh(); Equal(host.team.script.hasDraft, false)
+BattleBuddyScript.SetLoadedTeam(nil, nil)
+
 local slotMenu
 MenuUtil = { CreateContextMenu = function(owner, generate)
     slotMenu = { owner = owner }

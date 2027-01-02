@@ -113,7 +113,7 @@ do
     C_PetJournal = { GetPetInfoBySpeciesID = function(species) return species == 13 and "Clockwork Gnome" or nil end }
     local share = Find(M.TeamEntries(db, noted.teamID, callbacks), "Export")
     share.action()
-    assert(X.Decode(dialog.text), "The export cannot be imported")
+    assert(BattleBuddyTeamStrings.Decode(dialog.text), "The export cannot be imported")
     assert(dialog.text:find("private words", 1, true) and dialog.text:find("P:", 1, true))
     assert(not dialog.message:find("draft", 1, true))
     assert(T.EditTeam(db, noted.teamID, { scriptDraft = "oops(" }))
@@ -180,7 +180,7 @@ end
 MenuUtil = { CreateContextMenu = function(owner, generate) generate(owner, Description()) end }
 M.Team({}, db, imported.teamID, callbacks)
 assert(rendered["Edit"].action and rendered["Edit"].enabled ~= false)
-assert(rendered["To import again"].action)
+assert(rendered["Export"].action)
 assert(rendered["Duplicate"].action() == nil, "A menu stays open when its action returns a value")
 T.DeleteTeam(db, T.FindByName(db, "Imported (2)").teamID, true)
 Find(M.TeamsEntries(db, callbacks), "Import teams").action()

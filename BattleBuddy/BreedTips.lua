@@ -23,7 +23,7 @@ local function Fighter(owner, index)
     local quality, now = Number(Battle("GetBreedQuality", owner, index)), Number(Battle("GetHealth", owner, index))
     -- Battles count quality from zero, everything else from one.
     pet.quality = quality and quality + 1
-    pet.flying = Number(Battle("GetPetType", owner, index)) == FLYING and (enemy or now ~= nil and pet.health ~= nil and now > pet.health / 2)
+    pet.flying = Number(Battle("GetPetType", owner, index)) == FLYING and now ~= nil and pet.health ~= nil and now > pet.health / 2
     pet.breeds = Breeds.FindInBattle(pet)
     return pet
 end
@@ -42,6 +42,11 @@ function Tips.InBattle(owner, index)
     if not next(fighters) and Battle("IsInBattle") == true then Snapshot() end
     local pet = fighters[owner] and fighters[owner][index]
     return pet and Breeds.Text(pet.breeds), pet
+end
+
+--- The breed to write beside a fighter's name, unless another addon already does.
+function Tips.Beside(owner, index)
+    return not Other() and Tips.InBattle(owner, index) or nil
 end
 
 local function Copies(species)
@@ -129,7 +134,8 @@ function Tips.Show(tooltip, owner, index)
     if not card then Create() end
     card:SetParent(tooltip)
     card:ClearAllPoints()
-    card:SetPoint("TOPLEFT", tooltip, "BOTTOMLEFT", 0, 2)
+    if tooltip:GetPoint(1) == "BOTTOM" then card:SetPoint("BOTTOMLEFT", tooltip, "TOPLEFT", 0, -2)
+    else card:SetPoint("TOPLEFT", tooltip, "BOTTOMLEFT", 0, 2) end
     card.breed:SetText(text and "Breed " .. text or "Breed unknown")
     card.own:SetText(#own > 0 and "You own: " .. table.concat(own, ", ") or "You own none")
     local top = 30 + math.max(12, card.own:GetStringHeight())
@@ -156,12 +162,13 @@ function Tips.Show(tooltip, owner, index)
 end
 
 Tips.events = CreateFrame("Frame")
-for _, event in ipairs({ "PLAYER_LOGIN", "PET_BATTLE_OPENING_START", "PET_BATTLE_CLOSE", "PET_JOURNAL_LIST_UPDATE" }) do
+for _, event in ipairs({ "PLAYER_LOGIN", "PET_BATTLE_OPENING_START", "PET_BATTLE_CLOSE", "PET_JOURNAL_LIST_UPDATE",
+    "PET_JOURNAL_PET_DELETED", "PET_BATTLE_LEVEL_CHANGED" }) do
     Tips.events:RegisterEvent(event)
 end
 Tips.events:SetScript("OnEvent", function(_, event)
-    if event == "PET_JOURNAL_LIST_UPDATE" then copies = {}
-    elseif event == "PET_BATTLE_CLOSE" then fighters = {}
+    if event == "PET_BATTLE_CLOSE" then fighters = {}
+    elseif event ~= "PLAYER_LOGIN" and event ~= "PET_BATTLE_OPENING_START" then copies = {}
     elseif Battle("IsInBattle") == true then Snapshot() end
 end)
 if PetBattleUnitTooltip_UpdateForUnit then hooksecurefunc("PetBattleUnitTooltip_UpdateForUnit", Tips.Show) end

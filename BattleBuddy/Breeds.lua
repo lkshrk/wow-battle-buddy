@@ -37,6 +37,7 @@ function Breeds.Find(speciesID, level, quality, health, power, speed, battle)
     local base, possible, any = Species(speciesID)
     local scale = level and QUALITY[quality] and level * QUALITY[quality]
     if not (base and scale and health and power and speed) then return {} end
+    local strict = battle and any
     battle = battle or PLAIN
     local all, known = {}, {}
     for _, breed in ipairs(BREEDS) do
@@ -48,10 +49,10 @@ function Breeds.Find(speciesID, level, quality, health, power, speed, battle)
             if any and possible[breed[1]] then known[#known + 1] = breed[2] end
         end
     end
-    return #known > 0 and known or all
+    return (strict or #known > 0) and known or all
 end
 
---- Like Find, for a fighter's stats at the start of a battle.
+--- Like Find, for a fighter; auras can fake a breed the species lacks, so those are left out.
 function Breeds.FindInBattle(pet)
     return Breeds.Find(pet.species, pet.level, pet.quality, pet.health, pet.power, pet.speed, {
         health = pet.wild and 1.2 or 1,

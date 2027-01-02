@@ -50,6 +50,11 @@ Battle("B/B", "a young wild pet", Fighter(313, 39, 55, { wild = true, level = 5 
 Battle("H/H", "a flying pet", Fighter(1725, 260, 390, { flying = true }))
 Battle("", "an unreadable pet", Fighter(nil, 260, 260))
 
+do
+    local health, power, speed = Breeds.At25(68, "P/P")
+    Battle("", "a breed the species does not come in", Fighter(health, power, speed))
+end
+
 local health, power, speed = Breeds.At25(68, "H/P")
 assert(health == 1546 and power == 289 and speed == 260, "rare H/P snake at 25: " .. tostring(health))
 assert(Breeds.At25(999999, "H/P") == nil)

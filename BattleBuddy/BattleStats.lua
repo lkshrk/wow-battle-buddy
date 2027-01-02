@@ -54,7 +54,7 @@ function Stats.ReadPet(owner)
         speed = Read("GetSpeed", owner, slot),
         family = Number(Read("GetPetType", owner, slot)),
         explode = explode,
-        breed = BattleBuddyBreedTips and BattleBuddyBreedTips.InBattle(owner, slot) or nil,
+        breed = BattleBuddyBreedTips and BattleBuddyBreedTips.Beside(owner, slot) or nil,
     }
 end
 

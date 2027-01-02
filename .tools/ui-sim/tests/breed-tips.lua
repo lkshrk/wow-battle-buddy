@@ -67,6 +67,49 @@ K.Test("the breed block follows the battle info setting and another breed addon"
     other = true
     card = Hover(ENEMY, 1)
     K.True(not card or not card:IsShown(), "both addons show the breed")
+    BattleBuddyBattleStats.Refresh()
+    K.Equal("", BattleBuddyBattleStats.display.sides[2].breed:GetText() or "", "the breed beside a name the other addon extends")
+end)
+
+K.Test("the breed block stays off the pets to choose from", function()
+    Battle()
+    K.Later(function() PetBattlePrimaryUnitTooltip:Hide() end)
+    PetBattleUnitTooltip_Attach(PetBattlePrimaryUnitTooltip, "BOTTOM", PetBattleFrame.BottomFrame.PetSelectionFrame.Pet2, "TOP", 0, 0)
+    PetBattleUnitTooltip_UpdateForUnit(PetBattlePrimaryUnitTooltip, ALLY, 1)
+    PetBattlePrimaryUnitTooltip:Show()
+    K.True(Tips.card:GetBottom() >= PetBattlePrimaryUnitTooltip:GetTop() - 3, "the block hangs over the pet's button")
+    Hover(ENEMY, 1)
+    K.True(Tips.card:GetTop() <= PetBattlePrimaryUnitTooltip:GetBottom() + 3, "the block covers the next tooltip")
+end)
+
+K.Test("a hurt flying enemy keeps its breed after a reload", function()
+    local battle = Battle()
+    local snake = battle.pets[ENEMY][1]
+    snake.family, snake.health = 3, 500
+    Tips.events:GetScript("OnEvent")(Tips.events, "PLAYER_LOGIN")
+    K.Equal("H/P", Tips.InBattle(ENEMY, 1), "the breed without the flying bonus")
+    snake.health, snake.speed = 1288, 390
+    Tips.events:GetScript("OnEvent")(Tips.events, "PLAYER_LOGIN")
+    K.Equal("H/P", Tips.InBattle(ENEMY, 1), "the breed with the flying bonus")
+end)
+
+K.Test("own copies are read again after a pet is gone or gains a level", function()
+    local read, gone = C_PetJournal.GetOwnedPetIDs, false
+    local function Own() return table.concat(Tips.Lines(SNAKE), " "):find("You own", 1, true) ~= nil end
+    local function Fire(event)
+        K.True(Tips.events:IsEventRegistered(event), event .. " is not watched")
+        Tips.events:GetScript("OnEvent")(Tips.events, event)
+    end
+    K.Later(function() Fire("PET_JOURNAL_LIST_UPDATE") end)
+    K.Stub(C_PetJournal, "GetOwnedPetIDs", function() if gone then return {} end return read() end)
+    for _, event in ipairs({ "PET_JOURNAL_PET_DELETED", "PET_BATTLE_LEVEL_CHANGED" }) do
+        gone = false
+        Fire("PET_JOURNAL_LIST_UPDATE")
+        K.True(Own(), "the owned snake is missing")
+        gone = true
+        Fire(event)
+        K.True(not Own(), "an outdated copy after " .. event)
+    end
 end)
 
 K.Test("caged and linked pets name their breed", function()

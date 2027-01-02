@@ -79,7 +79,7 @@ BattleBuddyScript = {}
 dofile(root .. "/BattleBuddy/Script/Runtime.lua")
 BattleBuddyPetList = { Find = function() end }
 BattleBuddyPetCard = { Attach = function() end, Update = function() end }
-for _, name in ipairs({ "Theme", "EncounterCatalog", "EncounterContent", "TargetDetection", "Loadout", "Stage", "TopStrip" }) do
+for _, name in ipairs({ "Theme", "TargetDetection", "Loadout", "Stage", "TopStrip" }) do
     dofile(root .. "/BattleBuddy/" .. name .. ".lua")
 end
 local L, Stage, Strip = BattleBuddyLoadout, BattleBuddyStage, BattleBuddyTopStrip
@@ -244,12 +244,6 @@ StaticPopup_Show = function(...) asked = { ... } end
 local function Target() Frames.Fire(Strip.events, "OnEvent", "PLAYER_TARGET_CHANGED") end
 
 Target()
-for index, id in ipairs({ 1400, 1401, 1402 }) do
-    Frames.AssertShown(strip.enemies[index], true)
-    Equal(strip.enemies[index].texture.texture, 5000 + id)
-    Equal(strip.enemies[index].petName, "Species " .. id)
-    Frames.AssertShown(strip.enemies[index].badge, true)
-end
 Frames.AssertShown(strip.load, false); Frames.AssertShown(strip.loaded, false)
 
 BattleBuddyScript.SetLoadedTeam(nil, nil)
@@ -314,7 +308,6 @@ BattleBuddyScript.SetLoadedTeam(nil, nil)
 
 npcID, targetName = 555, "Stranger"
 Target()
-for _, enemy in ipairs(strip.enemies) do Frames.AssertShown(enemy, false) end
 Frames.AssertShown(strip.load, false)
 assert(BattleBuddyTeams.CreateTeam(BattleBuddyDB, { name = "By name", pets = { 77 }, targets = { { name = "Stranger" } } }))
 L.Refresh()

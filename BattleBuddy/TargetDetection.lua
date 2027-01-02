@@ -2,7 +2,7 @@ BattleBuddyTargetDetection = {}
 
 local Detection = BattleBuddyTargetDetection
 local Public = BattleBuddyCompatibility.PublicValueOfType
-local catalog, frame, targetStore, latestObservation, latestSource, latestNameplate
+local frame, targetStore, latestObservation, latestSource, latestNameplate
 local gossipOpen = false
 local current = { state = "unresolved", candidateIDs = {} }
 local recent = {}
@@ -46,7 +46,6 @@ local function Observe(unit, nameplate)
     local npcID, excluded = Identity(unit)
     local observation = {
         npcID = npcID,
-        speciesID = Public(Read(UnitBattlePetSpeciesID, unit), "number"),
         name = Public(Read(UnitName, unit), "string"),
         locale = Public(Read(GetLocale), "string"),
         gossipTexts = {}, publicTexts = {}, scenarioTexts = {},
@@ -150,7 +149,7 @@ local function Resolve(store, observation, source)
     local result
     if observation then
         if not observation.npcID then result = SavedTarget(store, observation) end
-        result = result or BattleBuddyEncounterCatalog.Lookup(catalog, observation)
+        result = result or { state = "unresolved", candidateIDs = {} }
         if observation.npcID then
             result.key, result.npcID = observation.npcID, observation.npcID
             result.state, result.ambiguous = "unique", nil
@@ -163,7 +162,6 @@ local function Resolve(store, observation, source)
             if name ~= "" then result.key, result.state = "name:" .. name, "unique" end
         end
         result.name = result.name or observation.name
-        if not result.name and result.encounter then result.name = result.encounter.display.fallbackLabel end
     end
     result = result or { state = "unresolved", candidateIDs = {} }
     result.source = source or "target"
@@ -235,8 +233,8 @@ function Detection.GetCurrent()
     return Copy(current)
 end
 
-function Detection.Start(view, store)
-    catalog, targetStore = view, store
+function Detection.Start(store)
+    targetStore = store
     if not frame then
         frame = CreateFrame("Frame")
         for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "PLAYER_SOFT_INTERACT_CHANGED",

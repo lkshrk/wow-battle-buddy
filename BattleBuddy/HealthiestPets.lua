@@ -98,7 +98,8 @@ function H.Apply()
         if id then reserved[id] = true end
     end
     for index, slot in ipairs(slots) do
-        local pet = slot.id and byID[slot.id]
+        local mark = BattleBuddyLoadout.KeptSlot(index)
+        local pet = slot.id and mark ~= 0 and mark ~= "ignored" and byID[slot.id] or nil
         local health, maximum = Number(pet and pet.health), Number(pet and pet.maxHealth)
         if health and maximum and health < maximum
             and slot.abilities[1] and slot.abilities[2] and slot.abilities[3] then

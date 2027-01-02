@@ -384,8 +384,14 @@ function Dialog.Save(choice)
     local held = Dialog.InSlots(result)
     local replaced = Dialog.imported and destination and not held
     local fromSlots = held and (not Dialog.teamID or Dialog.teamID == loadedID)
+    local marks = not Dialog.fromLoadout and not Dialog.imported and result.teamID == loadedID and BattleBuddyLoadout and {}
+    for slot = 1, marks and 3 or 0 do marks[slot] = BattleBuddyLoadout.Mark(slot) end
     local continue = CloseAndContinue()
-    if fromSlots then BattleBuddyScript.SetLoadedTeam(store, result.teamID) end
+    if fromSlots then
+        BattleBuddyScript.SetLoadedTeam(store, result.teamID)
+        for slot = 1, marks and 3 or 0 do BattleBuddyLoadout.SetMark(slot, marks[slot]) end
+        if marks then BattleBuddyLoadout.Refresh() end
+    end
     if BattleBuddyTeamsPanel then
         if replaced then BattleBuddyTeamsPanel.UnloadReplaced(store, { result }) end
         BattleBuddyTeamsPanel.Refresh()
@@ -420,10 +426,11 @@ function Dialog.Open(mode, opts)
     draft.name = draft.name or "New Team"
     Dialog.fromLoadout = not opts.teamID and not (opts.draft and opts.draft.pets)
     if Dialog.fromLoadout then draft.pets, draft.tags = Loadout() end
-    if Dialog.fromLoadout and mode == "save" then
+    if Dialog.fromLoadout and BattleBuddyLoadout then
         for slot = 1, 3 do
-            local kept = BattleBuddyLoadout and BattleBuddyLoadout.KeptSlot(slot)
-            if kept then draft.pets[slot], draft.tags[slot] = kept, Copy(team.tags[slot] or {}) end
+            local kept = mode == "save" and BattleBuddyLoadout.KeptSlot(slot) or BattleBuddyLoadout.Mark(slot)
+            local same = team and team.pets[slot] == kept
+            if kept and (mode == "save" or kept ~= "empty") then draft.pets[slot], draft.tags[slot] = kept, same and Copy(team.tags[slot] or {}) or {} end
         end
     end
     if mode == "saveAs" and not opts.draft then draft.name = UniqueName(opts.teamID and draft.name or "New Team") end

@@ -14,7 +14,7 @@ local function Journal(name, petID)
     if ok then return (Compatibility.PublicValue(result)) end
 end
 
-local function Usable(petID)
+function Random.Usable(petID)
     if Journal("PetIsSummonable", petID) ~= true then return false end
     local info = Journal("GetPetInfoTableByPetID", petID)
     if Compatibility.PublicValueOfType(Compatibility.ReadField(info, "canBattle"), "boolean") ~= true then return false end
@@ -42,7 +42,7 @@ function Random.Pick(family, excluded, teamed, pets)
         if id and not excluded[id] and pet.speciesID ~= BARRED_SPECIES and pet.health ~= 0 then
             local own = Rank(pet, family, teamed)
             local order = rank and Compare(own, rank) or 1
-            if order >= 0 and Usable(id) then
+            if order >= 0 and Random.Usable(id) then
                 if order > 0 then best, rank = {}, own end
                 best[#best + 1] = id
             end

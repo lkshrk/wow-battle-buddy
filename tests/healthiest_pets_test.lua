@@ -19,7 +19,9 @@ InCombatLockdown = function() return combat end
 C_PetBattles = { IsInBattle = function() return battle end }
 C_PetJournal = { GetPetLoadOutInfo = function(index) return unpack(slots[index] or {}) end,
     PetIsRevoked = function() return false end, PetIsLockedForConvert = function() return false end }
+local marks = {}
 BattleBuddyLoadout = {
+    KeptSlot = function(slot) return marks[slot] end,
     DropPet = function(index, id)
         if failDrop then return false, "drop failed" end
         changes[#changes + 1] = id
@@ -61,6 +63,11 @@ assert(#changes == 1 and slots[1][1] == healthy.petID)
 assert(slots[1][2] == 10 and slots[1][3] == 20 and slots[1][4] == 30)
 assert(saved.pets[1] == hurt.petID)
 assert(H.Apply() and #changes == 1)
+Reset(); marks[1] = 0
+assert(H.Apply() and #changes == 0, "a leveling pet was swapped")
+marks[1] = "ignored"
+assert(H.Apply() and #changes == 0, "the pet of an ignored slot was swapped")
+marks[1] = nil
 Reset(); enabled = false
 assert(H.Apply() and #changes == 0)
 enabled = true; combat = true

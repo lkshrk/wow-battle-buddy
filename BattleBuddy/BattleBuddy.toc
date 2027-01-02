@@ -17,6 +17,7 @@ Queue.lua
 TeamStrings.lua
 Alternatives.lua
 RandomPet.lua
+SpecialSlots.lua
 Script/Parser.lua
 Script/Evaluate.lua
 Script/Share.lua

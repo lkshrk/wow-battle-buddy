@@ -18,7 +18,10 @@ local function Count(text, ranges, filters, expected)
     return results
 end
 local all = Count("", nil, nil, 4)
-assert(all[1] == pets[2] and all[2] == pets[3] and all[4] == pets[1])
+assert(all[1] == pets[1] and all[2] == pets[2] and all[3] == pets[3] and all[4] == pets[4], "owned pets come first, then by name")
+local owned = { { name = "A", owned = true }, { name = "C", owned = true, favorite = true }, { name = "B", owned = true, favorite = true } }
+local order = Q.Filter(owned, Q.Parse(""))
+assert(order[1] == owned[3] and order[2] == owned[2] and order[3] == owned[1], "favorites come before other owned pets")
 assert(pets[1].name == "Zebra")
 Count("zEbRa", nil, nil, 1)
 Count("striped", nil, nil, 1)

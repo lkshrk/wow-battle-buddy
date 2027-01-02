@@ -109,10 +109,12 @@ function Q.Filter(pets, query, filters, isSecret)
         if Matches(pet, query, filters, isSecret) then
             local name = Public(pet.name, "string", isSecret) and pet.name
                 or Public(pet.speciesName, "string", isSecret) and pet.speciesName or ""
-            matches[#matches + 1] = { pet = pet, name = name:lower(), index = index }
+            local rank = pet.owned ~= true and 3 or pet.favorite == true and 1 or 2
+            matches[#matches + 1] = { pet = pet, rank = rank, name = name:lower(), index = index }
         end
     end
     table.sort(matches, function(a, b)
+        if a.rank ~= b.rank then return a.rank < b.rank end
         if a.name == b.name then return a.index < b.index end
         return a.name < b.name
     end)

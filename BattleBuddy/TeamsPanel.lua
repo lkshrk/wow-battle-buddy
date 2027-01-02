@@ -340,6 +340,13 @@ function P.GroupMenu(owner, groupID)
     BattleBuddyTeamMenus.Group(owner, Store(), groupID, Callbacks())
 end
 
+function P.Search(text)
+    if not P.frame or Combat() then return end
+    query = text
+    P.frame.search:SetText(text)
+    P.Refresh()
+end
+
 function P.ShowGroup(groupID)
     local store = Store()
     local group = store and T.GetGroup(store, groupID)

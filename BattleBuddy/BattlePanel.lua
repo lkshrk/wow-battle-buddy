@@ -169,6 +169,7 @@ function Panel.SaveKey(key)
     BattleBuddyConfig.SetSetting("battleAutobattleKey", key)
     UpdateBindings()
     Panel.Refresh()
+    if BattleBuddySettingsWindow then BattleBuddySettingsWindow.Refresh() end
 end
 
 --- The name to bind for a pressed key; nothing for a modifier alone.

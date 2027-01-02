@@ -129,6 +129,13 @@ Scenes["edit-team"] = function()
     dialog.SetScript("change(#2) [self(#1).hpp<50]\nuse(Overtune) [round=1]\nstandby")
     dialog.SetMark(3, 0)
 end
+Scenes["edit-question"] = function()
+    local dialog = EditTeam("Dragon breaker")
+    for _, team in ipairs(BattleBuddyTeams.ListTeams(BattleBuddyDB)) do
+        if team.name ~= "Dragon breaker" then dialog.SetField("name", team.name) break end
+    end
+    dialog.frame.save:Click()
+end
 Scenes["edit-alternatives"] = function() EditTeam("Dragon breaker").FindAlternatives(3) end
 Scenes["team-herder"] = function() BattleBuddyTeamDialogs.Herder(BattleBuddyDB) end
 Scenes["settings"] = function() BattleBuddySettingsWindow.Open() end

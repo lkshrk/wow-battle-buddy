@@ -148,6 +148,11 @@ function Dialog.ValidateScript()
     if #messages > 0 and Dialog.hasDraft and Dialog.activeScript then
         table.insert(messages, 1, "Draft. Save empty to keep the last working script.")
     end
+    -- A shared script that could be read no longer has its header.
+    local script = Dialog.draft.script or ""
+    if script:find("# Version: %d") or script:find("(Script)", 1, true) then
+        messages = { "This shared script is incomplete or damaged. Copy the whole text again." }
+    end
     Dialog.scriptValid = #messages == 0
     Dialog.scriptMessage = #messages > 0 and table.concat(messages, "\n") or "The script has no errors."
     Refresh()
@@ -252,7 +257,7 @@ end
 function Dialog.Close()
     if Dialog.frame and Dialog.frame:IsShown() then Sound("IG_MAINMENU_CLOSE") end
     if Dialog.frame then Dialog.frame.confirm:Hide(); Dialog.frame.unsaved:Hide(); Dialog.frame:Hide() end
-    Dialog.draft, Dialog.original, Dialog.onSaved, Dialog.pending = nil, nil, nil, nil
+    Dialog.draft, Dialog.original, Dialog.onSaved, Dialog.pending, Dialog.confirmed = nil, nil, nil, nil, nil
 end
 
 local function ClearFocus()
@@ -267,7 +272,7 @@ local function AskUnsaved()
 end
 
 function Dialog.KeepEditing()
-    Dialog.pending = nil
+    Dialog.pending, Dialog.confirmed = nil, nil
     Dialog.frame.unsaved:Hide(); Dialog.frame.confirm:Hide()
 end
 
@@ -284,7 +289,7 @@ function Dialog.RequestClose()
 end
 
 local function Confirm(kind, old)
-    Dialog.confirmKind = kind
+    Dialog.confirmKind, Dialog.confirmed = kind, kind == "collision" and old.teamID or nil
     ClearFocus()
     Dialog.frame.unsaved:Hide()
     BattleBuddyEditWindow.Confirm(kind, old)
@@ -348,7 +353,8 @@ function Dialog.Save(choice)
         destination = loadedID
     end
     if owner and owner.teamID ~= destination then
-        if choice ~= "overwrite" and choice ~= "copy" then Confirm("collision", owner); return nil, "name_conflict" end
+        local asked = Dialog.confirmed
+        if choice ~= "copy" and (choice ~= "overwrite" or asked and asked ~= owner.teamID) then Confirm("collision", owner); return nil, "name_conflict" end
         if choice == "copy" then destination = nil; draft.name = UniqueName(draft.name)
         else destination = destination or owner.teamID end
     elseif destination and Dialog.fromLoadout and not Equal(
@@ -371,6 +377,10 @@ function Dialog.Save(choice)
         draft.script, draft.scriptDraft = active or "", draft.script
     end
     if destination and destination == Dialog.teamID and Dialog.stored then OnlyChanged(draft, scriptValid, current) end
+    local journal = not Dialog.fromLoadout and not Dialog.imported and destination and destination == loadedID
+        and Dialog.store == loadedStore and BattleBuddyLoadout or nil
+    local before = journal and Copy(Teams.GetTeam(loadedStore, loadedID))
+    local unsaved = journal and journal.HasChanges()
     -- Validate the complete transaction before deleting a collided identity.
     local trial = Teams.Initialize(Dialog.store)
     if not trial then return nil, "unavailable_store" end
@@ -387,18 +397,23 @@ function Dialog.Save(choice)
     local held = Dialog.InSlots(result)
     local replaced = Dialog.imported and destination and not held
     local fromSlots = held and (not Dialog.teamID or Dialog.teamID == loadedID)
-    local marks = not Dialog.fromLoadout and not Dialog.imported and result.teamID == loadedID and BattleBuddyLoadout and {}
-    for slot = 1, marks and 3 or 0 do marks[slot] = BattleBuddyLoadout.Mark(slot) end
+    local edited = before and not Equal({ before.pets, before.tags }, { result.pets, result.tags })
+    local marks = {}
+    for slot = 1, before and 3 or 0 do
+        if Equal(before.pets[slot], result.pets[slot]) then marks[slot] = { journal.Mark(slot) } end
+    end
     local stored = Dialog.fromLoadout and result.teamID == loadedID and BattleBuddyLoadout
     local continue = CloseAndContinue()
     if stored then stored.Settle() end
-    if fromSlots then
+    local reload = edited and not unsaved and BattleBuddyTeamsPanel
+    if reload then BattleBuddyTeamsPanel.ReloadIfLoaded(store, result.teamID)
+    elseif fromSlots then
         BattleBuddyScript.SetLoadedTeam(store, result.teamID)
-        for slot = 1, marks and 3 or 0 do BattleBuddyLoadout.SetMark(slot, marks[slot]) end
-        if marks then BattleBuddyLoadout.Refresh() end
+        for slot, mark in pairs(marks) do journal.SetMark(slot, mark[1]) end
+        if journal then journal.Refresh() end
     end
     if BattleBuddyTeamsPanel then
-        if replaced then BattleBuddyTeamsPanel.UnloadReplaced(store, { result }) end
+        if replaced or edited and not reload and not held then BattleBuddyTeamsPanel.UnloadReplaced(store, { result }) end
         BattleBuddyTeamsPanel.Refresh()
     end
     if callback then callback(result.teamID) end

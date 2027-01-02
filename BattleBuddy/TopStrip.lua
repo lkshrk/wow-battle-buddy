@@ -140,7 +140,7 @@ function Strip.PaintEnemies(cells, enemy)
     end
 end
 
-local function PaintRevive(button)
+function Strip.PaintRevive(button)
     local cooldown = Read(C_Spell and C_Spell.GetSpellCooldown, REVIVE)
     local start, duration = Public(Field(cooldown, "startTime"), "number"), Public(Field(cooldown, "duration"), "number")
     button.cooldown:Clear()
@@ -178,7 +178,7 @@ function Strip.Refresh()
     frame.more:SetShown(target ~= nil)
     frame.findBattle:SetText(Queued() and "Leave queue" or "Find battle")
     frame.findBattle:SetPrimary(not pending)
-    PaintRevive(frame.revive)
+    Strip.PaintRevive(frame.revive)
 end
 
 function Strip.EnemyIcon(parent, size)
@@ -209,7 +209,7 @@ function Strip.ReviveButton(parent)
         return "Heal and revive your pets", "Left-click: Revive Battle Pets\nRight-click: Battle Pet Bandage ("
             .. count .. " in your bags)"
     end, "ANCHOR_BOTTOMRIGHT")
-    button:SetScript("OnShow", PaintRevive)
+    button:SetScript("OnShow", Strip.PaintRevive)
     return button
 end
 
@@ -297,6 +297,6 @@ if CreateFrame then
     Strip.events:SetScript("OnEvent", function(_, event)
         if event == "PLAYER_TARGET_CHANGED" then ObserveTarget() end
         if event ~= "SPELL_UPDATE_COOLDOWN" then return Strip.Refresh() end
-        if frame and frame:IsVisible() then PaintRevive(frame.revive) end
+        if frame and frame:IsVisible() then Strip.PaintRevive(frame.revive) end
     end)
 end

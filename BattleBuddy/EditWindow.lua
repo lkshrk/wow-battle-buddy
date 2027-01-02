@@ -48,6 +48,19 @@ local function Heading(x, y, text, note)
     detail:SetText(note)
 end
 
+local function TakeCursor(slot)
+    local kind, id = GetCursorInfo()
+    if C.PublicValue(kind) ~= "battlepet" then return false end
+    if Dialog.SetPet(slot, C.PublicValueOfType(id, "string")) then ClearCursor() end
+    return true
+end
+
+-- The game does not hand a drop on to the parent, so each button of a column takes it.
+local function OnClick(button, slot, action)
+    button:SetScript("OnReceiveDrag", function() TakeCursor(slot) end)
+    button:SetScript("OnClick", function() if not TakeCursor(slot) then action() end end)
+end
+
 local function Cell(column, slot, tier, side)
     local cell = CreateFrame("Button", nil, column.pet)
     cell:SetSize(109, 32)
@@ -57,7 +70,7 @@ local function Cell(column, slot, tier, side)
     cell.face:SetPoint("LEFT", 3, 0)
     cell.name = Theme.Text(cell, "GameFontHighlightSmall", "muted", 73)
     cell.name:SetPoint("LEFT", 34, 0)
-    cell:SetScript("OnClick", function() if cell.usable then Dialog.ChooseAbility(slot, tier, side) end end)
+    OnClick(cell, slot, function() if cell.usable then Dialog.ChooseAbility(slot, tier, side) end end)
     cell:SetScript("OnEnter", function()
         if PetJournal_ShowAbilityTooltip and cell.abilityID and cell.species then
             PetJournal_ShowAbilityTooltip(cell, cell.abilityID, cell.species, cell.petID,
@@ -81,15 +94,9 @@ local function Choice(column, slot, index)
     row.detail:SetPoint("TOPLEFT", 40, -20)
     row:SetScript("OnEnter", function() Theme.Paint(row.fill, "hover") end)
     row:SetScript("OnLeave", function() Theme.Paint(row.fill, "group") end)
-    row:SetScript("OnClick", function() Dialog.SetPet(slot, row.petID) end)
+    OnClick(row, slot, function() Dialog.SetPet(slot, row.petID) end)
     Theme.Tooltip(row, function() return row.name:GetText(), row.detail:GetText() end)
     return row
-end
-
-local function TakeCursor(slot)
-    local kind, id = GetCursorInfo()
-    if C.PublicValue(kind) ~= "battlepet" then return end
-    if Dialog.SetPet(slot, C.PublicValueOfType(id, "string")) then ClearCursor() end
 end
 
 local function Scrolls(owner, key, visible, count)
@@ -103,7 +110,7 @@ end
 local function Column(slot)
     local column = CreateFrame("Button", nil, frame)
     column:SetSize(236, 226)
-    column:SetPoint("TOPLEFT", 18 + (slot - 1) * 245, -160)
+    column:SetPoint("TOPLEFT", 18 + (slot - 1) * 245, -188)
     Theme.Fill(column, "row")
     column.face = Theme.Icon(column, 42, 2)
     column.face:SetPoint("TOPLEFT", 8, -8)
@@ -123,7 +130,7 @@ local function Column(slot)
     end
     column.find = Theme.Button(column.pet, "Find alternatives", 220)
     column.find:SetPoint("TOPLEFT", 8, -164)
-    column.find:SetScript("OnClick", function() Dialog.FindAlternatives(slot) end)
+    OnClick(column.find, slot, function() Dialog.FindAlternatives(slot) end)
 
     column.special = CreateFrame("Frame", nil, column)
     column.special:SetAllPoints()
@@ -132,16 +139,16 @@ local function Column(slot)
     column.about:SetWordWrap(true)
     column.fixed = Theme.Button(column.special, "Use a fixed pet", 220)
     column.fixed:SetPoint("TOPLEFT", 8, -164)
-    column.fixed:SetScript("OnClick", function() Dialog.SetFixed(slot) end)
+    OnClick(column.fixed, slot, function() Dialog.SetFixed(slot) end)
 
     column.marks = CreateFrame("Frame", nil, column)
     column.marks:SetAllPoints()
     column.leveling = Theme.Button(column.marks, "Leveling slot", 109)
     column.leveling:SetPoint("TOPLEFT", 8, -193)
-    column.leveling:SetScript("OnClick", function() Dialog.SetMark(slot, 0) end)
+    OnClick(column.leveling, slot, function() Dialog.SetMark(slot, 0) end)
     column.ignore = Theme.Button(column.marks, "Ignore slot", 109)
     column.ignore:SetPoint("TOPLEFT", 119, -193)
-    column.ignore:SetScript("OnClick", function() Dialog.SetMark(slot, "ignored") end)
+    OnClick(column.ignore, slot, function() Dialog.SetMark(slot, "ignored") end)
 
     column.list = CreateFrame("Frame", nil, column)
     column.list:SetAllPoints()
@@ -151,7 +158,7 @@ local function Column(slot)
     for index = 1, CHOICES do column.choices[index] = Choice(column, slot, index) end
     column.keep = Theme.Button(column.list, "Keep this pet", 220)
     column.keep:SetPoint("TOPLEFT", 8, -193)
-    column.keep:SetScript("OnClick", function() Dialog.FindAlternatives(nil) end)
+    OnClick(column.keep, slot, function() Dialog.FindAlternatives(nil) end)
     Scrolls(column.list, "offset", CHOICES, function() return #(Dialog.found or {}) end)
 
     column:SetScript("OnReceiveDrag", function() TakeCursor(slot) end)
@@ -261,7 +268,7 @@ function Window.Refresh()
     if not frame or not draft then return end
     Dialog.refreshing = true
     for edit, value in pairs({ [frame.name] = draft.name, [frame.note] = draft.notes or "", [frame.scriptEditor] = draft.script or "" }) do
-        if edit:GetText() ~= value then edit:SetText(value) end
+        if edit:GetText() ~= value then edit:SetText(value); edit:SetCursorPosition(0) end
     end
     frame.group:SetText((Teams.GetGroup(Dialog.store, draft.groupID) or {}).name or "Ungrouped Teams")
     local pve, pvp = Teams.SplitRecord(draft)
@@ -279,10 +286,9 @@ function Window.Refresh()
     Dialog.refreshing = false
 end
 
-local function Edit(key, width, x, y, letters)
+local function Edit(key, width, x, y)
     local edit = Theme.Edit(frame, width)
     edit:SetPoint("TOPLEFT", x, y)
-    edit:SetMaxLetters(letters)
     edit:SetScript("OnTextChanged", function(self, user)
         if user and not Dialog.refreshing then Dialog.SetField(key, self:GetText()) end
     end)
@@ -292,9 +298,9 @@ local function Edit(key, width, x, y, letters)
 end
 
 local function BuildTargets()
-    Heading(20, -400, "Targets")
+    Heading(20, -428, "Targets")
     frame.targets = Theme.Well(frame, 236, 130)
-    frame.targets:SetPoint("TOPLEFT", 18, -420)
+    frame.targets:SetPoint("TOPLEFT", 18, -448)
     frame.targetRows = {}
     for index = 1, TARGETS do
         local row = CreateFrame("Frame", nil, frame.targets)
@@ -340,9 +346,9 @@ local function BuildTargets()
 end
 
 local function BuildScript()
-    Heading(265, -400, "Script", "runs when you press the Autobattle key; paste a shared script here")
+    Heading(265, -428, "Script", "runs when you press the Autobattle key; paste a shared script here")
     local area = Theme.TextArea(frame, 481, 130)
-    area:SetPoint("TOPLEFT", 263, -420)
+    area:SetPoint("TOPLEFT", 263, -448)
     local edit = area.edit
     edit:SetScript("OnEscapePressed", Dialog.RequestClose)
     edit:SetScript("OnTextChanged", function(self, user)
@@ -350,7 +356,7 @@ local function BuildScript()
     end)
     frame.scriptEditor = edit
     frame.status = Theme.Text(frame, "GameFontHighlightSmall", "muted", 481)
-    frame.status:SetPoint("TOPLEFT", 265, -555)
+    frame.status:SetPoint("TOPLEFT", 265, -583)
     frame.status:SetHeight(26)
     frame.status:SetJustifyV("TOP")
     frame.status:SetWordWrap(true)
@@ -360,6 +366,14 @@ local function Question(width, height, title)
     local window = Theme.Window(nil, width, height, title, frame)
     window:SetPoint("CENTER")
     window:SetFrameStrata("FULLSCREEN_DIALOG")
+    window:SetFrameLevel(50)
+    window.veil = CreateFrame("Frame", nil, window)
+    window.veil:SetAllPoints(frame)
+    window.veil:SetFrameLevel(10)
+    window.veil:EnableMouse(true)
+    window.veil:EnableMouseWheel(true)
+    window.veil:SetScript("OnMouseWheel", function() end)
+    Theme.Fill(window.veil, { 0, 0, 0 }):SetAlpha(0.5)
     window.close:SetScript("OnClick", Dialog.KeepEditing)
     window.text = Theme.Text(window, "GameFontHighlight", nil, width - 40)
     window.text:SetPoint("TOPLEFT", 20, -40)
@@ -406,14 +420,15 @@ function Window.Confirm(kind, old)
 end
 
 local function Save(choice)
+    frame.confirm:Hide()
     local saved, reason = Dialog.Save(choice)
-    if saved or frame.confirm:IsShown() and not choice then return end
+    if saved or frame.confirm:IsShown() then return end
     Dialog.KeepEditing()
     frame.feedback:SetText(Teams.Explain(reason))
 end
 
 function Window.Build()
-    frame = Theme.Window(nil, 764, 632, "Edit team")
+    frame = Theme.Window(nil, 764, 660, "Edit team")
     Window.frame = frame
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
@@ -434,7 +449,7 @@ function Window.Build()
     frame:SetScript("OnEvent", function(self) self:SetPropagateKeyboardInput(true) end)
 
     Heading(20, -36, "Name")
-    frame.name = Edit("name", 356, 18, -52, 128)
+    frame.name = Edit("name", 356, 18, -52)
     Heading(390, -36, "Group")
     frame.group = Theme.ArrowButton(frame, "", 170, 26, function(_, root)
         for _, group in ipairs(Teams.ListGroups(Dialog.store)) do
@@ -450,13 +465,19 @@ function Window.Build()
     frame.pvp = Theme.Text(frame, "GameFontHighlightSmall", nil, 170)
     frame.pvp:SetPoint("TOPLEFT", 578, -66)
     Heading(20, -88, "Note", "shown under the team name")
-    frame.note = Edit("notes", 726, 18, -104, 1000)
-    Heading(20, -140, "Pets", "click an ability to choose it, drag a pet here to replace one")
+    local note = Theme.TextArea(frame, 726, 50)
+    note:SetPoint("TOPLEFT", 18, -104)
+    frame.note = note.edit
+    frame.note:SetScript("OnEscapePressed", Dialog.RequestClose)
+    frame.note:SetScript("OnTextChanged", function(self, user)
+        if user and not Dialog.refreshing then Dialog.SetField("notes", self:GetText()) end
+    end)
+    Heading(20, -168, "Pets", "click an ability to choose it, drag a pet here to replace one")
     frame.columns = {}
     for slot = 1, 3 do frame.columns[slot] = Column(slot) end
     BuildTargets()
     BuildScript()
-    Theme.Rule(frame, 726, -586)
+    Theme.Rule(frame, 726, -614)
     frame.feedback = Theme.Text(frame, "GameFontHighlightSmall", "hurt", 480)
     frame.feedback:SetPoint("BOTTOMLEFT", 20, 19)
     frame.cancel = Theme.Button(frame, "Cancel", 112)

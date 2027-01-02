@@ -134,3 +134,140 @@ K.Test("everything in the edit window stays inside it", function()
         K.True(part:GetTop() <= frame:GetTop() and part:GetBottom() >= frame:GetBottom(), "a part leaves the window")
     end
 end)
+
+local Loadout = BattleBuddyLoadout
+
+local function EditLoaded(change)
+    K.Open("teams")
+    K.Later(Dialog.Close)
+    local team = K.Team("Loaded", trio)
+    K.True(BattleBuddyTeamsPanel.Load(team.teamID), "the team did not load")
+    K.Pump()
+    K.True(not Loadout.HasChanges(), "the loaded team already has changes")
+    if change then change() end
+    K.True(Dialog.Open("save", { store = BattleBuddyDB, teamID = team.teamID }), "the window did not open")
+    K.Pump()
+    return Dialog.frame, team
+end
+
+local function IsLoaded(team) return select(3, Loadout.Loaded()) == team.teamID end
+
+K.Test("a new kind of slot in the loaded team reaches the journal", function()
+    local frame, team = EditLoaded()
+    frame.columns[3].leveling:Click()
+    Save()
+    K.True(IsLoaded(team), "the team is no longer loaded")
+    K.Equal(0, Loadout.Mark(3), "the mark in the journal")
+    K.True(not Loadout.HasChanges(), "the journal reports unsaved changes")
+    K.True(Dialog.Open("save", { store = BattleBuddyDB, teamID = team.teamID }), "the window did not open again")
+    Dialog.SetPet(3, K.Pet("Cat"))
+    Save()
+    K.Equal(nil, Loadout.Mark(3), "the mark after a fixed pet")
+    K.Equal(K.Pet("Cat"), K.Slot(3), "the third slot")
+    K.True(not Loadout.HasChanges(), "the journal reports unsaved changes after a fixed pet")
+end)
+
+K.Test("new pets and abilities of the loaded team go into the slots", function()
+    local frame, team = EditLoaded()
+    frame.columns[1].cells[2]:Click()
+    local ability = frame.columns[1].cells[2].abilityID
+    Dialog.SetPet(2, K.Pet("Cat"))
+    Save()
+    K.True(IsLoaded(team), "the team is no longer loaded")
+    K.Equal(ability, (select(2, C_PetJournal.GetPetLoadOutInfo(1))), "the ability in the first slot")
+    K.Equal(K.Pet("Cat"), K.Slot(2), "the second slot")
+    K.True(not Loadout.HasChanges(), "the journal reports unsaved changes")
+end)
+
+K.Test("editing pets leaves unsaved slot changes alone and unloads the team", function()
+    local _, team = EditLoaded(function() K.True(Loadout.DropPet(2, K.Pet("Cat")), "the slot did not change") end)
+    Dialog.SetPet(1, K.Pet("Clockwork Gnome"))
+    Save()
+    K.Equal(K.Pet("Clockwork Gnome"), Saved(team).pets[1], "the saved pet")
+    K.Equal(team.pets[1], K.Slot(1), "the first slot")
+    K.Equal(K.Pet("Cat"), K.Slot(2), "the second slot")
+    K.Equal(nil, (Loadout.Loaded()), "the loaded team")
+end)
+
+K.Test("editing a note keeps unsaved slot changes and the loaded team", function()
+    local frame, team = EditLoaded(function() K.True(Loadout.DropPet(2, K.Pet("Cat")), "the slot did not change") end)
+    K.Type(frame.note, "Changed")
+    Save()
+    K.True(IsLoaded(team) and Loadout.HasChanges(), "the slot changes were forgotten")
+    K.Equal(K.Pet("Cat"), K.Slot(2), "the second slot")
+end)
+
+K.Test("a question covers the window and only replaces the team it names", function()
+    local frame = Edit()
+    local alpha, beta = K.Team("Alpha", trio), K.Team("Beta", trio)
+    K.Type(frame.name, "Alpha")
+    frame.save:Click()
+    K.Sees(frame.confirm, "already called Alpha", "the question")
+    local veil = frame.confirm.veil
+    K.True(veil and veil:IsVisible() and veil:IsMouseEnabled(), "the window behind the question still takes clicks")
+    K.True(veil:GetLeft() <= frame:GetLeft() + 1 and veil:GetRight() >= frame:GetRight() - 1, "the cover is too narrow")
+    K.True(veil:GetFrameLevel() < frame.confirm:GetFrameLevel(), "the cover lies over the question")
+    Dialog.SetField("name", "Beta")
+    frame.confirm.overwrite:Click()
+    K.True(Saved(alpha) and Saved(beta), "a team was deleted")
+    K.True(frame.confirm:IsShown(), "nothing asks about the other team")
+    K.Sees(frame.confirm, "already called Beta", "the second question")
+    frame.confirm.overwrite:Click()
+    K.True(Saved(alpha) and not Saved(beta), "the named team was not replaced")
+end)
+
+K.Test("a long note with line breaks stays whole", function()
+    local long = ("word "):rep(300) .. "\nlast line"
+    local frame, team = Edit({ notes = long })
+    K.Equal(#long, #frame.note:GetText(), "the letters in the field")
+    K.True(frame.note:IsMultiLine(), "the note has no room for a second line")
+    K.Type(frame.note, long .. "!")
+    Save()
+    K.Equal(long .. "!", Saved(team).notes, "the saved note")
+end)
+
+K.Test("a pet can be dropped anywhere on a column", function()
+    local frame = Edit()
+    K.Later(ClearCursor)
+    local column = frame.columns[2]
+    local names = { "Cat", "Clockwork Gnome" }
+    for index, part in ipairs({ column.cells[1], column.find, column.leveling, column.ignore }) do
+        for turn, script in ipairs({ "OnReceiveDrag", "OnClick" }) do
+            local name = names[turn]
+            C_PetJournal.PickupPet(K.Pet(name))
+            local handler = part:GetScript(script)
+            K.True(handler, "part " .. index .. " has no " .. script)
+            handler(part, "LeftButton")
+            K.Equal(name, column.name:GetText(), "the pet after " .. script .. " on part " .. index)
+            K.Equal(nil, (GetCursorInfo()), "the cursor after the drop")
+        end
+    end
+end)
+
+K.Test("a pet from another column swaps places with its abilities", function()
+    local frame, team = Edit()
+    frame.columns[1].cells[2]:Click()
+    Dialog.SetPet(3, team.pets[1])
+    K.Equal(trio[3], frame.columns[1].name:GetText(), "the first pet")
+    K.Equal(trio[1], frame.columns[3].name:GetText(), "the third pet")
+    K.True(frame.columns[3].cells[2].picked, "the ability stayed behind")
+end)
+
+K.Test("the mouse wheel reaches every target", function()
+    local targets = {}
+    for index = 1, 5 do targets[index] = { npcID = index, name = "Enemy " .. index } end
+    local frame = Edit({ targets = targets })
+    local wheel = frame.targets:GetScript("OnMouseWheel")
+    for _ = 1, 9 do wheel(frame.targets, -1) end
+    K.Equal("Enemy 5", frame.targetRows[3].name:GetText(), "the last row")
+    frame.targetRows[3].remove:Click()
+    K.Equal(4, #Dialog.draft.targets, "the targets left")
+    K.Equal("Enemy 4", frame.targetRows[3].name:GetText(), "the last row after removing one")
+end)
+
+K.Test("a damaged shared script says so", function()
+    local frame = Edit()
+    K.Type(frame.scriptEditor, "# Pet Battle Scripts\n# Version: 1\n# (Script) : abc")
+    K.Sees(frame, "This shared script is incomplete or damaged.", "the script's state")
+    K.True(not Dialog.scriptValid, "the damaged script counts as valid")
+end)

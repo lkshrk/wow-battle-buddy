@@ -111,3 +111,47 @@ K.Test("Defaults puts all five settings back", function()
     end
     K.Equal("A", frame.key:GetText(), "the key's button")
 end)
+
+K.Test("the load prompt follows healing and the revive cooldown", function()
+    local frame = Prompt()
+    local cat, hurt, start = K.Pet("Cat"), true, 0
+    local stats = C_PetJournal.GetPetStats
+    K.Stub(C_PetJournal, "GetPetStats", function(id)
+        if id ~= cat then return stats(id) end
+        return hurt and 10 or 100, 100, 10, 10, 3
+    end)
+    A_Admin.FireEvent("PET_JOURNAL_LIST_UPDATE")
+    K.Pump()
+    K.Equal("Injured: Cat", frame.rows[1].injured:GetText(), "the first row")
+    hurt = false
+    A_Admin.FireEvent("PET_JOURNAL_PETS_HEALED")
+    K.Pump()
+    K.Equal("", frame.rows[1].injured:GetText() or "", "the first row after healing")
+    K.Stub(C_Spell, "GetSpellCooldown", function() return { startTime = start, duration = 180 } end)
+    K.Stub(frame.revive.cooldown, "SetCooldown", function(_, from) frame.revive.started = from end)
+    start = 42
+    A_Admin.FireEvent("SPELL_UPDATE_COOLDOWN")
+    K.Equal(42, frame.revive.started, "the cooldown on the button")
+end)
+
+K.Test("the mouse wheel in the load prompt reaches every team", function()
+    K.Open("teams")
+    for index = 1, 3 do K.Team("Extra " .. index, { "Cat" }, { targets = { { npcID = 11, name = "Aki the Chosen" } } }) end
+    local frame = Prompt()
+    local wheel, last = frame:GetScript("OnMouseWheel"), #Auto.prompt.teams
+    for _ = 1, 9 do wheel(frame, -1) end
+    K.Equal(Auto.prompt.teams[last].name, frame.rows[3].name:GetText(), "the last row")
+    frame.rows[3]:Click()
+    K.True(frame.rows[3].picked and Auto.prompt.index == last, "the click picked another team")
+end)
+
+K.Test("the open settings follow changes made elsewhere", function()
+    local frame = SettingsWindow()
+    SlashCmdList.BATTLEBUDDY("autoload prompt")
+    K.Equal("Ask me", frame.target:GetText(), "the target choice after the chat command")
+    local setting = Settings.GetSetting("BattleBuddy_loadHealthiestPets")
+    setting:SetValue(not setting:GetValue())
+    K.Equal(setting:GetValue(), frame.checks.loadHealthiestPets:GetChecked(), "the box after a change in Blizzard's settings")
+    BattleBuddyBattlePanel.SaveKey("G")
+    K.Equal("G", frame.key:GetText(), "the key after a change in the battle panel")
+end)

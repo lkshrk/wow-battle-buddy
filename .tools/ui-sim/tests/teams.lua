@@ -652,3 +652,45 @@ K.Test("describing a paste reads the pet collection once per dialog", function()
     K.Equal(2, reads, "collection reads after opening it again")
     dialog:Hide()
 end)
+
+K.Test("loading a team draws a pet for its random slot and Save keeps the mark", function()
+    Open()
+    K.FillSlots("Mechanical Squirrel", "Anubisath Idol", "Cat")
+    local team = K.Team("With a random slot", { "Mechanical Squirrel", "Anubisath Idol", "Cat" })
+    local pets, tags = team.pets, team.tags
+    pets[3], tags[3] = "random:0", {}
+    BattleBuddyTeams.EditTeam(BattleBuddyDB, team.teamID, { pets = pets, tags = tags })
+    K.True(BattleBuddyTeamsPanel.Load(team.teamID), "the team did not load")
+    local drawn = K.Slot(3)
+    K.True(drawn and drawn ~= K.Pet("Cat") and drawn ~= K.Slot(1) and drawn ~= K.Slot(2), "no new pet was drawn")
+    K.Equal(K.Pet("Mechanical Squirrel"), K.Slot(1), "the first slot")
+    K.Equal("random:0", BattleBuddyLoadout.KeptSlot(3), "what Save stores for the random slot")
+end)
+
+K.Test("a team of random slots only is still loaded after a reload", function()
+    Open()
+    K.FillSlots("Mechanical Squirrel", "Anubisath Idol", "Cat")
+    local team = K.Team("All random", { "Cat" })
+    BattleBuddyTeams.EditTeam(BattleBuddyDB, team.teamID, { pets = { "random:0", "random:0", "random:0" }, tags = { {}, {}, {} } })
+    K.True(BattleBuddyTeamsPanel.Load(team.teamID), "the team did not load")
+    local remembered = BattleBuddyDB.loadedTeam
+    BattleBuddyScript.SetLoadedTeam(nil, nil)
+    BattleBuddyDB.loadedTeam, BattleBuddyLoadout.restored = remembered, nil
+    A_Admin.FireEvent("PET_JOURNAL_LIST_UPDATE")
+    K.Pump()
+    K.Equal(team.teamID, (select(2, BattleBuddyScript.LoadedTeam())), "the loaded team after a reload")
+end)
+
+K.Test("a swap for a healthier copy keeps the slot's random mark", function()
+    Open()
+    K.FillSlots("Mechanical Squirrel", "Anubisath Idol", "Cat")
+    local team = K.Team("Marked", { "Mechanical Squirrel", "Anubisath Idol", "Cat" })
+    local pets, tags = team.pets, team.tags
+    pets[3], tags[3] = "random:0", {}
+    BattleBuddyTeams.EditTeam(BattleBuddyDB, team.teamID, { pets = pets, tags = tags })
+    BattleBuddyScript.SetLoadedTeam(BattleBuddyDB, team.teamID)
+    K.True(BattleBuddyLoadout.DropPet(3, K.Pet("Iron Starlette"), true), "the pet was not swapped")
+    K.Equal("random:0", BattleBuddyLoadout.KeptSlot(3), "the mark after a healthier copy")
+    K.True(BattleBuddyLoadout.DropPet(3, K.Pet("Cat")), "the pet was not dropped")
+    K.Equal(nil, BattleBuddyLoadout.KeptSlot(3), "the mark after the player's own pet")
+end)

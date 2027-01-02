@@ -16,6 +16,7 @@ Teams.lua
 Queue.lua
 TeamStrings.lua
 Alternatives.lua
+RandomPet.lua
 Script/Parser.lua
 Script/Evaluate.lua
 Script/Share.lua

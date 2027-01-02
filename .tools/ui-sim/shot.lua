@@ -246,6 +246,14 @@ end
 
 -- Scenes that need no sample teams behind them.
 local Bare = {
+    ["repeat"] = function()
+        K.OpenJournal()
+        K.FillSlots("Anubisath Idol", "Iron Starlette", "Mechanical Squirrel")
+        local team = K.Team("Squirt's team", { "Anubisath Idol", "Iron Starlette", "Mechanical Squirrel" },
+            { targets = { { npcID = 79179, name = "Squirt" } } })
+        BattleBuddyLoadout.RequestLoad(team.teamID)
+        BattleBuddyRepeat.Start({ key = 79179, name = "Squirt" }, team.teamID)
+    end,
     battle = function()
         local battle = K.Battle()
         battle.pets[1][1].health = 910
@@ -267,6 +275,7 @@ local function Windows()
         if child.TitleText and child.accept then Take(child) end
     end
     Take(BattleBuddyAutoLoad.frame)
+    Take(BattleBuddyRepeat.frame)
     Take(BattleBuddySettingsWindow.frame)
     Take(BattleBuddyXPBuffs.list)
     Take(BattleBuddyBattlePanel.preview)

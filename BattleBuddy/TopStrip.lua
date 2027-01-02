@@ -107,14 +107,15 @@ local function Queued()
     return state == "queued" or state == "proposal" or state == "suspended"
 end
 
-local function HealingItem()
+function Strip.HealingItem()
     for _, id in ipairs(HEALING) do
         local count = Public(Read(C_Item and C_Item.GetItemCount, id), "number") or 0
         if count > 0 then return id, count end
     end
 end
 
-local function SecondsLeft()
+--- Until Revive Battle Pets is ready.
+function Strip.ReviveSeconds()
     local cooldown = Read(C_Spell and C_Spell.GetSpellCooldown, REVIVE)
     local start, duration = Public(Field(cooldown, "startTime"), "number"), Public(Field(cooldown, "duration"), "number")
     -- Every spell reports the short global cooldown too.
@@ -123,7 +124,7 @@ local function SecondsLeft()
 end
 
 function Strip.PaintRevive(button)
-    local left = SecondsLeft()
+    local left = Strip.ReviveSeconds()
     button:SetText(left > 0 and ("%d:%02d"):format(math.floor(left / 60), left % 60) or "Revive")
     button.icon:SetDesaturated(left > 0)
     if left > 0 and not button.ticking and C_Timer then
@@ -134,7 +135,7 @@ function Strip.PaintRevive(button)
         end)
     end
     if InCombat() then return end
-    local id, count = HealingItem()
+    local id, count = Strip.HealingItem()
     button:SetWidth(id and 74 or 112)
     button:SetAttribute("*item2", id and "item:" .. id or nil)
     button.item:SetAttribute("*item1", id and "item:" .. id or nil)
@@ -168,7 +169,9 @@ function Strip.Refresh()
     frame.more.others = #teams - 1
     frame.load.teamID = team and team.teamID
     frame.load:SetShown(pending)
-    frame.loaded:SetShown(loaded ~= nil)
+    frame.again.teamID = team and team.teamID
+    frame.again:SetShown(loaded ~= nil)
+    frame.again:SetText(BattleBuddyRepeat.IsActive() and "Stop" or "Repeat")
     frame.more:SetShown(target ~= nil)
     frame.findBattle:SetText(Queued() and "Leave queue" or "Find battle")
     frame.pending = pending
@@ -202,7 +205,7 @@ function Strip.ReviveButton(parent)
     button:SetAttribute("*spell1", REVIVE)
     button:SetAttribute("*type2", "item")
     Theme.Tooltip(button, function()
-        local left, items = SecondsLeft(), HealingItemsText()
+        local left, items = Strip.ReviveSeconds(), HealingItemsText()
         return "Heal and revive your pets", "Revive Battle Pets, " .. (left > 0 and "ready in " .. button:GetText() or "ready")
             .. (items ~= "" and "\n\nRight-click uses an item:\n" .. items or "")
     end, "ANCHOR_BOTTOMRIGHT")
@@ -256,16 +259,16 @@ function Strip.Mount(parent)
     frame.load:SetPoint("TOPLEFT", 502, -5)
     frame.load:SetPrimary(true)
     frame.load:SetScript("OnClick", function(self) Loadout.RequestLoad(self.teamID) end)
-    frame.loaded = CreateFrame("Frame", nil, frame)
-    frame.loaded:SetSize(56, 28)
-    frame.loaded:SetPoint("TOPLEFT", 502, -4)
-    local check = frame.loaded:CreateTexture(nil, "ARTWORK")
-    check:SetSize(14, 14)
-    check:SetPoint("LEFT", 0, 0)
-    check:SetAtlas("common-icon-checkmark")
-    local text = Theme.Text(frame.loaded, "GameFontHighlightSmall", "good")
-    text:SetPoint("LEFT", check, "RIGHT", 3, 0)
-    text:SetText("Loaded")
+    frame.again = Theme.Button(frame, "Repeat", 84)
+    frame.again:SetPoint("TOPLEFT", 502, -5)
+    frame.again:SetScript("OnClick", function(self)
+        if BattleBuddyRepeat.IsActive() then BattleBuddyRepeat.Stop() else BattleBuddyRepeat.Start(target, self.teamID) end
+    end)
+    Theme.Tooltip(frame.again, function()
+        if BattleBuddyRepeat.IsActive() then return "Stop repeating" end
+        return "Fight this enemy again and again", "Your Autobattle key then does every step: heal, use XP buffs, talk to the enemy, "
+            .. "start the battle and run the script. One press, one step.\n\nStand beside the enemy."
+    end, "ANCHOR_BOTTOMRIGHT")
     frame.more = Theme.SignButton(frame, "common-dropdown-icon-next", 12, 24, 26, true, TeamsMenu)
     frame.more:SetPoint("TOPLEFT", 590, -5)
     Theme.Tooltip(frame.more, function()

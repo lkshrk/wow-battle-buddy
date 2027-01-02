@@ -53,5 +53,6 @@ Dev.lua
 LoadPrompt.lua
 AutoLoad.lua
 BattlePanel.lua
+Repeat.lua
 SettingsWindow.lua
 BattleBuddy.lua

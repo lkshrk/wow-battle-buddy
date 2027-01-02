@@ -38,7 +38,7 @@ local function Growing()
     return false
 end
 
-function XP.State()
+function XP.State(skip)
     local state = { buffs = {}, passive = {}, values = {}, total = 0, growing = Growing() }
     local function Count(value)
         state.values[#state.values + 1] = value
@@ -60,7 +60,7 @@ function XP.State()
             end
         end
         state.buffs[#state.buffs + 1] = entry
-        if entry.ticked and not entry.aura and entry.stock > 0 and not state.next then state.next = entry end
+        if entry.ticked and not entry.aura and entry.stock > 0 and not state.next and not (skip and skip[entry.source.spell]) then state.next = entry end
     end
     for _, source in ipairs(PASSIVE) do
         local aura = Aura(source.spell)
@@ -101,6 +101,21 @@ local function Held(state)
     local used = waiting.source.item and Stock(waiting.source) < waiting.stock
     if GetTime() - waiting.since >= (used and LATE or WAIT) then waiting = nil return end
     return waiting.spell
+end
+
+--- The ticked buff to use next, without the skipped spells, and whether the last one is still on its way.
+function XP.Next(skip)
+    local state = XP.State(skip)
+    local held = Held(state)
+    return state.next, state.next ~= nil and held == state.next.source.spell
+end
+
+--- Call after a click has used the buff.
+function XP.Used(entry)
+    waiting = { source = entry.source, spell = entry.source.spell, stock = entry.stock, since = GetTime() }
+    BattleBuddyTopStrip.PaintXP()
+    C_Timer.After(WAIT + 0.1, BattleBuddyTopStrip.PaintXP)
+    C_Timer.After(LATE + 0.1, BattleBuddyTopStrip.PaintXP)
 end
 
 --- Returns whether a missing buff wants to stand out.
@@ -249,10 +264,7 @@ function XP.Mount(parent)
         if mouse == "RightButton" then return XP.Toggle() end
         local source = mouse == "LeftButton" and self.use
         if not source then return end
-        waiting = { source = source, spell = source.spell, stock = self.stock, since = GetTime() }
-        BattleBuddyTopStrip.PaintXP()
-        C_Timer.After(WAIT + 0.1, BattleBuddyTopStrip.PaintXP)
-        C_Timer.After(LATE + 0.1, BattleBuddyTopStrip.PaintXP)
+        XP.Used({ source = source, stock = self.stock })
     end)
     button:HookScript("OnHide", function() if XP.list then XP.list:Hide() end end)
     Theme.Tooltip(button, Help, "ANCHOR_BOTTOMRIGHT")

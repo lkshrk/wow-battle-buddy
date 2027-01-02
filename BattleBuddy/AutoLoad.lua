@@ -92,6 +92,8 @@ local function ShowPrompt(target, teams, preview)
         frame:SetSize(340, 158)
         frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
         frame:SetFrameStrata("DIALOG")
+        frame:SetScript("OnHide", function() A.prompt = nil end)
+        if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = "BattleBuddyAutoLoadPrompt" end
         frame:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
             edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 16 })
         frame:SetBackdropColor(0.04, 0.04, 0.04, 1)

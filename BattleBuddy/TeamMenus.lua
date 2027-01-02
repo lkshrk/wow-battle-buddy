@@ -39,7 +39,8 @@ end
 local function Present(model, callbacks)
     if callbacks.dialog then callbacks.dialog(model); return model end
     if not dialogFrame then
-        local frame = CreateFrame("Frame", nil, UIParent, "BasicFrameTemplateWithInset")
+        local frame = CreateFrame("Frame", "BattleBuddyTeamText", UIParent, "BasicFrameTemplateWithInset")
+        if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = "BattleBuddyTeamText" end
         frame:SetSize(460, 350)
         frame:SetPoint("CENTER")
         frame:SetFrameStrata("DIALOG")
@@ -94,7 +95,7 @@ local function Present(model, callbacks)
             frame.error:SetText("")
             if not ok then
                 local feedback = current.import and frame.error or frame.message
-                feedback:SetText(reason or "Unable to complete this action")
+                feedback:SetText(reason and T.Explain(reason) or "Unable to complete this action")
             elseif current.done then frame:Hide()
             else
                 frame.message:SetText(current.message or "")
@@ -143,6 +144,8 @@ local function Present(model, callbacks)
     frame.deleteTeams:SetShown(model.deleteTeams ~= nil)
     frame.deleteTeams:SetChecked(model.deleteTeams == true)
     frame.edit:SetShown(model.deleteTeams == nil)
+    frame.edit:SetMultiLine(not model.line)
+    frame.edit:SetScript("OnEnterPressed", model.line and function() frame.accept:Click() end or nil)
     frame.TitleText:SetText(model.title)
     frame.message:SetText(model.message or "")
     frame.error:SetText("")
@@ -171,6 +174,7 @@ local function Dialog(callbacks, title, text, operation, message, acceptLabel, d
         self.done = not not result
         return result, reason
     end
+    model.line = text ~= nil and title ~= "Set Notes"
     return Present(model, callbacks)
 end
 

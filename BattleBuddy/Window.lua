@@ -412,7 +412,7 @@ local function CreateWindow()
             else
                 button:SetEnabled(false)
                 button:SetMotionScriptsWhileDisabled(true)
-                Tooltip(button, "Available in a later BattleBuddy slice")
+                Tooltip(button, action[2] .. ": Not available yet")
             end
         end
     end

@@ -163,7 +163,9 @@ function List.ApplyFilters(retainScrollPosition)
     local ranges = {}
     for key, edit in pairs(frame.ranges) do ranges[key] = edit:GetText() end
     List.query = BattleBuddyPetQuery.Parse(frame.search:GetText(), ranges)
-    List.results = BattleBuddyPetQuery.Filter(collection, List.query, List.filters, Restricted)
+    -- A value typed halfway is left out, everything else still filters.
+    local usable = { valid = true, terms = List.query.terms, constraints = List.query.constraints }
+    List.results = BattleBuddyPetQuery.Filter(collection, usable, List.filters, Restricted)
     for key, edit in pairs(frame.ranges) do
         local invalid = List.query.errors[key] ~= nil
         edit:SetTextColor(1, invalid and 0.2 or 1, invalid and 0.2 or 1)

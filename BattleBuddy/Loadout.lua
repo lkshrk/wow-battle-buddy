@@ -288,6 +288,7 @@ end
 function Loadout.Refresh()
     if BattleBuddyStage then BattleBuddyStage.Refresh() end
     if BattleBuddyTopStrip then BattleBuddyTopStrip.Refresh() end
+    if BattleBuddyQueuePanel then BattleBuddyQueuePanel.RefreshSoon() end
 end
 
 --- Loads the team of the last session again if its pets are still in the slots. Changes no slot.

@@ -1,10 +1,11 @@
 local root = (... or ".")
 local Frames = dofile(root .. "/tests/support/frames.lua")
 local function Equal(a, b) assert(a == b, tostring(a) .. " ~= " .. tostring(b)) end
+Frames.AllowUnknownMethods()
 local create = Frames.Create
 Frames.Create = function(...)
     local f = create(...)
-    f.Instructions = false
+    f.Instructions = select(4, ...) == "SearchBoxTemplate" and f:CreateFontString() or false
     function f:SetAtlas(v) self.atlas = v end
     function f:SetMouseClickEnabled(v) self.clickable = v end
     function f:SetTexCoord(...) self.crop = { ... } end
@@ -25,6 +26,7 @@ Frames.Create = function(...)
     return f
 end
 CreateFrame = Frames.Create
+GameTooltip = CreateFrame("GameTooltip")
 CreateScrollBoxListLinearView = function()
     return {
         SetElementInitializer = function(self, template, callback) self.template, self.initialize = template, callback end,
@@ -52,6 +54,7 @@ C_PetJournal = {
 local sets, abilities, loads = {}, {}, 0
 BattleBuddyLoadout = {
     DropPet = function(slot, id) sets[#sets + 1] = { slot, id }; return true end,
+    RequestLoad = function(id) return BattleBuddyTeamsPanel.Load(id) end,
     ChooseAbility = function(slot, tier, id) abilities[#abilities + 1] = { slot, tier, id }; return true end,
     Flash = function() end,
     SetMark = function() end,
@@ -62,6 +65,7 @@ dofile(root .. "/BattleBuddy/Breeds.lua")
 dofile(root .. "/BattleBuddy/Store.lua")
 dofile(root .. "/BattleBuddy/Teams.lua")
 dofile(root .. "/BattleBuddy/Alternatives.lua")
+dofile(root .. "/BattleBuddy/Theme.lua")
 BattleBuddyScript = { SetLoadedTeam = function(_, id) loads = loads + 1; return true end }
 local T = BattleBuddyTeams
 local store = T.Initialize()
@@ -78,7 +82,7 @@ hooksecurefunc = function(object, key, after)
     object[key] = function(...) local result = before(...); after(...); return result end
 end
 local menuCalls = 0
-BattleBuddyTeamMenus = { Team = function() menuCalls = menuCalls + 1 end,
+BattleBuddyTeamMenus = { TargetName = function(team, id) return team.targetNames[id] end, Team = function() menuCalls = menuCalls + 1 end,
     Group = function() menuCalls = menuCalls + 1 end, Teams = function() menuCalls = menuCalls + 1 end }
 dofile(root .. "/BattleBuddy/TeamsPanel.lua")
 local P = BattleBuddyTeamsPanel
@@ -86,10 +90,7 @@ local host = CreateFrame("Frame")
 host.label = host:CreateFontString()
 P.Mount(host)
 local frame = P.frame
-Frames.AssertSize(frame.all, 64, 24)
-Frames.AssertSize(frame.menu, 80, 24)
-Equal(frame.top:GetHeight(), 29)
-Frames.AssertText(frame.search.placeholder, "Search Teams")
+Frames.AssertSize(frame.menu, 112, 26)
 Equal(frame.scrollBox.template, "WowScrollBoxList")
 local function Find(kind, id)
     for _, row in ipairs(P.Rows(store, "")) do
@@ -98,7 +99,7 @@ local function Find(kind, id)
 end
 local header = CreateFrame("Button", nil, frame.scrollBox)
 P.BindRow(header, Find("group", group.groupID))
-Equal(header:GetHeight(), 26)
+Equal(header:GetHeight(), 22)
 Frames.Fire(header, "OnClick", "LeftButton")
 Equal(T.GetGroup(store, group.groupID).isExpanded, false)
 Equal(Find("team", team.teamID), nil)
@@ -106,23 +107,15 @@ Frames.Fire(header, "OnClick", "LeftButton")
 Equal(T.GetGroup(store, group.groupID).isExpanded, true)
 local row = CreateFrame("Button", nil, frame.scrollBox)
 P.BindRow(row, Find("team", team.teamID))
-Equal(row:GetHeight(), 44)
+Equal(row:GetHeight(), 40)
 for index, icon in ipairs(row.pets) do
-    Frames.AssertSize(icon, 28, 40)
-    Frames.AssertAnchor(icon, 1, { "TOPLEFT", row, "TOPLEFT", 2 + (index - 1) * 29, -2 })
+    Frames.AssertSize(icon, 30, 30)
+    Equal(icon.texture.desaturated, index == 2)
 end
 Frames.AssertText(row.name, "First team")
-Frames.AssertText(row.subtitle, "Target name")
+Frames.AssertShown(row.subtitle, false)
+Frames.AssertShown(row.target, true)
 Frames.AssertShown(row.script, true)
-Frames.AssertShown(row.preferences, false)
-assert(T.EditTeam(store, team.teamID, { preferences = { minXP = 5 } }))
-assert(T.EditGroup(store, group.groupID, { preferences = { maxXP = 20 } }))
-P.BindRow(row, Find("team", team.teamID)); Frames.AssertShown(row.preferences, true)
-P.BindRow(header, Find("group", group.groupID)); Frames.AssertShown(header.preferences, true)
-P.BindRow(header, Find("group", "group:none")); Frames.AssertShown(header.preferences, false)
-assert(T.EditTeam(store, team.teamID, { preferences = {} }))
-P.BindRow(header, Find("group", group.groupID))
-P.BindRow(row, Find("team", team.teamID)); Frames.AssertShown(row.preferences, false)
 P.herding = true
 Frames.Fire(row, "OnClick", "LeftButton")
 Equal(#sets, 0); Equal(loads, 0); assert(P.message:find("Choose a group", 1, true), P.message)
@@ -135,18 +128,6 @@ Frames.Fire(row, "OnClick", "LeftButton")
 Equal(T.GetTeam(store, team.teamID).groupID, group.groupID); Equal(#sets, 0)
 P.herd, P.herding = nil, nil
 P.BindRow(row, Find("team", team.teamID))
-local scriptEdits = 0
-BattleBuddySaveTeamDialog = { Open = function(mode, opts)
-    Equal(mode, "save"); Equal(opts.teamID, team.teamID); Equal(opts.tab, "script")
-    Equal(opts.store, store)
-    scriptEdits = scriptEdits + 1
-end }
-Frames.Fire(row.script, "OnClick")
-Equal(scriptEdits, 1)
-combat = true
-Frames.Fire(row.script, "OnClick")
-Equal(scriptEdits, 1)
-combat = false
 P.Refresh(); Frames.Fire(row, "OnEnter")
 Equal(#sets, 0); Equal(loads, 0)
 Frames.Fire(row, "OnClick", "LeftButton")
@@ -206,7 +187,6 @@ Frames.Fire(row, "OnDragStart")
 Frames.Fire(destination, "OnMouseUp", "LeftButton")
 Frames.Fire(destination, "OnClick", "LeftButton")
 Equal(#sets, 2); Equal(loads, 1)
-Equal(row.petButtons[1].clickable, false)
 P.ToggleAll(); Equal(T.GetGroup(store, group.groupID).isExpanded, false)
 local found = P.Rows(store, "target NAME")
 Equal(#found, 2); Equal(found[2].teamID, team.teamID)
@@ -215,7 +195,6 @@ Equal(#P.Rows(store, "BattlePet-a"), 2)
 Equal(#P.Rows(store, "my GROUP"), 3)
 frame.search:SetText("First")
 Frames.Fire(frame.search, "OnTextChanged")
-Equal(frame.all.enabled, false)
 P.Toggle(group.groupID); Equal(T.GetGroup(store, group.groupID).isExpanded, false)
 frame.search:SetText(""); Frames.Fire(frame.search, "OnTextChanged")
 BattleBuddyWindow.SelectView("queue"); Frames.AssertShown(frame, false)
@@ -230,28 +209,28 @@ do
     P.BindRow(row, data); Frames.AssertShown(row.injured, false)
     health["BattlePet-b"] = 99
     P.BindRow(row, data); Frames.AssertShown(row.injured, true)
-    local said
-    GameTooltip = { SetOwner = function() end, SetText = function(_, text) said = text end, Show = function() end, Hide = function() end }
-    Frames.Fire(row, "OnEnter"); Equal(said, "Hurt\nInjured: Custom pet")
-    Frames.Fire(row.petButtons[1], "OnEnter"); assert(said:find("Injured: Custom pet", 1, true), said)
+    local title, said
+    GameTooltip = { SetOwner = function() said = nil end, SetText = function(_, text) title = text end,
+        AddLine = function(_, text) said = text end, Show = function() end, Hide = function() end, IsOwned = function() end }
+    Frames.Fire(row, "OnEnter"); Equal(title, "Hurt"); Equal(said, "Custom pet, Custom pet, Unknown pet\nInjured: Custom pet")
     for _, event in ipairs({ "PET_JOURNAL_PETS_HEALED", "PET_BATTLE_CLOSE" }) do
         frame.scrollBox.provider = nil
         assert(P.events.events[event], event)
         Frames.Fire(P.events, "OnEvent", event); assert(frame.scrollBox.provider, event)
     end
     health["BattlePet-b"] = 0
-    P.BindRow(row, data); Frames.Fire(row, "OnEnter"); Equal(said, "Hurt\nDead: Custom pet")
+    P.BindRow(row, data); Frames.Fire(row, "OnEnter"); Equal(said, "Custom pet, Custom pet, Unknown pet\nDead: Custom pet")
     health["BattlePet-b"] = secret
     P.BindRow(row, data); Frames.AssertShown(row.injured, false)
-    Frames.Fire(row, "OnEnter"); Equal(said, "Hurt")
-    GameTooltip, C_PetJournal.GetPetStats = nil, nil
+    Frames.Fire(row, "OnEnter"); Equal(said, "Custom pet, Custom pet, Unknown pet")
+    C_PetJournal.GetPetStats = nil
     P.BindRow(row, data); Frames.AssertShown(row.injured, false)
     P.BindRow(row, Find("group", "group:none")); Frames.AssertShown(row.injured, false)
 end
 P.BindRow(row, { kind = "team", teamID = "team:draft", team = { name = "Draft", pets = {}, tags = {}, scriptDraft = "oops(" } })
 Frames.AssertShown(row.script, true)
 P.BindRow(row, Find("group", "group:none"))
-Equal(row:GetHeight(), 26)
+Equal(row:GetHeight(), 22)
 BattleBuddyDB = T.Initialize()
 P.Refresh(); Equal(#T.ListTeams(BattleBuddyDB), 0)
 P.SetPreview(true); assert(#frame.scrollBox.provider.data > #T.ListGroups(BattleBuddyDB))

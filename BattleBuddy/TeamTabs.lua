@@ -1,7 +1,6 @@
--- luacheck: globals BattleBuddyTeams BattleBuddyTeamsPanel BattleBuddyWindow CreateFrame GameTooltip
 BattleBuddyTeamTabs = { Limit = 16, buttons = {} }
 
-local Tabs, T = BattleBuddyTeamTabs, BattleBuddyTeams
+local Tabs, T, Theme = BattleBuddyTeamTabs, BattleBuddyTeams, BattleBuddyTheme
 
 local function Build()
     Tabs.frame = CreateFrame("Frame", nil, BattleBuddyTeamsPanel.frame)
@@ -10,16 +9,11 @@ end
 
 local function BuildTab(index)
     local tab = CreateFrame("Button", nil, Tabs.frame)
-    tab:SetSize(36, 44)
+    tab:SetSize(36, 40)
     tab:SetPoint("TOPLEFT", Tabs.frame, "TOPLEFT", 0, -(index - 1) * 44)
-    local back = tab:CreateTexture(nil, "BACKGROUND")
-    back:SetSize(64, 64)
-    back:SetPoint("TOPLEFT", tab, "TOPLEFT", -1, 6)
-    back:SetTexture("Interface\\SpellBook\\SpellBook-SkillLineTab")
-    tab.icon = tab:CreateTexture(nil, "ARTWORK")
-    tab.icon:SetSize(30, 30)
-    tab.icon:SetPoint("TOPLEFT", tab, "TOPLEFT", 2, -5)
-    tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+    tab.fill = Theme.Fill(tab, "window")
+    tab.icon = Theme.Icon(tab, 28, 1)
+    tab.icon:SetPoint("CENTER")
     tab:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     tab:SetScript("OnClick", function(self, button)
         if button == "RightButton" then BattleBuddyTeamsPanel.GroupMenu(self, self.data.groupID)
@@ -27,16 +21,14 @@ local function BuildTab(index)
         else BattleBuddyTeamsPanel.ShowGroup(self.data.groupID) end
     end)
     tab:SetScript("OnEnter", function(self)
+        Theme.Paint(tab.fill, "hover")
         if BattleBuddyTeamsPanel.DraggedTeam() then BattleBuddyTeamsPanel.DragOver(self) end
-        if not GameTooltip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(self.data.group.name .. " (" .. #self.data.group.teams .. ")")
-        GameTooltip:Show()
     end)
     tab:SetScript("OnLeave", function(self)
+        Theme.Paint(tab.fill, "window")
         BattleBuddyTeamsPanel.DragOut(self)
-        if GameTooltip then GameTooltip:Hide() end
     end)
+    Theme.Tooltip(tab, function() return tab.data.group.name .. " (" .. #tab.data.group.teams .. ")" end)
     Tabs.buttons[index] = tab
     return tab
 end
@@ -55,7 +47,7 @@ function Tabs.Refresh(store)
             count = count + 1
             local tab = Tabs.buttons[count] or BuildTab(count)
             tab.data = { kind = "group", groupID = group.groupID, group = group }
-            tab.icon:SetTexture(group.icon or "Interface\\Icons\\INV_Pet_BattlePetTraining")
+            tab.icon.texture:SetTexture(group.icon or "Interface\\Icons\\INV_Pet_BattlePetTraining")
             tab:Show()
         end
     end

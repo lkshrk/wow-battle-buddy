@@ -2,10 +2,10 @@ BattleBuddyPetCard = {}
 
 local Card = BattleBuddyPetCard
 local Theme, Query, C = BattleBuddyTheme, BattleBuddyPetQuery, BattleBuddyCompatibility
-local OPEN_DELAY, CLOSE_DELAY, WIDTH, INNER = 0.3, 0.05, 300, 276
+local OPEN_DELAY, CLOSE_DELAY, WIDTH, WIDE = 0.3, 0.05, 300, 470
 local STATS = { "health", "power", "speed" }
 local hovering = 0
-local shownFor
+local shownFor, shownPet
 
 local function Call(api, name, ...)
     local method = C.ReadField(api, name)
@@ -19,14 +19,33 @@ local function Call(api, name, ...)
     return Public(pcall(method, ...))
 end
 
+local abilityInfo
+local function Explain(pet, ability)
+    local text = ability.text
+    if type(text) ~= "string" then return "" end
+    if not SharedPetAbilityTooltip_ParseText or not SharedPetBattleAbilityTooltip_GetInfoTable then return text end
+    abilityInfo = abilityInfo or SharedPetBattleAbilityTooltip_GetInfoTable()
+    local function Own(value) return function(_, target) return (target == "self" or target == "default") and value or 0 end end
+    abilityInfo.GetAbilityID = function() return ability.id end
+    abilityInfo.IsInBattle = function() return false end
+    abilityInfo.GetHealth, abilityInfo.GetMaxHealth = Own(pet.currentHealth), Own(pet.health)
+    abilityInfo.GetAttackStat, abilityInfo.GetSpeedStat = Own(pet.power), Own(pet.speed)
+    abilityInfo.GetPetType = function(_, target) return (target == "self" or target == "default") and pet.petType or nil end
+    local ok, parsed = pcall(SharedPetAbilityTooltip_ParseText, abilityInfo, text)
+    parsed = (ok and parsed or text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("\r", "")
+    -- Only a chance to miss is worth the room.
+    parsed = parsed:gsub("^%s*100%%[^\n]*\n", ""):gsub("^%s+", "")
+    return (parsed:gsub("([%w%%])%s*\n+%s*", "%1. "):gsub("%s*\n+%s*", " "))
+end
+
 local function Abilities(speciesID)
     local list = {}
     local source = Call(C_PetJournal, "GetPetAbilityListTable", speciesID)
     for index = 1, type(source) == "table" and math.min(#source, 6) or 0 do
         local entry = C.ReadField(source, index)
         local id = C.PublicValueOfType(C.ReadField(entry, "abilityID"), "number")
-        local _, name, icon, _, _, _, family, noHints = Call(C_PetBattles, "GetAbilityInfoByID", id)
-        list[index] = { level = C.PublicValueOfType(C.ReadField(entry, "level"), "number"), name = name, icon = icon,
+        local _, name, icon, _, text, _, family, noHints = Call(C_PetBattles, "GetAbilityInfoByID", id)
+        list[index] = { id = id, text = text, level = C.PublicValueOfType(C.ReadField(entry, "level"), "number"), name = name, icon = icon,
             against = not noHints and Query.StrongAgainst(family) or nil }
     end
     return list
@@ -63,15 +82,21 @@ end
 
 local function AbilityCell(frame, index)
     local cell = CreateFrame("Frame", nil, frame)
-    cell:SetSize(137, 22)
     -- The list holds the first ability of each tier, then the second.
-    cell:SetPoint("TOPLEFT", index > 3 and 151 or 12, -145 - ((index - 1) % 3) * 24)
+    cell.column, cell.line = index > 3 and 1 or 0, (index - 1) % 3
     cell.fill = Theme.Fill(cell, "row")
     cell.icon = Picture(cell, 18, 2, -2)
     cell.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     cell.name = Small(cell, "text", 25, -6, 74)
-    cell.hint = Small(cell, "muted", 99, -6, 34, "RIGHT")
-    cell.strong = Picture(cell, 14, 119, -4)
+    cell.hint = Theme.Text(cell, "GameFontHighlightSmall", "muted", nil, "RIGHT")
+    cell.strong = cell:CreateTexture(nil, "ARTWORK")
+    cell.strong:SetSize(14, 14)
+    cell.strong:SetPoint("TOPRIGHT", -4, -4)
+    cell.text = Small(cell, "muted", 6, -23)
+    cell.text:SetJustifyV("TOP")
+    cell.text:SetWordWrap(true)
+    cell.text:SetMaxLines(4)
+    cell.text:SetHeight(48)
     return cell
 end
 
@@ -95,23 +120,30 @@ local function Create()
         frame.stats[stat] = line
     end
     frame.breed = Small(frame, "text", 12, -74, 186)
-    frame.trade = Small(frame, nil, 198, -74, 90, "RIGHT")
-    frame.source = Small(frame, "text", 12, -89, INNER)
+    frame.trade = Theme.Text(frame, "GameFontHighlightSmall", nil, 90, "RIGHT")
+    frame.trade:SetPoint("TOPRIGHT", -12, -74)
+    frame.source = Small(frame, "text", 12, -89, WIDTH - 24)
     frame.source:SetHeight(24)
     frame.source:SetJustifyV("TOP")
     frame.source:SetWordWrap(true)
     frame.source:SetMaxLines(2)
-    Theme.Rule(frame, INNER, -116)
+    frame.rules = { Theme.Rule(frame, WIDTH - 24, -116), Theme.Rule(frame, WIDTH - 24, -140) }
     frame.weak, frame.tough = Versus(frame, 12, "Weak to"), Versus(frame, 151, "Resists")
-    Theme.Rule(frame, INNER, -140)
     frame.abilities = {}
     for index = 1, 6 do frame.abilities[index] = AbilityCell(frame, index) end
     frame.lines = {}
-    for index = 1, 3 do frame.lines[index] = Small(frame, "muted", 12, -221 - (index - 1) * 14, INNER) end
+    for index = 1, 4 do frame.lines[index] = Small(frame, index == 4 and "dim" or "muted", 12, 0, WIDTH - 24) end
     return frame
 end
 
-local function PaintAbility(cell, pet, ability, wanted)
+local function PaintAbility(cell, pet, ability, wanted, wide)
+    local width, height = wide and 221 or 137, wide and 73 or 22
+    cell:SetSize(width, height)
+    cell:ClearAllPoints()
+    cell:SetPoint("TOPLEFT", 12 + cell.column * (width + (wide and 4 or 2)), -145 - cell.line * (height + 2))
+    cell.name:SetWidth(width - 63)
+    cell.text:SetWidth(width - 12)
+    cell.text:SetText(wide and ability and Explain(pet, ability) or "")
     cell:SetShown(ability ~= nil)
     cell.against, cell.matches = ability and ability.against, false
     if not ability then return end
@@ -122,7 +154,8 @@ local function PaintAbility(cell, pet, ability, wanted)
     cell.icon:SetDesaturated(locked == true)
     cell.name:SetText(ability.name or "Unknown ability")
     Theme.Paint(cell.name, locked and "dim" or cell.matches and "accent" or "text")
-    cell.hint:SetWidth(locked and 34 or 18)
+    cell.hint:ClearAllPoints()
+    cell.hint:SetPoint("TOPRIGHT", locked and -4 or -20, -6)
     cell.hint:SetText(locked and "Lv " .. ability.level or ability.against and "vs" or "")
     cell.strong:SetTexture(Theme.FamilyIcon(ability.against))
     cell.strong:SetShown(not locked and ability.against ~= nil)
@@ -168,6 +201,10 @@ local function Origin(pet)
 end
 
 local function Paint(frame, pet)
+    local wide = IsShiftKeyDown() == true
+    frame:SetWidth(wide and WIDE or WIDTH)
+    frame.source:SetWidth((wide and WIDE or WIDTH) - 24)
+    for _, rule in ipairs(frame.rules) do rule:SetWidth((wide and WIDE or WIDTH) - 24) end
     local quality = pet.owned == true and Theme.qualities[pet.quality]
     local color = quality and quality[2] or "dim"
     local family = Theme.families[pet.petType] or "Unknown family"
@@ -191,23 +228,30 @@ local function Paint(frame, pet)
     frame.weak:SetFamily(Query.TakesMoreFrom(pet.petType))
     frame.tough:SetFamily(Query.TakesLessFrom(pet.petType))
     local abilities, wanted = Abilities(pet.speciesID), BattleBuddyPetList.filters.strong
-    for index, cell in ipairs(frame.abilities) do PaintAbility(cell, pet, abilities[index], wanted) end
+    for index, cell in ipairs(frame.abilities) do PaintAbility(cell, pet, abilities[index], wanted, wide) end
     local source, tradeable = Origin(pet)
     frame.source:SetText(source)
     frame.trade:SetText(tradeable == true and "Tradeable" or tradeable == false and "Not tradeable" or "")
     Theme.Paint(frame.trade, tradeable == true and "good" or "bad")
     local texts = {}
     for _, describe in ipairs({ Teams, Copies, Breeds }) do texts[#texts + 1] = describe(pet) end
-    for index, line in ipairs(frame.lines) do line:SetText(texts[index] or "") end
-    frame:SetHeight(226 + #texts * 14)
+    local top = wide and 373 or 220
+    for index, line in ipairs(frame.lines) do
+        line:SetText(texts[index] or "")
+        line:SetWidth((wide and WIDE or WIDTH) - 24)
+        line:ClearAllPoints()
+        line:SetPoint("TOPLEFT", 12, -top - (index - 1) * 12)
+        if index == #texts + 1 and not wide then line:SetText("Hold Shift to see what the abilities do") end
+    end
+    frame:SetHeight(top + (#texts + (wide and 0 or 1)) * 12 + 6)
 end
 
---- Beside the hovered row, but never beyond the shelf it lies on.
+--- Beside the hovered row, but never below the shelf it lies on.
 local function Place(frame, owner)
     local left = owner.cardSide == "left"
     local shelf = left and BattleBuddyWindow.frame.pets or BattleBuddyWindow.frame.shelf
     local top, bottom, own = shelf:GetTop(), shelf:GetBottom(), owner:GetTop()
-    local down = top and bottom and own and math.max(0, math.min(top - own, top - bottom - frame:GetHeight())) or 0
+    local down = top and bottom and own and math.min(math.max(0, top - own), top - bottom - frame:GetHeight()) or 0
     local corner = left and "TOPRIGHT" or "TOPLEFT"
     frame:ClearAllPoints()
     frame:SetPoint(corner, shelf, corner, 0, -down)
@@ -224,7 +268,7 @@ end
 local function Show(owner, pet)
     if not BattleBuddyWindow.frame or InCombatLockdown() or CursorBusy() or MenuOpen() then return Card.Hide() end
     local frame = Card.frame or Create()
-    shownFor = owner
+    shownFor, shownPet = owner, pet
     Paint(frame, pet)
     Place(frame, owner)
     frame:Show()
@@ -272,4 +316,12 @@ function Card.Attach(owner, pet)
     end)
     owner:HookScript("OnDragStart", Card.Hide)
     owner:HookScript("OnMouseDown", function(_, button) if button == "RightButton" then Card.Hide() end end)
+end
+
+if CreateFrame then
+    Card.events = CreateFrame("Frame")
+    Card.events:RegisterEvent("MODIFIER_STATE_CHANGED")
+    Card.events:SetScript("OnEvent", function(_, _, key)
+        if (key == "LSHIFT" or key == "RSHIFT") and shownFor then Card.Update(shownFor, shownPet) end
+    end)
 end

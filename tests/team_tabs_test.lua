@@ -1,5 +1,7 @@
 local root = (... or ".")
 local Frames = dofile(root .. "/tests/support/frames.lua")
+Frames.AllowUnknownMethods()
+GameTooltip = CreateFrame and CreateFrame("GameTooltip") or Frames.Create("GameTooltip")
 local create = Frames.Create
 CreateFrame = function(...)
     local f = create(...)
@@ -16,7 +18,7 @@ CreateFrame = function(...)
     return f
 end
 local function Equal(a, b) assert(a == b, tostring(a) .. " ~= " .. tostring(b)) end
-for _, file in ipairs({ "Compatibility", "Store", "Teams", "TeamTabs" }) do dofile(root .. "/BattleBuddy/" .. file .. ".lua") end
+for _, file in ipairs({ "Compatibility", "Store", "Teams", "Theme", "TeamTabs" }) do dofile(root .. "/BattleBuddy/" .. file .. ".lua") end
 local T, Tabs = BattleBuddyTeams, BattleBuddyTeamTabs
 local db = assert(T.Initialize())
 local log = {}
@@ -36,8 +38,8 @@ end
 Add(2)
 Equal(Tabs.Visible(), 2)
 local first, second = Tabs.buttons[1], Tabs.buttons[2]
-Frames.AssertSize(first, 36, 44)
-Equal(first.icon.texture, 42); assert(second.icon.texture)
+Frames.AssertSize(first, 36, 40)
+Equal(first.icon.texture.texture, 42); assert(second.icon.texture.texture)
 Frames.AssertAnchor(Tabs.frame, 1, { "TOPLEFT", BattleBuddyWindow.frame, "TOPRIGHT", -1, -64 })
 Frames.AssertAnchor(second, 1, { "TOPLEFT", Tabs.frame, "TOPLEFT", 0, -44 })
 Equal(Tabs.frame.scale, 1)

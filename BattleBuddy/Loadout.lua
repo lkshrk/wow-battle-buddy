@@ -90,11 +90,24 @@ function Loadout.DropPet(slot, petID)
         StaticPopup_Hide("BATTLE_PET_RELEASE", petID)
         StaticPopup_Hide("BATTLE_PET_PUT_IN_CAGE", petID)
     end
+    local from
+    for index = 1, 3 do
+        if Read(C_PetJournal.GetPetLoadOutInfo, index) == petID then from = index end
+    end
+    if from == slot then
+        Report(nil)
+        return true
+    end
     if type(C_PetJournal.SetPetLoadOutInfo) ~= "function" or not pcall(C_PetJournal.SetPetLoadOutInfo, slot, petID) then
         return Report("The journal could not change this slot.")
     end
     if Read(C_PetJournal.GetPetLoadOutInfo, slot) ~= petID then return Report("The journal has not confirmed this pet change.") end
-    leveling[slot], kept[slot] = nil, nil
+    if from then
+        leveling[slot], leveling[from] = leveling[from], leveling[slot]
+        kept[slot], kept[from] = kept[from], kept[slot]
+    else
+        leveling[slot], kept[slot] = nil, nil
+    end
     Report(nil)
     Loadout.Refresh()
     return true
@@ -228,11 +241,44 @@ local function OpenFlyout(slot, tier, button)
     flyout:Show()
 end
 
+local droppedAt
+
 local function CursorDrop(slot)
     local kind, id = Read(GetCursorInfo)
     if kind == "battlepet" and Loadout.DropPet(slot, id) then
+        droppedAt = Read(GetTime)
         if ClearCursor then ClearCursor() end
     end
+end
+
+local function PickUp(slot)
+    -- One drop can fire both OnReceiveDrag and OnClick.
+    if droppedAt and droppedAt == Read(GetTime) or Read(SpellIsTargeting) then return end
+    local id = Loadout.slots[slot].petID
+    if id and not LockReason(slot) then BattleBuddyCompatibility.PickupPet(id) end
+end
+
+local function ShowGlow()
+    local carried = Read(GetCursorInfo) == "battlepet"
+    for index, slot in ipairs(Loadout.slots or {}) do
+        local shown = carried and not LockReason(index)
+        slot.glow:SetShown(shown)
+        if shown then slot.glow.animation:Play() end
+    end
+end
+
+function Loadout.Flash()
+    if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_ABILITY_PAGE_TURN) end
+    for _, slot in ipairs(Loadout.slots or {}) do slot.flash.animation:Restart() end
+end
+
+local function Animate(texture, from, to, duration, looping)
+    texture.animation = texture:CreateAnimationGroup()
+    local fade = texture.animation:CreateAnimation("Alpha")
+    fade:SetFromAlpha(from)
+    fade:SetToAlpha(to)
+    fade:SetDuration(duration)
+    if looping then texture.animation:SetLooping(looping) end
 end
 
 local function OpenSaveTeam(mode, opts)
@@ -644,6 +690,16 @@ function Loadout.Mount(frame)
         slot.favorite:SetAtlas("PetJournal-FavoritesIcon")
         slot.dead = Texture(slot.pet, 42, 42, "CENTER", 0, 0, "OVERLAY")
         slot.dead:SetTexture("Interface\\RaidFrame\\ReadyCheck-NotReady")
+        slot.glow = Texture(slot.pet, 56, 56, "CENTER", 0, 0, "OVERLAY")
+        slot.glow:SetTexture("Interface\\Buttons\\CheckButtonGlow")
+        slot.glow:SetBlendMode("ADD")
+        slot.glow:Hide()
+        Animate(slot.glow, 0.25, 1, 0.9, "BOUNCE")
+        slot.flash = Texture(slot, 276, 133, "CENTER", 0, 0, "OVERLAY")
+        slot.flash:SetColorTexture(1, 0.82, 0)
+        slot.flash:SetBlendMode("ADD")
+        slot.flash:SetAlpha(0)
+        Animate(slot.flash, 0.35, 0, 0.5)
         slot.leveling = Texture(slot.pet, 19, 19, "TOPRIGHT", -1, -1, "OVERLAY")
         slot.leveling:SetTexture("Interface\\Buttons\\Arrow-Up-Up")
         slot.name = Label(slot, "GameFontNormal", "TOPLEFT", 70, -21)
@@ -687,8 +743,12 @@ function Loadout.Mount(frame)
             surface:SetScript("OnReceiveDrag", function() CursorDrop(i) end)
             surface:RegisterForClicks("LeftButtonUp", "RightButtonUp")
             surface:SetScript("OnClick", function(self, button)
-                if button == "RightButton" then SlotMenu(self, i) else CursorDrop(i) end
+                if button == "RightButton" then SlotMenu(self, i)
+                elseif Read(GetCursorInfo) == nil and self == slot.pet then PickUp(i)
+                else CursorDrop(i) end
             end)
+            surface:RegisterForDrag("LeftButton")
+            surface:SetScript("OnDragStart", function() PickUp(i) end)
         end
     end
     Loadout.flyout = CreateFrame("Frame", nil, host.loadout, "BackdropTemplate")
@@ -763,8 +823,9 @@ if CreateFrame then
     for _, event in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "PLAYER_LEAVING_WORLD", "PLAYER_TARGET_CHANGED",
         "PET_JOURNAL_LIST_UPDATE", "PET_JOURNAL_PET_DELETED", "PET_JOURNAL_PETS_HEALED", "PET_BATTLE_LEVEL_CHANGED",
         "COMPANION_UPDATE", "PET_BATTLE_OPENING_START", "PET_BATTLE_CLOSE", "PET_BATTLE_QUEUE_STATUS",
-        "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do Loadout.events:RegisterEvent(event) end
+        "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "CURSOR_CHANGED" }) do Loadout.events:RegisterEvent(event) end
     Loadout.events:SetScript("OnEvent", function(_, event)
+        if event == "CURSOR_CHANGED" then return ShowGlow() end
         if event == "PLAYER_ENTERING_WORLD" then inWorld = true end
         if event == "PLAYER_LEAVING_WORLD" then inWorld = false end
         if event == "PLAYER_TARGET_CHANGED" then ObserveTarget() end

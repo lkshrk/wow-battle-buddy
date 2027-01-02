@@ -53,6 +53,7 @@ local sets, abilities, loads = {}, {}, 0
 BattleBuddyLoadout = {
     DropPet = function(slot, id) sets[#sets + 1] = { slot, id }; return true end,
     ChooseAbility = function(slot, tier, id) abilities[#abilities + 1] = { slot, tier, id }; return true end,
+    Flash = function() end,
 }
 dofile(root .. "/BattleBuddy/Compatibility.lua")
 dofile(root .. "/BattleBuddy/Store.lua")

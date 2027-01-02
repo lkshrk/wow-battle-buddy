@@ -562,6 +562,7 @@ local function Attach()
     hooksecurefunc(PetJournal, "Hide", function() if not changing then Window.Hide() end end)
     if type(BattleBuddyScript) == "table" and type(BattleBuddyScript.SetLoadedTeam) == "function" then
         hooksecurefunc(BattleBuddyScript, "SetLoadedTeam", function(_, id) Window.SetLoadedTeam(id) end)
+        if BattleBuddyScript.LoadedTeam then Window.SetLoadedTeam(select(2, BattleBuddyScript.LoadedTeam())) end
     end
     hooksecurefunc(PetJournal, "SetShown", function(_, shown)
         if changing then return end

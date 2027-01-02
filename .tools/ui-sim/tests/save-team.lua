@@ -95,6 +95,32 @@ K.Test("Save keeps a leveling slot unless a pet was put there", function()
     K.Equal(K.Pet("Cat"), Dialog.draft.pets[3], "the third slot after a drop")
 end)
 
+-- A reload forgets everything but the saved variables.
+local function Reload()
+    local remembered = BattleBuddyDB.loadedTeam
+    BattleBuddyScript.SetLoadedTeam(nil, nil)
+    BattleBuddyDB.loadedTeam, BattleBuddyLoadout.restored = remembered, nil
+    A_Admin.FireEvent("PET_JOURNAL_LIST_UPDATE")
+    K.Pump()
+end
+
+K.Test("the loaded team is still loaded after a reload", function()
+    local team = Loaded("Stays loaded", trio, { script = "standby" })
+    Reload()
+    K.Equal(team.teamID, LoadedID(), "the loaded team")
+    K.Equal("standby", BattleBuddyScript.ActiveScript(), "the active script")
+    K.Sees(BattleBuddyWindow.frame.team, "Stays loaded", "the team strip")
+    K.True(BattleBuddyWindow.frame.bottom.save:IsEnabled(), "Save is off")
+end)
+
+K.Test("a reload with other pets in the slots forgets the team", function()
+    Loaded("Other pets", trio)
+    C_PetJournal.SetPetLoadOutInfo(2, K.Pet("Cat"))
+    Reload()
+    K.Equal(nil, LoadedID(), "the loaded team")
+    K.Equal(nil, BattleBuddyDB.loadedTeam, "the remembered team")
+end)
+
 K.Test("saving keeps a new name the team got elsewhere", function()
     local team = Loaded("Before", trio)
     Dialog.Open("save", { store = BattleBuddyDB, teamID = team.teamID })

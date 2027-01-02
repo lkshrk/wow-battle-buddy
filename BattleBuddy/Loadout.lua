@@ -694,6 +694,20 @@ function Loadout.Mount(frame)
     Loadout.Refresh()
 end
 
+--- Loads the team of the last session again if its pets are still in the slots. Changes no slot.
+function Loadout.Restore()
+    if Loadout.restored or type(BattleBuddyDB) ~= "table" then return end
+    local id = BattleBuddyDB.loadedTeam
+    if loadedID or type(id) ~= "string" then Loadout.restored = true; return end
+    local ready = false
+    for slot = 1, 3 do ready = ready or Pet(slot).species ~= nil end
+    if not ready then return end
+    Loadout.restored = true
+    local team = BattleBuddyTeams.GetTeam(BattleBuddyDB, id)
+    if team and BattleBuddySaveTeamDialog.InSlots(team) then BattleBuddyScript.SetLoadedTeam(BattleBuddyDB, id)
+    else BattleBuddyDB.loadedTeam = nil end
+end
+
 local function RegisterDev()
     if registeredDev or not BattleBuddyDev then return end
     BattleBuddyDev.RegisterView("window-loadout", function()
@@ -732,6 +746,7 @@ if CreateFrame then
         if event == "PLAYER_ENTERING_WORLD" then inWorld = true end
         if event == "PLAYER_LEAVING_WORLD" then inWorld = false end
         if event == "PLAYER_TARGET_CHANGED" then ObserveTarget() end
+        if inWorld then Loadout.Restore() end
         RegisterDev()
         if not host and BattleBuddyWindow and BattleBuddyWindow.frame then Loadout.Mount(BattleBuddyWindow.frame) end
         Loadout.Refresh()

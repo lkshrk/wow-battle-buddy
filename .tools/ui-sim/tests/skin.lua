@@ -12,7 +12,7 @@ local function Ellesmere(omit)
     end
     local S = { apiVersion = 4, OnLooksChanged = function(fn) looks = fn end,
         GetAccentColor = function() return unpack(accent) end, GetPanelColor = function() return unpack(panel) end }
-    for _, name in ipairs({ "Shell", "CloseButton", "Panel", "Button", "EditBox", "Checkbox", "ScrollBar", "Font" }) do
+    for _, name in ipairs({ "Shell", "CloseButton", "Panel", "Button", "EditBox", "Checkbox", "ScrollBar", "Font", "FadeRegions" }) do
         if name ~= omit then
             S[name] = function(object)
                 calls[name] = calls[name] or {}
@@ -69,6 +69,29 @@ K.Test("EllesmereUI's colors are used and followed", function()
     ui.change(0.9, 0.2, 0.3)
     K.Equal("0.9 0.2 0.3", Accent(), "the accent after a change")
     K.True(before ~= Accent(), "the accent did not change")
+end)
+
+K.Test("fields keep their sign and show the focus, and Blizzard's panel does not shine through", function()
+    local frame = K.Open("teams")
+    local ui = Ellesmere()
+    K.True(ui.got("FadeRegions", frame.Bg), "Blizzard's panel stays behind the window")
+    K.True(BattleBuddyTeamsPanel.frame.search.searchIcon:GetAlpha() > 0, "the search lost its magnifier")
+    local late = Theme.Window(nil, 200, 100, "Late")
+    local edit = Theme.Edit(late, 120)
+    K.True(not edit.focus:IsShown(), "a field shows the focus without having it")
+    edit:GetScript("OnEditFocusGained")(edit)
+    K.True(edit.focus:IsShown() and edit.focus:GetAlpha() > 0, "the focused field does not stand out")
+    edit:GetScript("OnEditFocusLost")(edit)
+    K.True(not edit.focus:IsShown(), "the focus mark stays")
+end)
+
+K.Test("headings and titles follow EllesmereUI's accent", function()
+    local frame = K.Open("teams")
+    Ellesmere()
+    local function Color(text) return ("%.1f %.1f %.1f"):format(text:GetTextColor()) end
+    K.Equal("0.1 0.8 0.6", Color(frame.TitleText), "the window title")
+    K.Equal("0.1 0.8 0.6", Color(BattleBuddyPetList.frame.title), "the heading of the pet list")
+    K.Equal("0.1 0.8 0.6", Color(frame.stage.name), "the name of the loaded team")
 end)
 
 K.Test("a missing or failing EllesmereUI function leaves Blizzard's look", function()

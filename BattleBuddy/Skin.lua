@@ -10,10 +10,17 @@ local function Call(name, ...)
 end
 
 Skin.Kinds = {
-    window = function(frame) Call("Shell", frame); Call("CloseButton", frame.close) end,
+    window = function(frame)
+        Call("Shell", frame)
+        Call("FadeRegions", frame.Bg)
+        Call("CloseButton", frame.close)
+    end,
     well = function(frame) Call("Panel", frame, { inset = true }) end,
     button = function(button) Call("Button", button) end,
-    edit = function(edit) Call("EditBox", edit) end,
+    edit = function(edit)
+        Call("EditBox", edit)
+        if edit.searchIcon then edit.searchIcon:SetAlpha(1) end
+    end,
     check = function(check) Call("Checkbox", check) end,
     scrollbar = function(bar) Call("ScrollBar", bar) end,
     text = function(text) Call("Font", text) end,

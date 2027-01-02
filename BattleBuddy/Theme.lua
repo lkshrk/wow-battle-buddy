@@ -50,6 +50,8 @@ function Theme.Text(parent, font, color, width, justify)
     text:SetWordWrap(false)
     if width then text:SetWidth(width) end
     Hand("text", text)
+    -- Blizzard's golden fonts are the accent.
+    color = color or type(font) == "string" and font:match("^GameFontNormal") and "accent"
     if color then Theme.Paint(text, color) end
     return text
 end
@@ -178,8 +180,19 @@ function Theme.Edit(parent, width)
     edit:SetFontObject("GameFontHighlight")
     edit:SetTextInsets(8, 8, 0, 0)
     edit:SetJustifyH("LEFT")
-    edit:SetScript("OnEditFocusGained", function() Theme.Paint(edit.rim, "accent") end)
-    edit:SetScript("OnEditFocusLost", function() Theme.Paint(edit.rim, "line") end)
+    -- A skin hides the rim, but not what lies on a child frame.
+    edit.focus = Theme.Layer(edit):CreateTexture(nil, "OVERLAY")
+    edit.focus:SetPoint("BOTTOMLEFT")
+    edit.focus:SetPoint("BOTTOMRIGHT")
+    edit.focus:SetHeight(2)
+    Theme.Paint(edit.focus, "accent")
+    edit.focus:Hide()
+    local function Focus(focused)
+        Theme.Paint(edit.rim, focused and "accent" or "line")
+        edit.focus:SetShown(focused)
+    end
+    edit:SetScript("OnEditFocusGained", function() Focus(true) end)
+    edit:SetScript("OnEditFocusLost", function() Focus(false) end)
     return edit
 end
 
@@ -422,6 +435,8 @@ function Theme.Window(name, width, height, title, parent, template)
     window:EnableMouse(true)
     window.TitleText = window.TitleContainer.TitleText
     window.TitleText:SetText(title)
+    Theme.Paint(window.TitleText, "accent")
+    Hand("text", window.TitleText)
     local back = window:CreateTexture(nil, "BACKGROUND", nil, -8)
     back:SetPoint("TOPLEFT", 4, -4)
     back:SetPoint("BOTTOMRIGHT", -4, 4)

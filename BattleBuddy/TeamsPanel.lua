@@ -430,7 +430,7 @@ function P.ShowGroup(groupID)
     end)
 end
 
-local function Injuries(team)
+function P.Injuries(team)
     local hurt, dead = {}, {}
     for index = 1, 3 do
         local pet = Pet(team, index)
@@ -474,7 +474,7 @@ local function Describe(data)
     for _, id in ipairs(team.targets or {}) do targets[#targets + 1] = BattleBuddyTeamMenus.TargetName(team, id) end
     if #targets > 0 then lines[#lines + 1] = "Target: " .. table.concat(targets, ", ") end
     if HasScript(team) then lines[#lines + 1] = team.scriptDraft and "Has a script with errors" or "Has a script" end
-    lines[#lines + 1] = Injuries(team)
+    lines[#lines + 1] = P.Injuries(team)
     return team.name, #lines > 0 and table.concat(lines, "\n") or nil
 end
 
@@ -579,7 +579,7 @@ local function CreateRow(row)
     Theme.Tooltip(row, function() return Describe(row.data) end)
 end
 
-local function Score(label, record)
+function P.Score(label, record)
     if record.wins + record.losses + record.draws == 0 then return "" end
     return label .. " " .. record.wins .. "-" .. record.losses .. (record.draws > 0 and "-" .. record.draws or "")
 end
@@ -598,9 +598,9 @@ local function BindTeam(row, team)
         face.texture:SetDesaturated(not special and pet.id == nil)
     end
     local pve, pvp = T.SplitRecord(team)
-    row.pve:SetText(Score("PvE", pve))
-    row.pvp:SetText(Score("PvP", pvp))
-    local both = Score("PvE", pve) ~= "" and Score("PvP", pvp) ~= ""
+    row.pve:SetText(P.Score("PvE", pve))
+    row.pvp:SetText(P.Score("PvP", pvp))
+    local both = P.Score("PvE", pve) ~= "" and P.Score("PvP", pvp) ~= ""
     row.pve:SetPoint("TOPRIGHT", -8, both and -7 or -15)
     row.pvp:SetPoint("TOPRIGHT", -8, both and -23 or -15)
 end
@@ -629,7 +629,7 @@ function P.BindRow(row, data)
     row.subtitle:SetShown(team ~= nil and Note(team) ~= "")
     row.pve:SetShown(team ~= nil)
     row.pvp:SetShown(team ~= nil)
-    row.injured:SetShown(team ~= nil and Injuries(team) ~= nil)
+    row.injured:SetShown(team ~= nil and P.Injuries(team) ~= nil)
     row.target:SetShown(team ~= nil and #(team.targets or {}) > 0)
     row.script:SetShown(team ~= nil and HasScript(team))
     if team then BindTeam(row, team)

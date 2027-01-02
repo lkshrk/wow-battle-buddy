@@ -117,13 +117,29 @@ local function Groups(count)
 end
 Scenes["team-tabs"] = function() Groups(4) end
 Scenes["team-tabs-full"] = function() Groups(16) end
-Scenes["team-herder"] = function() BattleBuddyTeamDialogs.Herder(BattleBuddyDB) end
-Scenes["group-preferences"] = function()
-    Groups(1)
-    for _, group in ipairs(BattleBuddyTeams.ListGroups(BattleBuddyDB)) do
-        if group.name == "Group 1" then BattleBuddyTeamDialogs.Preferences(BattleBuddyDB, group.groupID).types[3]:Click() end
+local function EditTeam(name)
+    for _, team in ipairs(BattleBuddyTeams.ListTeams(BattleBuddyDB)) do
+        if team.name == name then BattleBuddySaveTeamDialog.Open("save", { store = BattleBuddyDB, teamID = team.teamID }) end
     end
+    return BattleBuddySaveTeamDialog
 end
+Scenes["edit-team"] = function()
+    local dialog = EditTeam("Dragon breaker")
+    dialog.SetField("notes", "Open with Overtune, swap at half health")
+    dialog.SetScript("change(#2) [self(#1).hpp<50]\nuse(Overtune) [round=1]\nstandby")
+    dialog.SetMark(3, 0)
+end
+Scenes["edit-question"] = function()
+    local dialog = EditTeam("Dragon breaker")
+    for _, team in ipairs(BattleBuddyTeams.ListTeams(BattleBuddyDB)) do
+        if team.name ~= "Dragon breaker" then dialog.SetField("name", team.name) break end
+    end
+    dialog.frame.save:Click()
+end
+Scenes["edit-alternatives"] = function() EditTeam("Dragon breaker").FindAlternatives(3) end
+Scenes["team-herder"] = function() BattleBuddyTeamDialogs.Herder(BattleBuddyDB) end
+Scenes["settings"] = function() BattleBuddySettingsWindow.Open() end
+Scenes["import"] = function() BattleBuddyTeamMenus.Import(BattleBuddyDB, {}) end
 Scenes["edit-target"] = function()
     local teams = BattleBuddyTeams.ListTeams(BattleBuddyDB)
     for index = 1, 2 do BattleBuddyTeams.AttachTarget(BattleBuddyDB, teams[index].teamID, { npcID = 11, name = "Aki the Chosen" }) end
@@ -233,6 +249,7 @@ local function Windows()
         if child.TitleText and child.accept then Take(child) end
     end
     Take(BattleBuddyAutoLoad.frame)
+    Take(BattleBuddySettingsWindow.frame)
     Take(BattleBuddyBattlePanel.preview)
     Take(BattleBuddyBattleStats.preview)
     Take(BattleBuddyEnemyAbilities.preview)

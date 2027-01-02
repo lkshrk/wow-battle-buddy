@@ -1,52 +1,39 @@
 -- luacheck: globals BattleBuddyTeams BattleBuddyTeamsPanel BattleBuddyCompatibility InCombatLockdown CreateFrame UIParent
 BattleBuddyTeamDialogs = {}
 
-local D, T = BattleBuddyTeamDialogs, BattleBuddyTeams
-local families = { "Humanoid", "Dragon", "Flying", "Undead", "Critter", "Magical", "Elemental", "Beast", "Water", "Mechanical" }
+local D, T, Theme = BattleBuddyTeamDialogs, BattleBuddyTeams, BattleBuddyTheme
 
 local function Combat()
     local ok, value = pcall(InCombatLockdown)
     return not ok or BattleBuddyCompatibility.PublicValue(value) ~= false
 end
 
-local function Label(parent, font, x, y, text)
-    local label = parent:CreateFontString(nil, "OVERLAY", font)
-    label:SetPoint("TOPLEFT", x, y)
-    label:SetJustifyH("LEFT")
-    label:SetText(text or "")
-    return label
-end
-
 local function Button(parent, text, width, point, x, y, callback)
-    local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    button:SetSize(width, 24)
+    local button = Theme.Button(parent, text, width)
     button:SetPoint(point, x, y)
-    button:SetText(text)
     button:SetScript("OnClick", callback)
     return button
 end
 
 local function Window(parent, title, width, height)
-    local name = "BattleBuddy" .. title:gsub(" ", "")
-    local frame = CreateFrame("Frame", name, parent, "BasicFrameTemplateWithInset")
-    if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = name end
-    frame:SetSize(width, height)
+    local frame = Theme.Window("BattleBuddy" .. title:gsub(" ", ""), width, height, title, parent)
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     frame:SetFrameStrata("DIALOG")
     frame:SetClampedToScreen(true)
-    frame:EnableMouse(true)
-    frame:Hide()
-    frame.TitleText:SetText(title)
-    frame.message = Label(frame, "GameFontHighlightSmall", 16, -34)
-    frame.message:SetSize(width - 32, 32)
+    frame.message = Theme.Text(frame, "GameFontHighlightSmall", nil, width - 32)
+    frame.message:SetPoint("TOPLEFT", 16, -36)
+    frame.message:SetHeight(28)
+    frame.message:SetJustifyV("TOP")
+    frame.message:SetWordWrap(true)
     return frame
 end
 
 local function Buttons(frame, accept)
-    frame.accept = Button(frame, "Save", 100, "BOTTOMRIGHT", -14, 12, function()
+    frame.accept = Button(frame, "Save", 112, "BOTTOMRIGHT", -16, 14, function()
         if Combat() then frame.message:SetText("Team changes are unavailable in combat.") else accept() end
     end)
-    frame.cancel = Button(frame, "Cancel", 100, "BOTTOMRIGHT", -120, 12, function() frame:Hide() end)
+    frame.accept:SetPrimary(true)
+    frame.cancel = Button(frame, "Cancel", 112, "BOTTOMRIGHT", -134, 14, function() frame:Hide() end)
 end
 
 local function Done(frame)
@@ -63,7 +50,7 @@ local edit
 local function PickerRows()
     local rows, search = {}, edit.search:GetText():lower()
     for _, group in ipairs(T.ListGroups(edit.store)) do
-        local header = { name = group.name, color = { 0.6, 0.6, 0.6 } }
+        local header = { name = group.name }
         for _, team in ipairs(T.ListTeams(edit.store, group.groupID)) do
             if not IndexOf(edit.teams, team.teamID) and team.name:lower():find(search, 1, true) then
                 if header then rows[#rows + 1], header = header, nil end
@@ -71,7 +58,7 @@ local function PickerRows()
             end
         end
     end
-    if #rows == 0 then rows[1] = { name = "No other teams", color = { 0.6, 0.6, 0.6 } } end
+    if #rows == 0 then rows[1] = { name = "No other teams" } end
     return rows
 end
 
@@ -100,16 +87,23 @@ local function RefreshTarget()
     for position, data in ipairs(rows) do
         local row = edit.rows[position]
         if not row then
-            row = Button(edit.content, "", 290, "TOPLEFT", 0, -(position - 1) * 24)
-            row.selected = row:CreateTexture(nil, "OVERLAY")
-            row.selected:SetSize(4, 18)
-            row.selected:SetPoint("LEFT", 2, 0)
-            row.selected:SetColorTexture(1, 0.82, 0)
+            row = CreateFrame("Button", nil, edit.content)
+            row:SetSize(322, 26)
+            row:SetPoint("TOPLEFT", 0, -(position - 1) * 28)
+            row.fill = Theme.Fill(row, "row")
+            row.label = Theme.Text(row, "GameFontHighlight", nil, 300)
+            row.label:SetPoint("LEFT", 10, 0)
+            row.SetText = function(_, text) row.label:SetText(text) end
+            row.GetText = function() return row.label:GetText() end
             edit.rows[position] = row
         end
         row:SetText(data.name)
         row:SetEnabled(data.teamID ~= nil)
-        row.selected:SetShown(not edit.picking and data.teamID == edit.selected)
+        local picked = not edit.picking and data.teamID ~= nil and data.teamID == edit.selected
+        Theme.Paint(row.fill, picked and "picked" or data.teamID and "row" or "panel")
+        Theme.Paint(row.label, picked and "accent" or data.teamID and "text" or "muted")
+        row:SetScript("OnEnter", function() Theme.Paint(row.fill, data.teamID and not picked and "hover" or picked and "picked" or "panel") end)
+        row:SetScript("OnLeave", function() Theme.Paint(row.fill, picked and "picked" or data.teamID and "row" or "panel") end)
         row:SetScript("OnClick", function()
             if edit.picking then
                 edit.teams[#edit.teams + 1] = data.teamID
@@ -120,7 +114,7 @@ local function RefreshTarget()
         end)
         row:Show()
     end
-    edit.content:SetHeight(math.max(1, #rows * 24))
+    edit.content:SetHeight(math.max(1, #rows * 28))
 end
 
 local function TargetTeamIDs()
@@ -137,35 +131,38 @@ local function MoveTeam(offset)
 end
 
 local function BuildTarget()
-    edit = Window(UIParent, "Edit Target", 350, 380)
+    edit = Window(UIParent, "Teams for a target", 372, 400)
     edit.rows = {}
-    edit.add = Button(edit, "Add", 74, "TOPLEFT", 14, -70, function()
+    edit.add = Button(edit, "Add", 82, "TOPLEFT", 16, -70, function()
         edit.picking = true
         edit.search:SetText("")
         RefreshTarget()
     end)
-    edit.delete = Button(edit, "Delete", 74, "TOPLEFT", 92, -70, function()
+    edit.delete = Button(edit, "Remove", 82, "TOPLEFT", 102, -70, function()
         local index = IndexOf(edit.teams, edit.selected)
         if index then table.remove(edit.teams, index) end
         edit.selected = nil
         RefreshTarget()
     end)
-    edit.up = Button(edit, "Up", 74, "TOPLEFT", 170, -70, function() MoveTeam(-1) end)
-    edit.down = Button(edit, "Down", 74, "TOPLEFT", 248, -70, function() MoveTeam(1) end)
-    edit.search = CreateFrame("EditBox", nil, edit, "SearchBoxTemplate")
-    edit.search:SetSize(216, 24)
-    edit.search:SetPoint("TOPLEFT", 20, -70)
-    edit.search:SetAutoFocus(false)
+    edit.up = Button(edit, "Up", 82, "TOPLEFT", 188, -70, function() MoveTeam(-1) end)
+    edit.down = Button(edit, "Down", 82, "TOPLEFT", 274, -70, function() MoveTeam(1) end)
+    edit.search = Theme.Search(edit, 244, "Search teams")
+    edit.search:SetPoint("TOPLEFT", 22, -72)
     edit.search:HookScript("OnTextChanged", function() if edit.picking then RefreshTarget() end end)
-    edit.back = Button(edit, "Back", 74, "TOPLEFT", 248, -70, function()
+    edit.back = Button(edit, "Back", 82, "TOPLEFT", 274, -70, function()
         edit.picking = false
         RefreshTarget()
     end)
-    local scroll = CreateFrame("ScrollFrame", nil, edit, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 16, -102)
-    scroll:SetPoint("BOTTOMRIGHT", -36, 46)
+    local scroll = CreateFrame("ScrollFrame", nil, edit)
+    scroll:SetPoint("TOPLEFT", 16, -104)
+    scroll:SetPoint("BOTTOMRIGHT", -34, 50)
+    local bar = CreateFrame("EventFrame", nil, edit, "MinimalScrollBar")
+    bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 6, 0)
+    bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 6, 0)
+    bar:SetHideIfUnscrollable(true)
+    ScrollUtil.InitScrollFrameWithScrollBar(scroll, bar)
     edit.content = CreateFrame("Frame", nil, scroll)
-    edit.content:SetSize(290, 1)
+    edit.content:SetSize(322, 1)
     scroll:SetScrollChild(edit.content)
     Buttons(edit, function()
         if table.concat(TargetTeamIDs(), ",") ~= edit.opened
@@ -186,98 +183,10 @@ function D.EditTarget(store, target, name, refresh)
     for _, id in ipairs(edit.teams) do
         edit.savedName = edit.savedName or (T.GetTeam(store, id).targetNames or {})[target]
     end
-    edit.message:SetText("Teams for " .. name .. ". The first one is preferred.")
+    edit.message:SetText("Teams for " .. name .. ". The first one is loaded.")
     RefreshTarget()
     edit:Show()
     return edit
-end
-
-local prefs
-
-local function RefreshTypes()
-    for index, button in ipairs(prefs.types) do
-        button.icon:SetDesaturated(prefs.expectedDD ~= index)
-        button.selected:SetShown(prefs.expectedDD == index)
-    end
-end
-
-local function ReadPreferences()
-    local values = { expectedDD = prefs.expectedDD, allowMM = prefs.allow:GetChecked() or nil }
-    for key, box in pairs(prefs.values) do
-        local text = box:GetText()
-        if text ~= "" then
-            local value = text:match("^%d+%.?%d*$") and tonumber(text)
-            if not value or (key == "minXP" or key == "maxXP") and value > 25 then return nil, "Enter valid preference values." end
-            values[key] = value
-        end
-    end
-    if (values.minXP or 0) > (values.maxXP or math.huge) or (values.minHP or 0) > (values.maxHP or math.huge) then
-        return nil, "Minimum must not exceed maximum."
-    end
-    return values
-end
-
-local function FillPreferences(values)
-    for key, box in pairs(prefs.values) do box:SetText(values[key] and tostring(values[key]) or "") end
-    prefs.allow:SetChecked(values.allowMM == true)
-    prefs.expectedDD = values.expectedDD
-    RefreshTypes()
-end
-
-local function BuildPreferences()
-    prefs = Window(UIParent, "Leveling Preferences", 350, 270)
-    prefs.values, prefs.types = {}, {}
-    for index, field in ipairs({ { "minXP", "Level Min" }, { "maxXP", "Max" }, { "minHP", "Health Min" }, { "maxHP", "Max" } }) do
-        local x, y = index % 2 == 1 and 16 or 190, index < 3 and -76 or -106
-        Label(prefs, "GameFontNormal", x, y, field[2])
-        local box = CreateFrame("EditBox", nil, prefs, "InputBoxTemplate")
-        box:SetSize(56, 24)
-        box:SetPoint("TOPLEFT", x + (index % 2 == 1 and 84 or 44), y + 6)
-        box:SetAutoFocus(false)
-        box:SetMaxLetters(6)
-        prefs.values[field[1]] = box
-    end
-    prefs.allow = CreateFrame("CheckButton", nil, prefs, "UICheckButtonTemplate")
-    prefs.allow:SetSize(24, 24)
-    prefs.allow:SetPoint("TOPLEFT", 12, -130)
-    Label(prefs, "GameFontNormal", 40, -136, "Allow any Magic or Mechanical")
-    Label(prefs, "GameFontNormal", 16, -164, "Expected Damage Taken")
-    for index, family in ipairs(families) do
-        local button = CreateFrame("Button", nil, prefs)
-        button:SetSize(24, 24)
-        button:SetPoint("TOPLEFT", 16 + (index - 1) * 31, -186)
-        button.selected = button:CreateTexture(nil, "BACKGROUND")
-        button.selected:SetSize(28, 28)
-        button.selected:SetPoint("CENTER", 0, 0)
-        button.selected:SetColorTexture(1, 0.82, 0)
-        button.icon = button:CreateTexture(nil, "ARTWORK")
-        button.icon:SetAllPoints()
-        button.icon:SetTexture("Interface\\Icons\\Pet_Type_" .. family)
-        button:SetScript("OnClick", function()
-            prefs.expectedDD = prefs.expectedDD ~= index and index or nil
-            RefreshTypes()
-        end)
-        prefs.types[index] = button
-    end
-    prefs.clear = Button(prefs, "Clear", 80, "BOTTOMLEFT", 14, 12, function() FillPreferences({}) end)
-    Buttons(prefs, function()
-        local values, reason = ReadPreferences()
-        if values and not T.EditGroup(prefs.store, prefs.groupID, { preferences = values }) then
-            values, reason = nil, "This group can no longer be changed."
-        end
-        if not values then prefs.message:SetText(reason) else Done(prefs) end
-    end)
-end
-
-function D.Preferences(store, groupID, refresh)
-    local group = not Combat() and T.GetGroup(store, groupID)
-    if not group or group.meta then return end
-    if not prefs then BuildPreferences() end
-    prefs.store, prefs.groupID, prefs.refresh = store, groupID, refresh
-    prefs.message:SetText("For teams in " .. group.name .. ". A team's own preferences win.")
-    FillPreferences(group.preferences or {})
-    prefs:Show()
-    return prefs
 end
 
 local herder
@@ -286,25 +195,28 @@ function D.Herder(store)
     local panel = BattleBuddyTeamsPanel
     if Combat() or not panel.frame then return end
     if not herder then
-        herder = Window(panel.frame, "Team Herder", 286, 140)
+        herder = Window(panel.frame, "Move teams", 300, 152)
         herder:SetScript("OnHide", function(self)
             panel.herd, panel.herding = nil, nil
             self:Hide()
         end)
         herder.message:SetText("Choose a group, then click teams to move them there.")
-        herder.group = CreateFrame("DropdownButton", nil, herder, "WowStyle1DropdownTemplate")
-        herder.group:SetSize(250, 26)
-        herder.group:SetPoint("TOPLEFT", 18, -72)
-        herder.group:SetDefaultText("Choose a group")
-        herder.accept = Button(herder, "Done", 100, "BOTTOMRIGHT", -14, 10, function() herder:Hide() end)
+        herder.group = Theme.ArrowButton(herder, "", 268, 26, function() end)
+        herder.group.label:SetWidth(226)
+        herder.group:SetPoint("TOPLEFT", 16, -72)
+        herder.accept = Button(herder, "Done", 112, "BOTTOMRIGHT", -16, 14, function() herder:Hide() end)
     end
     herder:ClearAllPoints()
     herder:SetPoint("TOPRIGHT", panel.frame, "TOPLEFT", -4, 0)
     panel.herd, panel.herding = nil, true
+    herder.group:SetText("Choose a group")
     herder.group:SetupMenu(function(_, menu)
         menu:SetScrollMode(400)
         for _, group in ipairs(T.ListGroups(store)) do
-            menu:CreateRadio(group.name, function() return panel.herd == group.groupID end, function() panel.herd = group.groupID end)
+            menu:CreateRadio(group.name, function() return panel.herd == group.groupID end, function()
+                panel.herd = group.groupID
+                herder.group:SetText(group.name)
+            end)
         end
     end)
     herder:Show()

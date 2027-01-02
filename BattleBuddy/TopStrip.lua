@@ -37,8 +37,8 @@ local function SpeciesPet(species)
     return { name = Public(name, "string"), icon = Public(icon, "number") or Public(icon, "string"), family = Public(family, "number") }
 end
 
-local function KnownEnemies()
-    local given, enemies = Public(Field(target, "enemies"), "table"), {}
+local function KnownEnemies(enemy)
+    local given, enemies = Public(Field(enemy, "enemies"), "table"), {}
     if given then
         for index = 1, 3 do
             local pet = Field(given, index)
@@ -48,7 +48,7 @@ local function KnownEnemies()
         end
         return enemies
     end
-    local npcID = TargetKey() and Public(Field(target, "npcID"), "number")
+    local npcID = Public(Field(enemy, "state"), "string") ~= "ambiguous" and Public(Field(enemy, "npcID"), "number")
     for _, record in ipairs(npcID and BattleBuddyEncounterContent.Records or {}) do
         for _, selector in ipairs(record.selectors) do
             if selector.npcID == npcID then
@@ -60,7 +60,7 @@ local function KnownEnemies()
     return enemies
 end
 
-local function TeamPet(team, slot)
+function Strip.TeamPet(team, slot)
     local id, tag = team.pets[slot], (team.tags or {})[slot] or {}
     if type(id) == "string" and id:match("^BattlePet%-") then
         local species, custom, _, _, _, _, _, name, icon = Read(C_PetJournal and C_PetJournal.GetPetInfoByPetID, id)
@@ -72,7 +72,7 @@ local function TeamPet(team, slot)
     if species then return SpeciesPet(species) end
     if id == 0 then return { name = "Leveling pet", icon = LEVELING } end
     if id == "ignored" then return { name = "Ignored slot" } end
-    if type(id) == "string" and id:match("^random:") then return { name = "Random pet" } end
+    if type(id) == "string" and id:match("^random:") then return { name = "Random pet", icon = "Interface\\Icons\\INV_Misc_Dice_01" } end
     return { name = "Empty slot" }
 end
 
@@ -127,9 +127,9 @@ local function Queued()
     return state == "queued" or state == "proposal" or state == "suspended"
 end
 
-local function PaintEnemies()
-    local enemies = target and KnownEnemies() or {}
-    for index, cell in ipairs(frame.enemies) do
+function Strip.PaintEnemies(cells, enemy)
+    local enemies = enemy and KnownEnemies(enemy) or {}
+    for index, cell in ipairs(cells) do
         local pet = enemies[index]
         cell:SetShown(pet ~= nil and pet.icon ~= nil)
         cell.petName = pet and pet.name
@@ -140,11 +140,11 @@ local function PaintEnemies()
     end
 end
 
-local function PaintRevive()
+function Strip.PaintRevive(button)
     local cooldown = Read(C_Spell and C_Spell.GetSpellCooldown, REVIVE)
     local start, duration = Public(Field(cooldown, "startTime"), "number"), Public(Field(cooldown, "duration"), "number")
-    frame.revive.cooldown:Clear()
-    if start and duration and duration > 0 then frame.revive.cooldown:SetCooldown(start, duration) end
+    button.cooldown:Clear()
+    if start and duration and duration > 0 then button.cooldown:SetCooldown(start, duration) end
 end
 
 function Strip.Refresh()
@@ -153,7 +153,7 @@ function Strip.Refresh()
     frame.label:SetShown(target ~= nil)
     frame.name:SetShown(target ~= nil)
     frame.name:SetText(TargetName() or "Unknown target")
-    PaintEnemies()
+    Strip.PaintEnemies(frame.enemies, target)
     local teams = target and TargetTeams() or {}
     local loaded = LoadedIndex(teams)
     local team = teams[loaded or 1]
@@ -163,7 +163,7 @@ function Strip.Refresh()
     frame.detail:SetShown(target ~= nil)
     frame.team:SetText(team and team.name or "No team saved yet")
     for slot, cell in ipairs(frame.pets) do
-        local pet = team and TeamPet(team, slot)
+        local pet = team and Strip.TeamPet(team, slot)
         cell:SetShown(pet ~= nil)
         cell.petName = pet and pet.name
         cell.texture:SetTexture(pet and (pet.icon or UNKNOWN))
@@ -178,12 +178,11 @@ function Strip.Refresh()
     frame.more:SetShown(target ~= nil)
     frame.findBattle:SetText(Queued() and "Leave queue" or "Find battle")
     frame.findBattle:SetPrimary(not pending)
-    PaintRevive()
+    Strip.PaintRevive(frame.revive)
 end
 
-local function Enemy(index)
-    local cell = Theme.Icon(frame, 28, 1)
-    cell:SetPoint("TOPLEFT", 148 + (index - 1) * 36, -5)
+function Strip.EnemyIcon(parent, size)
+    local cell = Theme.Icon(parent, size, 1)
     Theme.Paint(cell.rim, { 0.75, 0.25, 0.2 })
     cell:EnableMouse(true)
     Theme.Tooltip(cell, function() return cell.petName or "Unknown pet" end, "ANCHOR_BOTTOMRIGHT")
@@ -196,9 +195,8 @@ local function Enemy(index)
     return cell
 end
 
-local function Revive()
-    local button = Theme.Button(frame, "Revive", 112, 26, "Interface\\Icons\\spell_misc_petheal", "SecureActionButtonTemplate")
-    button:SetPoint("TOPLEFT", 750, -5)
+function Strip.ReviveButton(parent)
+    local button = Theme.Button(parent, "Revive", 112, 26, "Interface\\Icons\\spell_misc_petheal", "SecureActionButtonTemplate")
     button:RegisterForClicks("AnyDown", "AnyUp")
     button:SetAttribute("*type1", "spell")
     button:SetAttribute("*spell1", REVIVE)
@@ -211,6 +209,7 @@ local function Revive()
         return "Heal and revive your pets", "Left-click: Revive Battle Pets\nRight-click: Battle Pet Bandage ("
             .. count .. " in your bags)"
     end, "ANCHOR_BOTTOMRIGHT")
+    button:SetScript("OnShow", Strip.PaintRevive)
     return button
 end
 
@@ -231,7 +230,10 @@ function Strip.Mount(parent)
     frame.name = Theme.Text(frame, "GameFontNormal", { 1, 0.45, 0.35 }, 110)
     frame.name:SetPoint("TOPLEFT", 34, -18)
     frame.enemies = {}
-    for index = 1, 3 do frame.enemies[index] = Enemy(index) end
+    for index = 1, 3 do
+        frame.enemies[index] = Strip.EnemyIcon(frame, 28)
+        frame.enemies[index]:SetPoint("TOPLEFT", 148 + (index - 1) * 36, -5)
+    end
     frame.arrow = frame:CreateTexture(nil, "ARTWORK")
     frame.arrow:SetSize(14, 14)
     frame.arrow:SetPoint("TOPLEFT", 264, -12)
@@ -272,7 +274,8 @@ function Strip.Mount(parent)
         return others == 1 and "1 more team for this target" or others > 1 and others .. " more teams for this target"
             or "More for this target"
     end, "ANCHOR_BOTTOMRIGHT")
-    frame.revive = Revive()
+    frame.revive = Strip.ReviveButton(frame)
+    frame.revive:SetPoint("TOPLEFT", 750, -5)
     frame.findBattle = Theme.Button(frame, "Find battle", 112, 26, "Interface\\Icons\\tracking_wildpet")
     frame.findBattle:SetPoint("TOPLEFT", 868, -5)
     frame.findBattle:SetScript("OnClick", function()
@@ -294,6 +297,6 @@ if CreateFrame then
     Strip.events:SetScript("OnEvent", function(_, event)
         if event == "PLAYER_TARGET_CHANGED" then ObserveTarget() end
         if event ~= "SPELL_UPDATE_COOLDOWN" then return Strip.Refresh() end
-        if frame and frame:IsVisible() then PaintRevive() end
+        if frame and frame:IsVisible() then Strip.PaintRevive(frame.revive) end
     end)
 end

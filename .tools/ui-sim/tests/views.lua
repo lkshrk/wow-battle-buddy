@@ -30,7 +30,7 @@ local SHOWS = {
     ["window-queue"] = Window("queue"),
     ["window-loadout"] = Window(),
     ["window-pets"] = Window(),
-    ["save-team-dialog"] = function() Drawn(BattleBuddySaveTeamDialog.frame, "Save Team") end,
+    ["save-team-dialog"] = function() Drawn(BattleBuddySaveTeamDialog.frame, "Edit team") end,
     ["battle-panel"] = function() Drawn(BattleBuddyBattlePanel.preview, "Pass") end,
     ["battle-stats"] = function() Drawn(BattleBuddyBattleStats.preview, "1363/1400") end,
     ["battle-enemy-abilities"] = function() Drawn(BattleBuddyEnemyAbilities.preview) end,
@@ -84,24 +84,6 @@ K.Test("a shots run steps through every view and puts them away", function()
     }) do
         K.True(not frame:IsShown(), "the " .. name .. " was left open")
     end
-end)
-
-K.Test("the auto load prompt steps through its teams and cancels", function()
-    DevTools(true)
-    K.Later(function() DevTools(false) end)
-    K.Later(Close)
-    SlashCmdList.BATTLEBUDDY("dev autoload-prompt")
-    K.Pump()
-    local prompt = BattleBuddyAutoLoad.frame
-    for _, step in ipairs({ { ">", "Another preview team", "2 / 2" }, { "<", "Preview team", "1 / 2" } }) do
-        K.Button(prompt, step[1]):Click()
-        K.Pump()
-        K.Sees(prompt, step[2], "the prompt")
-        K.Sees(prompt, step[3], "the prompt")
-    end
-    K.Button(prompt, "Cancel"):Click()
-    K.Pump()
-    K.True(not prompt:IsShown(), "Cancel left the prompt open")
 end)
 
 K.Test("the Pet Journal panel lists encounters while the window is off", function()

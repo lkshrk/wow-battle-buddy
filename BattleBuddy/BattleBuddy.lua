@@ -10,6 +10,7 @@ local function OpenPetJournal()
 end
 
 local function OpenSettings(category)
+    if BattleBuddySettingsWindow then return BattleBuddySettingsWindow.Open() end
     if Settings and category then
         Settings.OpenToCategory(category:GetID())
         return true
@@ -54,12 +55,17 @@ local function RegisterSettings()
 
     if type(Settings.RegisterAddOnSetting) == "function" and type(BattleBuddyDB) == "table"
         and type(BattleBuddyDB.settingOverrides) == "table" then
-        local function Register(key, label)
+        local function Register(key, label, display)
             local default = BattleBuddyConfig.Defaults[key]
             local overrides = BattleBuddyDB.settingOverrides
             if overrides[key] ~= BattleBuddyConfig.GetSetting(key) then overrides[key] = nil end
-            return Settings.RegisterAddOnSetting(category, "BattleBuddy_" .. key, key, overrides,
+            local setting = Settings.RegisterAddOnSetting(category, "BattleBuddy_" .. key, key, overrides,
                 type(default) == "string" and Settings.VarType.String or Settings.VarType.Boolean, label, default)
+            setting:SetValueChangedCallback(function()
+                if display then display.Refresh() end
+                if BattleBuddySettingsWindow then BattleBuddySettingsWindow.Refresh() end
+            end)
+            return setting
         end
         Settings.CreateDropdown(category, Register("onTarget", "When you target an enemy with a saved team"), function()
             local options = Settings.CreateControlTextContainer()
@@ -74,9 +80,7 @@ local function RegisterSettings()
             { "battleInfo", "Show battle info", "The round, health, power and speed in pet battles.", BattleBuddyBattleStats },
             { "enemyAbilities", "Show enemy abilities", "The enemy pet's abilities with their cooldowns.", BattleBuddyEnemyAbilities },
         }) do
-            local setting, display = Register(option[1], option[2]), option[4]
-            Settings.CreateCheckbox(category, setting, option[3])
-            if display then setting:SetValueChangedCallback(function() display.Refresh() end) end
+            Settings.CreateCheckbox(category, Register(option[1], option[2], option[4]), option[3])
         end
     end
 

@@ -220,6 +220,10 @@ end
 function Alternatives.ForSlot(store, teamID, slotIndex)
     local team = BattleBuddyTeams.GetTeam(store, teamID)
     if not team then return nil, "This team no longer exists." end
+    return Alternatives.ForTeam(team, slotIndex)
+end
+
+function Alternatives.ForTeam(team, slotIndex)
     local id, tag = team.pets[slotIndex], team.tags[slotIndex] or {}
     if not IsPet(id) then return nil, "This slot has no pet to replace." end
     local taken, slot, candidates = {}, nil, {}
@@ -265,7 +269,8 @@ function Alternatives.Describe(result)
     return (table.concat(texts, ", "):gsub("^%l", string.upper))
 end
 
-local function Retag(tag, petID)
+--- The tag of a pet that takes over a slot, with the chosen abilities it also has.
+function Alternatives.Retag(tag, petID)
     local species, _, level = Journal("GetPetInfoByPetID", petID)
     species, level = Number(species), Number(level)
     if not species or species == 0 then return {} end
@@ -301,6 +306,6 @@ function Alternatives.Apply(team, slotIndex, petID, confirmed)
         if index ~= slotIndex and member == petID then return nil, "pet_already_in_team" end
     end
     current.pets[slotIndex] = petID
-    current.tags[slotIndex] = Retag(current.tags[slotIndex] or {}, petID)
+    current.tags[slotIndex] = Alternatives.Retag(current.tags[slotIndex] or {}, petID)
     return BattleBuddyTeams.EditTeam(BattleBuddyDB, teamID, { pets = current.pets, tags = current.tags })
 end

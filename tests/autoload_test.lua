@@ -62,6 +62,7 @@ CreateFrame = function(...)
 end
 BattleBuddyTargetDetection.Start(BattleBuddyEncounterCatalog.BuildView({ schemaVersion = 1, catalogRevision = 1, records = {} }))
 CreateFrame = createFrame
+BattleBuddyLoadPrompt = { Show = function() end, Hide = function() end }
 dofile(root .. "/BattleBuddy/AutoLoad.lua")
 local A = BattleBuddyAutoLoad
 local function set(key, value) assert(BattleBuddyConfig.SetSetting(key, value)) end
@@ -125,11 +126,10 @@ assert(#loads == 0 and not A.prompt)
 set("onTarget", "prompt")
 Frames.Fire(detectionFrame, "OnEvent", "PLAYER_TARGET_CHANGED")
 assert(A.prompt and A.prompt.teams[1].teamID == first.teamID and #loads == 0)
-A.Cycle(1)
+A.Pick(3)
+assert(A.prompt.index == 1, "there is no third team")
+A.Pick(2)
 assert(A.prompt.teams[A.prompt.index].teamID == second.teamID)
-A.Cycle(1)
-assert(A.prompt.index == 1)
-A.Cycle(-1)
 assert(A.LoadPrompt() and loaded == second.teamID and not A.prompt)
 reset()
 units.mouseover, units.softinteract = 102, 103

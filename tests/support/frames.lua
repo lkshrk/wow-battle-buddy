@@ -37,6 +37,10 @@ function Frames.Create(frameType, name, parent, template)
     }, Metatable)
     Objects[#Objects + 1] = frame
     frame:SetParent(parent)
+    if type(template) == "string" and template:find("DefaultPanelFlatTemplate", 1, true) then
+        frame.TitleContainer = Frames.Create("Frame", nil, frame)
+        frame.TitleContainer.TitleText = frame.TitleContainer:CreateFontString()
+    end
     if name then
         Originals[name] = { _G[name] }
         Named[name], _G[name] = frame, frame

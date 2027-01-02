@@ -29,7 +29,7 @@ assert(Stage(references[8]).name == "Boss: Hero")
 assert(Stage(fixtures.script).script == "standby")
 assert(Stage(fixtures.team .. "\n\nstandby\nchange(next)").script == "standby\nchange(next)")
 assert(Stage("standby\n" .. fixtures.empty).name == "Vacant")
-assert(Stage("standby").script == "standby" and opened.opts.tab == "script")
+assert(Stage("standby").script == "standby")
 for version = 0, 2 do
     local share = S.Export("standby", { version = version })
     assert(Stage(share).script == "standby")
@@ -90,56 +90,36 @@ local popup = M.Import(db, callbacks)
 assert(not popup:Submit("garbage"))
 assert(popup:Submit(fixtures.team), "A failed paste can be corrected")
 assert(#T.ListTeams(db) == 0)
-local frames = {}
-local function Widget(kind, parent)
-    local widget = { kind = kind, parent = parent, scripts = {}, points = {}, shown = true }
-    frames[#frames + 1] = widget
-    function widget:SetSize(w, h) self.width, self.height = w, h end
-    function widget:SetPoint(...) self.points[select(1, ...)] = { ... } end
-    function widget:SetText(text) self.text = text end
-    function widget:GetText() return self.text end
-    function widget:SetScript(event, callback) self.scripts[event] = callback end
-    function widget:SetShown(value) self.shown = value end
-    function widget:Hide() self.shown = false end
-    function widget:Show() self.shown = true end
-    function widget:GetHeight() return self.height or 100 end
-    function widget:GetVerticalScroll() return self.scroll or 0 end
-    function widget:SetVerticalScroll(value) self.scroll = value end
-    function widget:GetVerticalScrollRange() return 1000 end
-    function widget:SetScrollChild(child) self.child = child end
-    function widget:CreateFontString() return Widget("FontString", self) end
-    for _, method in ipairs({ "SetFrameStrata", "SetJustifyH", "SetMultiLine", "SetAutoFocus", "SetFontObject", "SetFocus", "HighlightText", "SetChecked" }) do
-        widget[method] = function() end
-    end
-    return widget
-end
-CreateFrame = function(kind, _, parent)
-    local frame = Widget(kind, parent)
-    if kind == "Frame" then frame.TitleText = Widget("FontString", frame) end
-    return frame
-end
+local Frames = dofile(root .. "/tests/support/frames.lua")
+Frames.Install()
+Frames.AllowUnknownMethods()
+UIParent, UISpecialFrames = CreateFrame("Frame"), {}
+ScrollUtil = { InitScrollFrameWithScrollBar = function() end }
+dofile(root .. "/BattleBuddy/Theme.lua")
+dofile(root .. "/BattleBuddy/TeamMenus.lua")
+M = BattleBuddyTeamMenus
 M.Import(db)
-local frame = frames[1]
-local scroll = frame.edit.parent
-assert(frame.error.points.TOPLEFT[2] == scroll and frame.error.points.TOPLEFT[3] == "BOTTOMLEFT")
+local frame = BattleBuddyTeamText
+local scroll = frame.area.scroll
+function scroll:GetVerticalScroll() return self.offset or 0 end
+function scroll:SetVerticalScroll(value) self.offset = value end
+function scroll:GetHeight() return 100 end
 frame.edit:SetText("garbage")
-frame.accept.scripts.OnClick()
-assert(frame.shown and frame.error.text:find("Unable to read", 1, true))
+Frames.Fire(frame.accept, "OnClick")
+assert(frame:IsShown() and frame.error:GetText():find("Unable to read", 1, true))
 assert(#T.ListTeams(db) == 0)
 frame.edit:SetText(string.rep("standby\n", 80))
-assert(frame.edit.scripts.OnCursorChanged and not frame.edit.scripts.OnUpdate)
-frame.edit.scripts.OnCursorChanged(frame.edit, 0, -600, 1, 12)
-assert(scroll.scroll and scroll.scroll > 0, "Cursor follows a long paste")
-frame.edit.scripts.OnCursorChanged(frame.edit, 0, 0, 1, 12)
-assert(scroll.scroll == 0)
-for _, widget in ipairs(frames) do
-    if widget.kind == "Button" and widget.text == "Cancel" then widget.scripts.OnClick() end
-end
-assert(not frame.shown and #T.ListTeams(db) == 0)
+assert(not frame.edit:GetScript("OnUpdate"))
+Frames.Fire(frame.edit, "OnCursorChanged", 0, -600, 1, 12)
+assert(scroll.offset and scroll.offset > 0, "Cursor follows a long paste")
+Frames.Fire(frame.edit, "OnCursorChanged", 0, 0, 1, 12)
+assert(scroll.offset == 0)
+Frames.Fire(frame.cancel, "OnClick")
+assert(not frame:IsShown() and #T.ListTeams(db) == 0)
 M.Import(db)
-assert(frame.error.text == "")
+assert(frame.error:GetText() == "")
 frame.edit:SetText(fixtures.team)
-frame.accept.scripts.OnClick()
-assert(not frame.shown and opened.opts.draft.name == "Clockwork")
+Frames.Fire(frame.accept, "OnClick")
+assert(not frame:IsShown() and opened.opts.draft.name == "Clockwork")
 assert(#T.ListTeams(db) == 0)
 print("import_dialog_test: ok")

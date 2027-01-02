@@ -30,7 +30,7 @@ assert(T.Explain("name_conflict") == "Another team already has this name.")
 Find(entries, "Edit").action()
 assert(opened.mode == "save" and opened.opts.teamID == team.teamID and opened.opts.store == db)
 Find(entries, "Target").action()
-assert(opened.opts.tab == "Targets" and opened.opts.teamID == team.teamID)
+assert(opened.opts.teamID == team.teamID)
 assert(#Find(entries, "Move to group").children == #T.ListGroups(db) - 1, "The team's own group is offered")
 assert(#Find(entries, "Export").children == 2)
 local requested

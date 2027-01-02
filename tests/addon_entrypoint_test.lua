@@ -47,11 +47,11 @@ Settings = {
     RegisterAddOnSetting = function(_, variable, key, values, kind, label, default)
         assert(type(variable) == "string" and type(values) == "table" and kind == type(default) and type(label) == "string")
         registeredSettings[#registeredSettings + 1] = { key = key, label = label, default = default }
-        return key
+        return { key = key, SetValueChangedCallback = function() end }
     end,
     CreateCheckbox = function() end,
     CreateDropdown = function(_, setting, options)
-        AssertEqual(setting, "onTarget")
+        AssertEqual(setting.key, "onTarget")
         targetOptions = options()
     end,
     CreateControlTextContainer = function()

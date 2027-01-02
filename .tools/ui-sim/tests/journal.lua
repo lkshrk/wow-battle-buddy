@@ -50,12 +50,11 @@ end)
 
 K.Test("the cog's menu opens the settings", function()
     local frame = K.Open()
-    local opened
-    K.Stub(Settings, "OpenToCategory", function(id) opened = id end)
+    K.Later(function() BattleBuddySettingsWindow.frame:Hide() end)
     frame.cog:OpenMenu()
     K.Pump()
     K.Choose("Settings")
-    K.True(opened, "the settings did not open")
+    K.True(BattleBuddySettingsWindow.frame:IsShown(), "the settings did not open")
 end)
 
 K.Test("closing the window closes the journal, reopening brings it back", function()

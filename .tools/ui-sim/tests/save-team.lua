@@ -178,7 +178,7 @@ K.Test("a name the player did not edit raises no name warning", function()
     Dialog.Open("save", { store = BattleBuddyDB, teamID = team.teamID })
     Teams.EditTeam(BattleBuddyDB, team.teamID, { name = "Current" })
     K.Team("Former", { "Cat" })
-    K.Type(Dialog.frame.wins.wins, "3")
+    K.Type(Dialog.frame.note, "Changed")
     K.True(not (Dialog.frame.feedback:GetText() or ""):find("exists", 1, true), "the dialog warns about the name")
 end)
 

@@ -137,6 +137,82 @@ function Theme.Search(parent, width, hint)
     return edit
 end
 
+--- A dark field with a thin edge.
+function Theme.Well(parent, width, height, kind)
+    local well = CreateFrame(kind or "Frame", nil, parent)
+    well:SetSize(width, height)
+    well.rim = Theme.Fill(well, "line")
+    well.fill = well:CreateTexture(nil, "BORDER")
+    well.fill:SetPoint("TOPLEFT", 1, -1)
+    well.fill:SetPoint("BOTTOMRIGHT", -1, 1)
+    Theme.Paint(well.fill, "panel")
+    return well
+end
+
+function Theme.Edit(parent, width)
+    local edit = Theme.Well(parent, width, 22, "EditBox")
+    edit:SetAutoFocus(false)
+    edit:SetFontObject("GameFontHighlight")
+    edit:SetTextInsets(8, 8, 0, 0)
+    edit:SetJustifyH("LEFT")
+    edit:SetScript("OnEditFocusGained", function() Theme.Paint(edit.rim, "accent") end)
+    edit:SetScript("OnEditFocusLost", function() Theme.Paint(edit.rim, "line") end)
+    return edit
+end
+
+--- Several lines of text in a well, with its own scroll bar.
+function Theme.TextArea(parent, width, height)
+    local area = Theme.Well(parent, width, height)
+    area.scroll = CreateFrame("ScrollFrame", nil, area)
+    area.scroll:SetPoint("TOPLEFT", 8, -8)
+    area.scroll:SetPoint("BOTTOMRIGHT", -18, 8)
+    local edit = CreateFrame("EditBox", nil, area.scroll)
+    area.edit = edit
+    edit:SetSize(width - 26, 20)
+    edit:SetMultiLine(true)
+    edit:SetAutoFocus(false)
+    edit:SetFontObject("ChatFontNormal")
+    edit:SetJustifyH("LEFT")
+    edit:SetJustifyV("TOP")
+    area.scroll:SetScrollChild(edit)
+    local bar = CreateFrame("EventFrame", nil, area, "MinimalScrollBar")
+    bar:SetPoint("TOPRIGHT", -5, -8)
+    bar:SetPoint("BOTTOMRIGHT", -5, 8)
+    bar:SetHideIfUnscrollable(true)
+    ScrollUtil.InitScrollFrameWithScrollBar(area.scroll, bar)
+    edit:SetScript("OnCursorChanged", function(_, _, y, _, cursor)
+        local public = BattleBuddyCompatibility.PublicValueOfType
+        y, cursor = public(y, "number"), public(cursor, "number")
+        local top, visible = public(area.scroll:GetVerticalScroll(), "number"), public(area.scroll:GetHeight(), "number")
+        if not y or not cursor or not top or not visible then return end
+        if -y < top then area.scroll:SetVerticalScroll(math.max(0, -y))
+        elseif -y + cursor > top + visible then area.scroll:SetVerticalScroll(-y + cursor - visible) end
+    end)
+    area:EnableMouse(true)
+    area:SetScript("OnMouseDown", function() edit:SetFocus() end)
+    return area
+end
+
+--- A box to tick, or one of several choices.
+function Theme.Check(parent, text, radio)
+    local check = CreateFrame("CheckButton", nil, parent, not radio and "MinimalCheckboxTemplate" or nil)
+    check:SetSize(radio and 16 or 24, radio and 16 or 24)
+    if radio then
+        local circle = check:CreateTexture(nil, "ARTWORK")
+        circle:SetAllPoints()
+        circle:SetAtlas("common-radiobutton-circle")
+        local dot = check:CreateTexture(nil, "OVERLAY")
+        dot:SetAllPoints()
+        dot:SetAtlas("common-radiobutton-dot")
+        check:SetCheckedTexture(dot)
+    end
+    check.label = Theme.Text(check, "GameFontHighlightSmall")
+    check.label:SetPoint("LEFT", check, "RIGHT", 5, 0)
+    check.label:SetText(text or "")
+    check:SetHitRectInsets(0, -math.ceil(check.label:GetStringWidth()) - 5, 0, 0)
+    return check
+end
+
 local function Framed(button)
     button.rim = Theme.Fill(button, "line")
     button.fill = button:CreateTexture(nil, "BORDER")
@@ -310,7 +386,8 @@ function Theme.Window(name, width, height, title, parent, template)
     window:Hide()
     window:SetSize(width, height)
     window:EnableMouse(true)
-    window.TitleContainer.TitleText:SetText(title)
+    window.TitleText = window.TitleContainer.TitleText
+    window.TitleText:SetText(title)
     local back = window:CreateTexture(nil, "BACKGROUND", nil, -8)
     back:SetPoint("TOPLEFT", 4, -4)
     back:SetPoint("BOTTOMRIGHT", -4, 4)

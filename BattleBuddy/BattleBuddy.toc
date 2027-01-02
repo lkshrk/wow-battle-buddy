@@ -48,7 +48,10 @@ PetList.lua
 QueuePanel.lua
 EnemyAbilities.lua
 SaveTeamDialog.lua
+EditWindow.lua
 Dev.lua
+LoadPrompt.lua
 AutoLoad.lua
 BattlePanel.lua
+SettingsWindow.lua
 BattleBuddy.lua

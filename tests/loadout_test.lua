@@ -80,7 +80,7 @@ BattleBuddyScript = {}
 dofile(root .. "/BattleBuddy/Script/Runtime.lua")
 BattleBuddyPetList = { Find = function() end }
 BattleBuddyPetCard = { Attach = function() end, Update = function() end }
-for _, name in ipairs({ "Theme", "TargetDetection", "Loadout", "Stage", "XPBuffs", "TopStrip" }) do
+for _, name in ipairs({ "Theme", "TargetDetection", "Loadout", "Stage", "XPBuffs", "TopStrip", "Repeat" }) do
     dofile(root .. "/BattleBuddy/" .. name .. ".lua")
 end
 local L, Stage, Strip = BattleBuddyLoadout, BattleBuddyStage, BattleBuddyTopStrip
@@ -245,7 +245,7 @@ StaticPopup_Show = function(...) asked = { ... } end
 local function Target() Frames.Fire(Strip.events, "OnEvent", "PLAYER_TARGET_CHANGED") end
 
 Target()
-Frames.AssertShown(strip.load, false); Frames.AssertShown(strip.loaded, false)
+Frames.AssertShown(strip.load, false); Frames.AssertShown(strip.again, false)
 
 BattleBuddyScript.SetLoadedTeam(nil, nil)
 openResult = {}
@@ -287,7 +287,7 @@ L.Refresh()
 Frames.AssertText(strip.team, "Squirt"); Equal(strip.pets[1].petName, "My Pet"); Equal(strip.pets[2].petName, "Species 77"); Equal(strip.pets[3].petName, "Leveling pet")
 BattleBuddyScript.SetLoadedTeam(BattleBuddyDB, two.teamID)
 Frames.AssertText(strip.team, "Other")
-Frames.AssertShown(strip.loaded, true); Frames.AssertShown(strip.load, false)
+Frames.AssertShown(strip.again, true); Frames.AssertShown(strip.load, false)
 loads = nil
 L.DropPet(1, "BattlePet-6")
 Equal(L.RequestLoad(one.teamID), nil)
@@ -317,6 +317,6 @@ Strip.SetTarget({ name = "Two of them", state = "ambiguous" })
 Frames.Fire(stage.save, "OnClick")
 Equal(#opened.opts.draft.targets, 0)
 Strip.SetTarget(nil)
-for _, part in ipairs({ "load", "loaded", "more", "team", "detail", "label", "arrow" }) do Frames.AssertShown(strip[part], false) end
+for _, part in ipairs({ "load", "again", "more", "team", "detail", "label", "arrow" }) do Frames.AssertShown(strip[part], false) end
 for _, f in ipairs({ L.events, Strip.events, Stage.events, cards[1], host }) do Equal(f:GetScript("OnUpdate"), nil) end
 print("loadout_test.lua: passed")

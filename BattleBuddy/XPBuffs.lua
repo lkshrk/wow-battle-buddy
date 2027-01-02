@@ -103,6 +103,21 @@ local function Held(state)
     return waiting.spell
 end
 
+--- The ticked buff to use next, and whether the last one is still on its way.
+function XP.Next()
+    local state = XP.State()
+    local held = Held(state)
+    return state.next, state.next ~= nil and held == state.next.source.spell
+end
+
+--- Call after a click has used the buff.
+function XP.Used(entry)
+    waiting = { source = entry.source, spell = entry.source.spell, stock = entry.stock, since = GetTime() }
+    BattleBuddyTopStrip.PaintXP()
+    C_Timer.After(WAIT + 0.1, BattleBuddyTopStrip.PaintXP)
+    C_Timer.After(LATE + 0.1, BattleBuddyTopStrip.PaintXP)
+end
+
 --- Returns whether a missing buff wants to stand out.
 function XP.Refresh(quiet)
     if not button or InCombat() then return false end
@@ -249,10 +264,7 @@ function XP.Mount(parent)
         if mouse == "RightButton" then return XP.Toggle() end
         local source = mouse == "LeftButton" and self.use
         if not source then return end
-        waiting = { source = source, spell = source.spell, stock = self.stock, since = GetTime() }
-        BattleBuddyTopStrip.PaintXP()
-        C_Timer.After(WAIT + 0.1, BattleBuddyTopStrip.PaintXP)
-        C_Timer.After(LATE + 0.1, BattleBuddyTopStrip.PaintXP)
+        XP.Used({ source = source, stock = self.stock })
     end)
     button:HookScript("OnHide", function() if XP.list then XP.list:Hide() end end)
     Theme.Tooltip(button, Help, "ANCHOR_BOTTOMRIGHT")

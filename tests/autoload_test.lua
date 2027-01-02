@@ -241,9 +241,27 @@ pvp = secret
 outcome(1)
 pvp = false
 outcome(1)
+pvp = secret
+A.OnEvent("PET_BATTLE_OPENING_START")
+pvp = true
+A.OnEvent("PET_BATTLE_FINAL_ROUND", 1)
+A.OnEvent("PET_BATTLE_OVER")
+A.OnEvent("PET_BATTLE_CLOSE")
+-- After a /reload in a battle its start is never seen.
+A.OnEvent("PET_BATTLE_FINAL_ROUND", 2)
+A.OnEvent("PET_BATTLE_OVER")
+A.OnEvent("PET_BATTLE_CLOSE")
+-- Or it comes before the loaded team is restored.
+BattleBuddyScript.SetLoadedTeam(nil, nil)
+A.OnEvent("PET_BATTLE_OPENING_START")
+BattleBuddyScript.SetLoadedTeam(BattleBuddyDB, first.teamID)
+A.OnEvent("PET_BATTLE_FINAL_ROUND", 2)
+A.OnEvent("PET_BATTLE_OVER")
+A.OnEvent("PET_BATTLE_CLOSE")
+pvp = false
 local pve, versus = T.SplitRecord(T.GetTeam(BattleBuddyDB, first.teamID))
 assert(pve.wins == 3 and pve.losses == 1 and pve.draws == 2, "battles against NPCs")
-assert(versus.wins == 1 and versus.losses == 2 and versus.draws == 0, "battles against players")
+assert(versus.wins == 2 and versus.losses == 4 and versus.draws == 0, "battles against players")
 assert(dev["autoload-prompt"])
 dev["autoload-prompt"][1]()
 assert(A.prompt and A.prompt.preview)

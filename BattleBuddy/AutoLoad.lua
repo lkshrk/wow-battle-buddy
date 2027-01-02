@@ -144,13 +144,20 @@ local function AllDead(owner)
     return true
 end
 
+local function AgainstNPC()
+    return Public(Read(C_PetBattles.IsPlayerNPC, 2), "boolean")
+end
+
 function A.OnEvent(event, winner)
     if event == "PLAYER_REGEN_DISABLED" then A.Cancel()
     elseif event == "PET_BATTLE_OPENING_START" then
         A.Cancel()
-        activeBattle = { store = loadedStore, id = loadedID,
-            pvp = Read(C_PetBattles.IsPlayerNPC, 2) == false }
-    elseif event == "PET_BATTLE_FINAL_ROUND" and activeBattle and not activeBattle.finished then
+        activeBattle = { store = loadedStore, id = loadedID, npc = AgainstNPC() }
+    elseif event == "PET_BATTLE_FINAL_ROUND" and not (activeBattle and activeBattle.finished) then
+        -- After a /reload the start was missed, or came before the loaded team was restored.
+        activeBattle = activeBattle or {}
+        if not activeBattle.id then activeBattle.store, activeBattle.id = loadedStore, loadedID end
+        if activeBattle.npc == nil then activeBattle.npc = AgainstNPC() end
         activeBattle.finished = true
         winner = Public(winner, "number")
         if (winner == 0 or winner == 1 or winner == 2) and AllDead(1) and AllDead(2) then
@@ -165,7 +172,7 @@ function A.OnEvent(event, winner)
             if team then
                 local record = team.winrecord or { wins = 0, losses = 0, draws = 0 }
                 record[result] = record[result] + 1
-                if activeBattle.pvp then
+                if activeBattle.npc == false then
                     record.pvp = record.pvp or {}
                     record.pvp[result] = (record.pvp[result] or 0) + 1
                 end

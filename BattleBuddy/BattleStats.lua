@@ -255,6 +255,10 @@ local function OnEvent(_, event, value)
     Render(Stats.display, pets, currentRound)
 end
 
+function Stats.Refresh()
+    if Stats.display then OnEvent(nil, "SETTING_CHANGED") end
+end
+
 Stats.events = CreateFrame("Frame")
 for _, event in ipairs({ "ADDON_LOADED", "PET_BATTLE_OPENING_START", "PET_BATTLE_OPENING_DONE",
     "PET_BATTLE_CLOSE", "PET_BATTLE_HEALTH_CHANGED", "PET_BATTLE_MAX_HEALTH_CHANGED",

@@ -40,7 +40,8 @@ local function SetAutoLoad(choice)
         return
     end
     if mode then
-        BattleBuddyConfig.SetSetting("onTarget", mode)
+        local setting = Settings.GetSetting and Settings.GetSetting("BattleBuddy_onTarget")
+        if setting then setting:SetValue(mode) else BattleBuddyConfig.SetSetting("onTarget", mode) end
         BattleBuddyAutoLoad.Cancel()
     end
     print("|cff00ff98BattleBuddy|r — " .. targetAnswers[BattleBuddyConfig.GetSetting("onTarget")])
@@ -69,10 +70,12 @@ local function RegisterSettings()
         for _, option in ipairs({
             { "loadHealthiestPets", "Load the healthiest copy of a pet",
                 "If a pet of the team is hurt and you own a healthier copy, that copy is loaded instead." },
-            { "battleInfo", "Show battle info", "The round, health, power and speed in pet battles." },
-            { "enemyAbilities", "Show enemy abilities", "The enemy pet's abilities with their cooldowns." },
+            { "battleInfo", "Show battle info", "The round, health, power and speed in pet battles.", BattleBuddyBattleStats },
+            { "enemyAbilities", "Show enemy abilities", "The enemy pet's abilities with their cooldowns.", BattleBuddyEnemyAbilities },
         }) do
-            Settings.CreateCheckbox(category, Register(option[1], option[2]), option[3])
+            local setting, display = Register(option[1], option[2]), option[4]
+            Settings.CreateCheckbox(category, setting, option[3])
+            if display then setting:SetValueChangedCallback(function() display.Refresh() end) end
         end
     end
 

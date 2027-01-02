@@ -236,3 +236,18 @@ K.Test("Autobattle plays a turn against a player and then waits for the opponent
     Panel.frame.auto:Click()
     K.Equal("ability 1, ability 1", table.concat(battle.used, ", "), "the second turn")
 end)
+
+K.Test("the battle settings take effect during a battle", function()
+    K.Battle()
+    local stats, abilities = BattleBuddyBattleStats.display, BattleBuddyEnemyAbilities.frame
+    K.True(stats.round:IsShown() and abilities:IsShown(), "the displays are not up")
+    for key, shown in pairs({ battleInfo = function() return stats.round:IsShown() end,
+        enemyAbilities = function() return abilities:IsShown() end }) do
+        local setting = Settings.GetSetting("BattleBuddy_" .. key)
+        K.Later(function() setting:SetValue(true) end)
+        setting:SetValue(false)
+        K.True(not shown(), key .. " stays visible after turning it off")
+        setting:SetValue(true)
+        K.True(shown(), key .. " stays hidden after turning it on")
+    end
+end)

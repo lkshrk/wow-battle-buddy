@@ -121,6 +121,18 @@ K.Test("a reload with other pets in the slots forgets the team", function()
     K.Equal(nil, BattleBuddyDB.loadedTeam, "the remembered team")
 end)
 
+K.Test("a battle counted while the record is edited is kept", function()
+    local team = Loaded("Counting", trio, { winrecord = { wins = 5, losses = 1, draws = 0, pvp = { wins = 2 } } })
+    Dialog.Open("save", { store = BattleBuddyDB, teamID = team.teamID })
+    Teams.EditTeam(BattleBuddyDB, team.teamID, { winrecord = { wins = 6, losses = 1, draws = 0, pvp = { wins = 3 } } })
+    Dialog.draft.winrecord.losses = 4
+    K.True(Dialog.Save(), "the team was not saved")
+    local record = Saved(team).winrecord
+    K.Equal(6, record.wins, "the wins")
+    K.Equal(4, record.losses, "the losses")
+    K.Equal(3, record.pvp.wins, "the wins against players")
+end)
+
 K.Test("saving keeps a new name the team got elsewhere", function()
     local team = Loaded("Before", trio)
     Dialog.Open("save", { store = BattleBuddyDB, teamID = team.teamID })

@@ -316,7 +316,8 @@ function Stage.Refresh()
         frame.pvp:SetText(Record("PvP", pvp))
     end
     local changed = Loadout.HasChanges()
-    frame.save:SetEnabled(Loadout.CanSave())
+    local filled = Loadout.Pet(1).id or Loadout.Pet(2).id or Loadout.Pet(3).id
+    frame.save:SetEnabled(team and Loadout.CanSave() or not team and filled ~= nil)
     frame.save:SetPrimary(changed)
     Stage.ShowMessage()
     for slot, card in ipairs(Stage.cards) do PaintCard(card, slot) end
@@ -325,6 +326,10 @@ end
 function Stage.Flash()
     if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_ABILITY_PAGE_TURN) end
     for _, card in ipairs(Stage.cards or {}) do card.flash.animation:Restart() end
+end
+
+local function SaveNew()
+    if not BattleBuddyTopStrip or BattleBuddyTopStrip.SaveTarget() == nil then Loadout.OpenSaveTeam("saveAs") end
 end
 
 function Stage.Mount(parent)
@@ -349,12 +354,19 @@ function Stage.Mount(parent)
     frame.pve:SetPoint("TOPLEFT", 560, -9)
     frame.pvp = Theme.Text(frame, "GameFontHighlightSmall", nil, 200)
     frame.pvp:SetPoint("TOPLEFT", 560, -25)
-    frame.save = Theme.Button(frame, "Save", 112)
-    frame.save:SetPoint("TOPLEFT", 750, -10)
-    frame.save:SetScript("OnClick", function() Loadout.OpenSaveTeam("save") end)
-    frame.saveAs = Theme.Button(frame, "Save as new", 112)
-    frame.saveAs:SetPoint("TOPLEFT", 868, -10)
-    frame.saveAs:SetScript("OnClick", function() Loadout.OpenSaveTeam("saveAs") end)
+    frame.save = Theme.Button(frame, "Save", 84)
+    frame.save:SetPoint("TOPLEFT", 868, -10)
+    frame.save:SetScript("OnClick", function()
+        if Loadout.Loaded() then Loadout.OpenSaveTeam("save") else SaveNew() end
+    end)
+    Theme.Tooltip(frame.save, function()
+        local team = Loadout.Loaded()
+        return team and "Save the slots in " .. team.name or "Save the slots as a new team"
+    end)
+    frame.saveMenu = Theme.SignButton(frame, "common-dropdown-icon-next", 12, 26, 26, true, function(_, root)
+        root:CreateButton("Save as new team", SaveNew)
+    end)
+    frame.saveMenu:SetPoint("LEFT", frame.save, "RIGHT", 2, 0)
     Stage.cards = {}
     for slot = 1, 3 do Stage.cards[slot] = Card(frame, slot) end
     frame:SetScript("OnShow", function()

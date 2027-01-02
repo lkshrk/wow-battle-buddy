@@ -138,6 +138,12 @@ Scenes["edit-question"] = function()
 end
 Scenes["edit-alternatives"] = function() EditTeam("Dragon breaker").FindAlternatives(3) end
 Scenes["team-herder"] = function() BattleBuddyTeamDialogs.Herder(BattleBuddyDB) end
+Scenes["revive"] = function()
+    C_Item.GetItemCount = function(item) return item == 86143 and 128 or 0 end
+    C_Item.GetItemIconByID = function() return 133675 end
+    C_Spell.GetSpellCooldown = function() return { startTime = GetTime() - 18, duration = 480 } end
+    BattleBuddyTopStrip.Refresh()
+end
 Scenes["settings"] = function() BattleBuddySettingsWindow.Open() end
 Scenes["import"] = function() BattleBuddyTeamMenus.Import(BattleBuddyDB, {}) end
 Scenes["edit-target"] = function()

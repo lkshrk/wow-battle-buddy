@@ -79,12 +79,7 @@ local function SetJournalWindow(enabled)
     end
 end
 
-local function CogMenu(_, root)
-    root:CreateButton("Settings", function()
-        if not InCombat() and BattleBuddyConfig.OpenSettings then BattleBuddyConfig.OpenSettings() end
-    end)
-    root:CreateButton("Show Blizzard's pet journal", function() SetJournalWindow(false) end)
-end
+function Window.ShowJournal() SetJournalWindow(false) end
 
 local function Shelf(frame, x)
     local shelf = Theme.Panel(frame, 486, 370)
@@ -109,9 +104,14 @@ local function CreateWindow()
     frame.close:SetScript("OnClick", function()
         if not InCombat() and HideUIPanel and CollectionsJournal then HideUIPanel(CollectionsJournal) end
     end)
-    frame.cog = Theme.SignButton(frame, "QuestLog-icon-setting", 14, 22, 20, false, CogMenu)
+    frame.cog = Theme.SignButton(frame, "QuestLog-icon-setting", 14, 22, 20)
+    frame.cog:SetScript("OnClick", function()
+        local settings = BattleBuddySettingsWindow and BattleBuddySettingsWindow.frame
+        if settings and settings:IsShown() then return settings:Hide() end
+        if not InCombat() and BattleBuddyConfig.OpenSettings then BattleBuddyConfig.OpenSettings() end
+    end)
     frame.cog:SetPoint("RIGHT", frame.close, "LEFT", -2, 0)
-    Theme.Tooltip(frame.cog, function() return "Settings and Blizzard's journal" end)
+    Theme.Tooltip(frame.cog, function() return "Settings" end)
 
     frame.strip = BattleBuddyTopStrip.Mount(frame)
     frame.strip:SetPoint("TOPLEFT", 8, -28)

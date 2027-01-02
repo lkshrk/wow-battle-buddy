@@ -47,7 +47,7 @@ local function Target(value)
     local id = Number(Compatibility.ReadField(value, "npcID"))
     local name = Compatibility.PublicValueOfType(Compatibility.ReadField(value, "name"), "string")
     if name then name = name:match("^%s*(.-)%s*$"); if name == "" then name = nil end end
-    if id and id > 0 and id % 1 == 0 then return id, name or ("NPC " .. id) end
+    if id and id > 0 and id % 1 == 0 then return id, name or Compatibility.CreatureName(id) or "NPC " .. id end
     if name then
         local key = name:lower():gsub("[%p%s]+$", "")
         if key ~= "" then return "name:" .. key, name end

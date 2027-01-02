@@ -56,7 +56,7 @@ local function Matches(team, search)
     end
     local function Has(text) return text and text:lower():find(search, 1, true) ~= nil end
     if Has(team.name) then return true end
-    for _, name in pairs(team.targetNames or {}) do if Has(name) then return true end end
+    for _, id in ipairs(team.targets or {}) do if Has(T.TargetName(team, id)) then return true end end
     for index = 1, 3 do
         local pet = Pet(team, index)
         if Has(pet.name) or Has(pet.speciesName) then return true end
@@ -723,7 +723,7 @@ function P.Mount(parent)
         P.Refresh()
     end)
     frame.search:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus(); query = ""; P.Refresh() end)
-    frame.menu = Theme.ArrowButton(frame, "Teams menu", 112, 26, function(_, root)
+    frame.menu = Theme.ArrowButton(frame, "More", 112, 26, function(_, root)
         if not Combat() and Store() then BattleBuddyTeamMenus.Teams(root, Store(), Callbacks()) end
     end)
     frame.menu:SetPoint("TOPLEFT", 360, -2)

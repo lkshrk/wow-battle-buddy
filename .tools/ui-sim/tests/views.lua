@@ -93,9 +93,8 @@ K.Test("the Pet Journal panel lists encounters while the window is off", functio
             BattleBuddyWindow.toggle:Click()
         end
     end)
-    window.cog:OpenMenu()
-    K.Pump()
-    K.Choose("Show Blizzard's pet journal")
+    window.cog:Click()
+    BattleBuddySettingsWindow.frame.journal:Click()
     SlashCmdList.BATTLEBUDDY("")
     K.Pump()
     local surface = BattleBuddyPetJournalSurface

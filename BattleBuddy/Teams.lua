@@ -278,7 +278,11 @@ local function Place(store, team, destination)
     team.groupID = destination
 end
 
+local batching = false
+
 local function Reconcile(store)
+    if batching then return end
+    if Teams.onReconcile then Teams.onReconcile() end
     local order, seen = { Favorites, Ungrouped }, { [Favorites] = true, [Ungrouped] = true }
     for _, id in ipairs(store.groupOrder) do
         if store.groupsByID[id] and not seen[id] then order[#order + 1], seen[id] = id, true end
@@ -371,6 +375,18 @@ function Teams.Initialize(rawStore)
     Reconcile(store)
     return store, status
 end
+
+--- Runs many changes and puts the store in order once at the end, also after an error.
+function Teams.Batch(store, change)
+    batching = true
+    local ok, result = pcall(change)
+    batching = false
+    Reconcile(store)
+    if not ok then error(result, 0) end
+    return result
+end
+
+function Teams.IsValid(team) return NormalizeTeam(team) ~= nil end
 
 function Teams.SplitRecord(team)
     local record, pve, pvp = team.winrecord or {}, {}, {}
@@ -686,4 +702,17 @@ function Teams.EffectivePreferences(store, id, defaults)
         for key, value in pairs(layer) do result[key] = value end
     end
     return result
+end
+
+--- The name of a team's target, as good as it is known.
+function Teams.TargetName(team, id)
+    local name = (team.targetNames or {})[id]
+    if name then return name end
+    if type(id) == "string" then return id:sub(6) end
+    for _, record in ipairs(BattleBuddyEncounterContent and BattleBuddyEncounterContent.Records or {}) do
+        for _, selector in ipairs(record.selectors) do
+            if selector.npcID == id then return record.display.fallbackLabel end
+        end
+    end
+    return BattleBuddyCompatibility.CreatureName(id) or "NPC " .. id
 end

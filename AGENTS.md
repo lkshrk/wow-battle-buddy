@@ -128,7 +128,7 @@ Everything is cached in `~/.cache/battlebuddy/ui-sim` (`BB_UI_SIM_DIR` overrides
 
 `test` runs without game art, so a missing texture or atlas goes unnoticed. It fails on a Lua error, a failed test, a test file that ran nothing, a missing canary or too little coverage.
 
-`shots` takes view names as arguments. It also needs an installed game for the art (`WOW_ROOT`; mounted read-only) and a Vulkan or GL driver. Without names it draws `journal`, `window-queue`, `save-team-dialog`, `autoload-prompt`, `battle-panel`, `battle-stats` and `battle-enemy-abilities`; other `/bb dev` view names work too. It prints the folder with the pictures. It lists layout problems without failing on them, so read the list.
+`shots` takes view names as arguments. It also needs an installed game for the art (`WOW_ROOT`; mounted read-only) and a Vulkan or GL driver. Without names it draws `journal`, `window-queue`, `save-team-dialog`, `autoload-prompt`, `battle-panel`, `battle-stats`, `battle-enemy-abilities` and `battle` (all three on Blizzard's battle frame); other `/bb dev` view names work too. It prints the folder with the pictures. It lists layout problems without failing on them, so read the list.
 
 ### Error guard and canaries
 
@@ -136,9 +136,13 @@ The simulator drops errors raised in many callbacks. The staged copy of the addo
 
 A new callback route needs a wrapper in `guard.lua` (unless the simulator reports it itself), a route in `canary.lua` and its name in `CANARIES` in `scripts/ui-sim-check.py`.
 
+### Battles
+
+The simulator has no pet battles. `K.Battle()` in `.tools/ui-sim/kit.lua` answers for `C_PetBattles` and opens Blizzard's own battle frame, so the battle tests use the real buttons. Change the table it returns, then call `battle.Fire(event)`. It proves layout and wiring, not what the client returns in a real battle.
+
 ### Coverage
 
-Every UI file (one that creates font strings, textures, buttons, edit boxes, scroll frames or sliders) needs at least 50% of its functions to run in the simulator tests. The one exception is `BattlePanel.lua`, with a floor of 40%, because its battle half needs pets in a battle. `EXCEPTIONS` in `scripts/ui-sim-coverage.py` holds it, and the check fails once the file reaches 50% until the entry is removed. Give a new UI file a test, not an exception. To see each file's share, run `python3 -I scripts/ui-sim-coverage.py` with the path of the last run's `test.log` and `--list`. That log is in `out/<checkout id>/` under the cache folder.
+Every UI file (one that creates font strings, textures, buttons, edit boxes, scroll frames or sliders) needs at least 50% of its functions to run in the simulator tests. No file has an exception (`EXCEPTIONS` in `scripts/ui-sim-coverage.py`). Give a new UI file a test, not an exception. To see each file's share, run `python3 -I scripts/ui-sim-coverage.py` with the path of the last run's `test.log` and `--list`. That log is in `out/<checkout id>/` under the cache folder.
 
 ## Pull requests
 

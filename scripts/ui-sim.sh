@@ -25,7 +25,7 @@ if [[ "${BB_UI_SIM_UNSANDBOXED:-}" == 1 ]] \
     || [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
     unsandboxed=1
 fi
-VIEWS=(journal window-queue save-team-dialog autoload-prompt battle-panel battle-stats battle-enemy-abilities)
+VIEWS=(journal window-queue save-team-dialog autoload-prompt battle-panel battle-stats battle-enemy-abilities battle)
 
 usage() { sed -n '2,4s/^# //p' "$0" >&2; exit 1; }
 die() { echo "ui-sim: $*" >&2; exit 1; }

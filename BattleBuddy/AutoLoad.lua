@@ -36,20 +36,17 @@ end
 
 function A.Cancel()
     A.prompt = nil
-    if A.frame then A.frame:Hide() end
+    BattleBuddyLoadPrompt.Hide()
 end
 
 local function PaintPrompt()
-    local prompt, frame = A.prompt, A.frame
-    frame.target:SetText(prompt.name)
-    frame.team:SetText(prompt.teams[prompt.index].name)
-    frame.count:SetText(prompt.index .. " / " .. #prompt.teams)
-    frame:Show()
+    BattleBuddyLoadPrompt.Show(A.prompt)
+    A.frame = BattleBuddyLoadPrompt.frame
 end
 
-function A.Cycle(delta)
-    if not A.prompt or Locked() then return end
-    A.prompt.index = (A.prompt.index - 1 + delta) % #A.prompt.teams + 1
+function A.Pick(index)
+    if not A.prompt or not A.prompt.teams[index] or Locked() then return end
+    A.prompt.index = index
     PaintPrompt()
 end
 
@@ -71,45 +68,8 @@ function A.LoadPrompt()
 end
 
 local function ShowPrompt(target, teams, preview)
-    if not A.frame then
-        local frame = CreateFrame("Frame", "BattleBuddyAutoLoadPrompt", UIParent, "BackdropTemplate")
-        A.frame = frame
-        frame:SetSize(340, 158)
-        frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-        frame:SetFrameStrata("DIALOG")
-        frame:SetScript("OnHide", function() A.prompt = nil end)
-        if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = "BattleBuddyAutoLoadPrompt" end
-        frame:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 16 })
-        frame:SetBackdropColor(0.04, 0.04, 0.04, 1)
-        local function Label(font, y)
-            local label = frame:CreateFontString(nil, "OVERLAY", font)
-            label:SetPoint("TOP", frame, "TOP", 0, y)
-            label:SetWidth(260)
-            label:SetWordWrap(false)
-            return label
-        end
-        frame.title = Label("GameFontNormal", -14)
-        frame.title:SetText("Prompt To Load")
-        frame.target = Label("GameFontHighlight", -36)
-        frame.team = Label("GameFontNormal", -63)
-        frame.team:SetWidth(220)
-        frame.count = Label("GameFontHighlightSmall", -85)
-        local function Button(text, width, x, y, callback)
-            local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-            button:SetSize(width, 24)
-            button:SetPoint("TOP", frame, "TOP", x, y)
-            button:SetText(text)
-            button:SetScript("OnClick", callback)
-            return button
-        end
-        frame.previous = Button("<", 26, -143, -58, function() A.Cycle(-1) end)
-        frame.next = Button(">", 26, 143, -58, function() A.Cycle(1) end)
-        frame.load = Button("Load", 110, -60, -117, A.LoadPrompt)
-        frame.cancel = Button("Cancel", 110, 60, -117, A.Cancel)
-    end
-    A.prompt = { key = Key(target), name = Public(target.name, "string") or "Unknown target",
-        teams = teams, index = 1, preview = preview }
+    A.prompt = { key = Key(target), name = Public(target.name, "string") or "Unknown target", target = target,
+        teams = teams, index = 1, preview = preview, unsaved = not preview and BattleBuddyLoadout.HasChanges() }
     PaintPrompt()
 end
 
@@ -215,6 +175,7 @@ A.events:SetScript("OnEvent", function(_, event, ...) A.OnEvent(event, ...) end)
 BattleBuddyDev.RegisterView("autoload-prompt", function()
     if Locked() then return false end
     ShowPrompt({ state = "unique", key = 1, name = "Preview target" },
-        { { name = "Preview team" }, { name = "Another preview team" } }, true)
+        { { name = "Preview team", pets = { 39, 40, 41 }, tags = {}, notes = "A note for the preview" },
+            { name = "Another preview team", pets = { 42, "random:0", 0 }, tags = {} } }, true)
     return true
-end, A.Cancel, function() return A.frame and A.frame:IsShown() end)
+end, A.Cancel, function() return BattleBuddyLoadPrompt.frame and BattleBuddyLoadPrompt.frame:IsShown() end)

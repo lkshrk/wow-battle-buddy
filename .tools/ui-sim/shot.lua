@@ -131,12 +131,8 @@ Scenes["edit-team"] = function()
 end
 Scenes["edit-alternatives"] = function() EditTeam("Dragon breaker").FindAlternatives(3) end
 Scenes["team-herder"] = function() BattleBuddyTeamDialogs.Herder(BattleBuddyDB) end
-Scenes["group-preferences"] = function()
-    Groups(1)
-    for _, group in ipairs(BattleBuddyTeams.ListGroups(BattleBuddyDB)) do
-        if group.name == "Group 1" then BattleBuddyTeamDialogs.Preferences(BattleBuddyDB, group.groupID).types[3]:Click() end
-    end
-end
+Scenes["settings"] = function() BattleBuddySettingsWindow.Open() end
+Scenes["import"] = function() BattleBuddyTeamMenus.Import(BattleBuddyDB, {}) end
 Scenes["edit-target"] = function()
     local teams = BattleBuddyTeams.ListTeams(BattleBuddyDB)
     for index = 1, 2 do BattleBuddyTeams.AttachTarget(BattleBuddyDB, teams[index].teamID, { npcID = 11, name = "Aki the Chosen" }) end
@@ -246,6 +242,7 @@ local function Windows()
         if child.TitleText and child.accept then Take(child) end
     end
     Take(BattleBuddyAutoLoad.frame)
+    Take(BattleBuddySettingsWindow.frame)
     Take(BattleBuddyBattlePanel.preview)
     Take(BattleBuddyBattleStats.preview)
     Take(BattleBuddyEnemyAbilities.preview)

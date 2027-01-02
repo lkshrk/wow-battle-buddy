@@ -10,6 +10,7 @@ local function OpenPetJournal()
 end
 
 local function OpenSettings(category)
+    if BattleBuddySettingsWindow then return BattleBuddySettingsWindow.Open() end
     if Settings and category then
         Settings.OpenToCategory(category:GetID())
         return true

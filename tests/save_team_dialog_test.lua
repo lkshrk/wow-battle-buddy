@@ -17,10 +17,6 @@ CreateFrame = function(...)
     function f:SetupMenu(callback) self.menu = callback end
     function f:SetDefaultText(value) self.text = value end
     function f:OverrideText(value) self.text = value end
-    if (select(4, ...) or ""):find("DefaultPanelFlatTemplate", 1, true) then
-        f.TitleContainer = CreateFrame("Frame", nil, f)
-        f.TitleContainer.TitleText = f.TitleContainer:CreateFontString()
-    end
     return f
 end
 Frames.Create = CreateFrame

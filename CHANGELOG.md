@@ -11,8 +11,9 @@
 - Every team in the list shows its note, its target and script, and its record against the game and against players. A right-click holds everything you can do with it.
 - Line up pets for leveling in the queue, change the order by dragging, and see how far each one is.
 - Organize saved teams in groups, and import or export them as Rematch team strings.
-- Targeting an enemy loads the team you saved for it. If your slots have unsaved changes, it asks first. Turn this off with /bb autoload off, or use /bb autoload prompt to be asked first.
+- Targeting an enemy loads the team you saved for it. If your slots have unsaved changes, it asks first. Turn this off with /bb autoload off, or use /bb autoload prompt to choose from your teams for it first.
 - Wins, losses and draws of every team are counted automatically, separately for battles against NPCs and players.
-- Blizzard's settings hold the few BattleBuddy options: what targeting an enemy does, loading the healthiest copy of a pet, battle info and enemy abilities.
+- Edit a team on one page: name, group, note, pets with all their abilities, targets and script. Script errors show while you type.
+- The cog opens five settings: what targeting an enemy does, loading the healthiest copy of a pet, battle info, enemy abilities and the Autobattle key.
 - In pet battles, the Autobattle button runs the loaded team's script, one step per click or key press.
 - Health, power and speed show under both health bars, and the enemy's abilities show their cooldowns.

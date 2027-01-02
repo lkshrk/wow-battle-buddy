@@ -38,7 +38,7 @@ local function Key(command)
     return type(value) == "string" and value or ""
 end
 
-local function AutoKey()
+function Panel.AutoKey()
     local key = Key(AUTO)
     if key ~= "" then return key end
     key = Public(BattleBuddyConfig.GetSetting("battleAutobattleKey"))
@@ -83,7 +83,7 @@ function Panel.Binding(state)
     if state ~= "down" or held then return end
     held = true
     heldKeys = { GetBindingKey(AUTO) }
-    heldKeys[#heldKeys + 1] = AutoKey()
+    heldKeys[#heldKeys + 1] = Panel.AutoKey()
     Advance()
 end
 
@@ -147,8 +147,8 @@ local function UpdateBindings()
         if released then held, heldKeys = false, {} end
     end
     ClearOverrideBindings(Panel.events)
-    if InBattle() and AutoKey() ~= "" then
-        SetOverrideBinding(Panel.events, false, AutoKey(), AUTO)
+    if InBattle() and Panel.AutoKey() ~= "" then
+        SetOverrideBinding(Panel.events, false, Panel.AutoKey(), AUTO)
     end
 end
 
@@ -157,7 +157,7 @@ local function EndCapture(frame)
     frame.capture:Hide()
 end
 
-local function SaveKey(frame, key)
+function Panel.SaveKey(key)
     if InCombat() then return end
     if key ~= "" then held, heldKeys = true, { key } end
     local assigned = { GetBindingKey(AUTO) }
@@ -167,9 +167,18 @@ local function SaveKey(frame, key)
     end
     if #assigned > 0 then SaveBindings(GetCurrentBindingSet()) end
     BattleBuddyConfig.SetSetting("battleAutobattleKey", key)
-    EndCapture(frame)
     UpdateBindings()
     Panel.Refresh()
+end
+
+--- The name to bind for a pressed key; nothing for a modifier alone.
+function Panel.PressedKey(key)
+    key = Public(key)
+    if type(key) ~= "string" or key:match("^[LR]SHIFT$") or key:match("^[LR]CTRL$") or key:match("^[LR]ALT$") then return end
+    if IsShiftKeyDown() then key = "SHIFT-" .. key end
+    if IsControlKeyDown() then key = "CTRL-" .. key end
+    if IsAltKeyDown() then key = "ALT-" .. key end
+    return key
 end
 
 local function CreatePanel(parent, preview)
@@ -248,22 +257,18 @@ local function CreatePanel(parent, preview)
     frame.auto:SetScript("OnClick", Advance)
     frame.bind:SetScript("OnClick", function(_, mouse)
         if InCombat() then return end
-        if mouse == "RightButton" then SaveKey(frame, ""); return end
+        if mouse == "RightButton" then Panel.SaveKey(""); EndCapture(frame); return end
         frame.capture:Show()
         frame.capture:EnableKeyboard(true)
         frame.capture:SetPropagateKeyboardInput(false)
     end)
     frame.capture:SetScript("OnKeyDown", function(_, key)
         if InCombat() then return end
-        key = Public(key)
-        if type(key) ~= "string" then return end
-        if key == "ESCAPE" then EndCapture(frame); return end
-        if key == "LSHIFT" or key == "RSHIFT" or key == "LCTRL" or key == "RCTRL"
-            or key == "LALT" or key == "RALT" then return end
-        if IsShiftKeyDown() then key = "SHIFT-" .. key end
-        if IsControlKeyDown() then key = "CTRL-" .. key end
-        if IsAltKeyDown() then key = "ALT-" .. key end
-        SaveKey(frame, key)
+        if Public(key) == "ESCAPE" then EndCapture(frame); return end
+        key = Panel.PressedKey(key)
+        if not key then return end
+        Panel.SaveKey(key)
+        EndCapture(frame)
     end)
     frame:SetMovable(true)
     frame:EnableMouse(true)
@@ -424,7 +429,7 @@ function Panel.Refresh()
     local reason = Reason()
     frame.reason:SetText(reason or "")
     if reason then frame.auto:Disable() else frame.auto:Enable() end
-    frame.key:SetText(AutoKey())
+    frame.key:SetText(Panel.AutoKey())
     Facts(frame)
     Effectiveness(frame)
     frame:Show()

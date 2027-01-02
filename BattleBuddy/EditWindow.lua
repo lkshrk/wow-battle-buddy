@@ -341,35 +341,13 @@ end
 
 local function BuildScript()
     Heading(265, -400, "Script", "runs when you press the Autobattle key; paste a shared script here")
-    local well = Theme.Well(frame, 481, 130)
-    well:SetPoint("TOPLEFT", 263, -420)
-    local scroll = CreateFrame("ScrollFrame", nil, well)
-    scroll:SetPoint("TOPLEFT", 8, -8)
-    scroll:SetPoint("BOTTOMRIGHT", -18, 8)
-    local edit = CreateFrame("EditBox", nil, scroll)
-    edit:SetSize(455, 114)
-    edit:SetMultiLine(true)
-    edit:SetAutoFocus(false)
-    edit:SetFontObject("ChatFontNormal")
-    edit:SetJustifyH("LEFT")
-    edit:SetJustifyV("TOP")
-    scroll:SetScrollChild(edit)
-    local bar = CreateFrame("EventFrame", nil, well, "MinimalScrollBar")
-    bar:SetPoint("TOPRIGHT", -5, -8)
-    bar:SetPoint("BOTTOMRIGHT", -5, 8)
-    bar:SetHideIfUnscrollable(true)
-    ScrollUtil.InitScrollFrameWithScrollBar(scroll, bar)
+    local area = Theme.TextArea(frame, 481, 130)
+    area:SetPoint("TOPLEFT", 263, -420)
+    local edit = area.edit
     edit:SetScript("OnEscapePressed", Dialog.RequestClose)
     edit:SetScript("OnTextChanged", function(self, user)
         if user and not Dialog.refreshing then Dialog.SetScript(self:GetText()) end
     end)
-    edit:SetScript("OnCursorChanged", function(_, _, y, _, height)
-        local top, visible = scroll:GetVerticalScroll(), scroll:GetHeight()
-        if -y < top then scroll:SetVerticalScroll(-y)
-        elseif -y + height > top + visible then scroll:SetVerticalScroll(-y + height - visible) end
-    end)
-    well:EnableMouse(true)
-    well:SetScript("OnMouseDown", function() edit:SetFocus() end)
     frame.scriptEditor = edit
     frame.status = Theme.Text(frame, "GameFontHighlightSmall", "muted", 481)
     frame.status:SetPoint("TOPLEFT", 265, -555)
@@ -417,7 +395,7 @@ end
 
 function Window.Confirm(kind, old)
     local confirm = frame.confirm
-    confirm.TitleContainer.TitleText:SetText(kind == "collision" and "This name is taken" or "Save the changed pets?")
+    confirm.TitleText:SetText(kind == "collision" and "This name is taken" or "Save the changed pets?")
     confirm.text:SetText(kind == "collision" and "Another team is already called " .. old.name .. ". Replace it, or keep both?"
         or "The pets in your slots differ from the saved team. Save them in " .. old.name .. "?")
     ShowFaces(confirm.before, "Saved team", old)

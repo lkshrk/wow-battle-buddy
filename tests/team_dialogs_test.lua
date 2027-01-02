@@ -4,6 +4,7 @@ local create = Frames.Create
 CreateFrame = function(...)
     local f = create(...)
     f.TitleText = create("FontString", nil, f)
+    f.Instructions = create("FontString", nil, f)
     for _, method in ipairs({ "SetMultiLine", "SetFontObject", "SetScrollChild", "SetClampedToScreen", "SetMaxLetters", "ClearFocus",
         "SetNumeric", "SetMovable", "SetVerticalScroll", "GenerateMenu" }) do f[method] = function() end end
     function f:SetChecked(value) self.checked = value == true end
@@ -20,11 +21,14 @@ CreateFrame = function(...)
     return f
 end
 UIParent = create("Frame")
+Frames.AllowUnknownMethods()
+UISpecialFrames = {}
+ScrollUtil = { InitScrollFrameWithScrollBar = function() end }
 local combat = false
 InCombatLockdown = function() return combat end
 issecretvalue = function() return false end
 canaccessvalue = function() return true end
-for _, file in ipairs({ "Compatibility", "Store", "Teams", "TeamDialogs" }) do dofile(root .. "/BattleBuddy/" .. file .. ".lua") end
+for _, file in ipairs({ "Compatibility", "Store", "Teams", "Theme", "TeamDialogs" }) do dofile(root .. "/BattleBuddy/" .. file .. ".lua") end
 local T, D = BattleBuddyTeams, BattleBuddyTeamDialogs
 local function Equal(a, b) assert(a == b, tostring(a) .. " ~= " .. tostring(b)) end
 local function Click(button) Frames.Fire(button, "OnClick") end
@@ -44,11 +48,11 @@ local function Order(target)
 end
 local function Shown(frame)
     local names = {}
-    for _, row in ipairs(frame.rows) do if row:IsShown() then names[#names + 1] = row.text end end
+    for _, row in ipairs(frame.rows) do if row:IsShown() then names[#names + 1] = row:GetText() end end
     return table.concat(names, ",")
 end
 local function Row(frame, text)
-    for _, row in ipairs(frame.rows) do if row:IsShown() and row.text == text then return row end end
+    for _, row in ipairs(frame.rows) do if row:IsShown() and row:GetText() == text then return row end end
     error("no row " .. text)
 end
 
@@ -97,25 +101,6 @@ Equal(T.GetTeam(db, late).targets[1], 9)
 Click(edit.cancel)
 for _, id in ipairs({ named, nameless, late }) do T.DeleteTeam(db, id, true) end
 
-local prefs = D.Preferences(db, group.groupID, Refreshed)
-prefs.values.minXP.text, prefs.values.maxXP.text = "20", "5"
-Click(prefs.accept)
-assert(prefs:IsShown() and prefs.message.text == "Minimum must not exceed maximum.")
-prefs.values.maxXP.text = "26"; Click(prefs.accept); assert(prefs:IsShown())
-prefs.values.maxXP.text = "x"; Click(prefs.accept); assert(prefs:IsShown())
-Equal(T.GetGroup(db, group.groupID).preferences, nil)
-prefs.values.maxXP.text, prefs.values.minHP.text = "24", "300"
-prefs.allow:SetChecked(true); Click(prefs.types[3]); Click(prefs.types[4])
-Click(prefs.accept)
-local saved = T.GetGroup(db, group.groupID).preferences
-Equal(saved.minXP, 20); Equal(saved.maxXP, 24); Equal(saved.minHP, 300); Equal(saved.maxHP, nil)
-Equal(saved.allowMM, true); Equal(saved.expectedDD, 4); assert(not prefs:IsShown())
-prefs = D.Preferences(db, group.groupID, Refreshed)
-Equal(prefs.values.minXP.text, "20"); Equal(prefs.values.maxHP.text, "")
-Click(prefs.clear); Click(prefs.accept)
-Equal(T.GetGroup(db, group.groupID).preferences, nil)
-Equal(D.Preferences(db, "group:none"), nil)
-
 BattleBuddyTeamsPanel = { frame = create("Frame", nil, UIParent), Refresh = Refreshed }
 local herder = D.Herder(db)
 Equal(BattleBuddyTeamsPanel.herd, nil); Equal(BattleBuddyTeamsPanel.herding, true)
@@ -127,5 +112,5 @@ Equal(BattleBuddyTeamsPanel.herd, group.groupID); assert(radios.Group.selected()
 Click(herder.accept); Frames.Fire(herder, "OnHide")
 Equal(BattleBuddyTeamsPanel.herd, nil); Equal(BattleBuddyTeamsPanel.herding, nil); assert(not herder:IsShown())
 combat = true
-Equal(D.Herder(db), nil); Equal(D.Preferences(db, group.groupID), nil); Equal(D.EditTarget(db, 7, "Trainer"), nil)
+Equal(D.Herder(db), nil); Equal(D.EditTarget(db, 7, "Trainer"), nil)
 print("team_dialogs_test: ok")

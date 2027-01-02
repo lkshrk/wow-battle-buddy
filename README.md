@@ -4,14 +4,14 @@ BattleBuddy is a standalone, current-retail World of Warcraft pet-battle quality
 
 The R0 target is a 1:1 replica of the reference pet-management layout and interactions, implemented independently for BattleBuddy. Supplied screenshots take precedence for depicted states; local source documents the remaining behavior. See the [R0 specification index](docs/reference/rematch/README.md).
 
-PBS will be integrated into Save Team’s **Script** tab, a team-row script action, and the battle **Autobattle** button. It will not add standalone PBS windows or require external Rematch/PBS installations. The battle surface follows current Akolus 12.1 plus the selected BPBUIT extras; later UltraSquirt functionality extends the same surfaces rather than adding its own windows.
+PBS is integrated into the script field of the edit window, a team-row script action, and the battle **Autobattle** button. It will not add standalone PBS windows or require external Rematch/PBS installations. The battle surface follows current Akolus 12.1 plus the selected BPBUIT extras; later UltraSquirt functionality extends the same surfaces rather than adding its own windows.
 
 ## Current baseline
 
 The M-1 identity boundary provides the clean BattleBuddy addon and native entry points:
 
 - `/bb` opens Blizzard’s Pet Journal on the Pets tab.
-- `/bb config` opens BattleBuddy in Blizzard Settings.
+- `/bb config` opens BattleBuddy's settings.
 - `/bb autoload on`, `off` or `prompt` chooses what targeting an enemy with a saved team does. The default is `on`: it loads the team. Without a choice it prints the current one.
 - `/bb help` prints the available commands.
 
@@ -39,21 +39,21 @@ Search saved teams, pets, groups and targets. Each row shows the team's pets, it
 
 Uncheck **BattleBuddy** beside Summon to restore Blizzard’s Pet Journal. Check it there to return to BattleBuddy. The choice is saved. Combat temporarily restores Blizzard’s journal and disables both toggles; BattleBuddy returns after combat if the pets journal remains open. The close button closes Collections.
 
-## Save Team dialog
+## Edit window
 
-`BattleBuddySaveTeamDialog.Open("save" | "saveAs", {teamID = id, store = store, onSaved = callback})` opens an isolated draft. An explicit `teamID` edits/copies that team's pets; otherwise the current loadout prefills the draft, Save As adds the current target, and Save uses the observed loaded team and keeps the slots that team does not fill. Saving an existing team writes only what you changed in the dialog. Team, Targets, Preferences, and Wins support Reset, a question before Cancel/close/Escape discards changes, and collision Overwrite/New Copy. `Save()` returns the saved ID; the callback receives it after interactive confirmation. Saving never loads pets; a team whose pets are already in the slots becomes the loaded team. `/bb dev on`, then `/bb dev save-team-dialog` opens disposable sample data.
+`BattleBuddySaveTeamDialog.Open("save" | "saveAs", {teamID = id, store = store, onSaved = callback})` opens an isolated draft. An explicit `teamID` edits/copies that team's pets; otherwise the current loadout prefills the draft, Save As adds the current target, and Save uses the observed loaded team and keeps the slots that team does not fill. Saving an existing team writes only what you changed in the dialog. One page holds the name, group, note, record, pets with all their abilities, targets and script. Click an ability to choose it, drag a pet onto a column to replace it, or make the slot a leveling or ignored one; **Find alternatives** lists pets you own that fit. Script errors show while you type, and a pasted PBS share string becomes its script. Leveling rules saved earlier are kept and still apply, but are no longer shown. Cancel, close and Escape ask before they discard changes, and a taken name asks whether to replace the other team or keep both. `Save()` returns the saved ID; the callback receives it after interactive confirmation. Saving never loads pets; a team whose pets are already in the slots becomes the loaded team. `/bb dev on`, then `/bb dev save-team-dialog` opens disposable sample data.
 
 ## Battle statistics
 
 The default Blizzard pet-battle frame shows frontline health percentage, power, and speed below both health bars. Native current/max health stays inside each bar. The Vs circle shows the current round: one more than the round number the game reports with `PET_BATTLE_PET_ROUND_PLAYBACK_COMPLETE`. It shows `?` until the first report of a battle, after a `/reload` until the next one, and when the number is unreadable. BattleBuddy never counts rounds itself. Secret/unavailable percentages are hidden; unknown power and speed show `?`. Native health text retains Blizzard's display path.
 
-**Show battle info** in the settings turns all of it on or off. While it is on, hover either frontline health bar for quarter/half ticks, magic-family 35%/70% ticks, and an opposing Explode estimate from readable max health; out-of-bar estimates are omitted. Changes apply at once. Presentation never loads teams or dispatches battle actions. `/bb dev on` followed by `/bb dev shots` includes a `battle-stats` view using synthetic data outside battle; it is a layout preview, not a full Blizzard battle-frame replica.
+**Battle info** in the settings turns all of it on or off. While it is on, hover either frontline health bar for quarter/half ticks, magic-family 35%/70% ticks, and an opposing Explode estimate from readable max health; out-of-bar estimates are omitted. Changes apply at once. Presentation never loads teams or dispatches battle actions. `/bb dev on` followed by `/bb dev shots` includes a `battle-stats` view using synthetic data outside battle; it is a layout preview, not a full Blizzard battle-frame replica.
 
 ## Enemy abilities
 
 Three enemy ability icons sit above Blizzard’s pet-battle action bar and hide during pet selection or outside battle. Hover opens the native ability tooltip, including duration, hit chance, description and family effectiveness when available. Cooldown numbers use public native cooldown/lockdown state, re-read after rounds and swaps; an unreadable remaining or base cooldown shows `?`, and no number means ready or no cooldown. No combat-message estimates, timers or battle actions are used.
 
-Shift-drag moves the bar; Ctrl-wheel changes its scale by 1%, bounded to 50–200%. Placement and scale persist. **Show enemy abilities** in the settings turns the bar on or off. `/bb dev on`, then `/bb dev shots` includes `battle-enemy-abilities`, a stub icon/cooldown preview outside battle. Native tooltips and cooldown continuity still require live 12.1 verification.
+Shift-drag moves the bar; Ctrl-wheel changes its scale by 1%, bounded to 50–200%. Placement and scale persist. **Enemy abilities** in the settings turns the bar on or off. `/bb dev on`, then `/bb dev shots` includes `battle-enemy-abilities`, a stub icon/cooldown preview outside battle. Native tooltips and cooldown continuity still require live 12.1 verification.
 
 ## Battle panel
 

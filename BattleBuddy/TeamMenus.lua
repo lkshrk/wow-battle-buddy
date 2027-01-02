@@ -1,6 +1,6 @@
 BattleBuddyTeamMenus = {}
 
-local M, T, X = BattleBuddyTeamMenus, BattleBuddyTeams, BattleBuddyTeamStrings
+local M, T, X, Theme = BattleBuddyTeamMenus, BattleBuddyTeams, BattleBuddyTeamStrings, BattleBuddyTheme
 local dialogFrame
 local exportSettings = { preferences = "exportIncludePreferences", notes = "exportIncludeNotes" }
 
@@ -9,11 +9,15 @@ local function Combat()
     return not ok or BattleBuddyCompatibility.PublicValue(value) ~= false
 end
 
+-- A question or a single line needs less room than a pasted backup.
 local function Layout(frame)
     local model = frame.model
-    local conflicts = model.conflicts ~= nil
+    local conflicts, small = model.conflicts ~= nil, model.line or model.text == nil
+    frame:SetSize(500, small and 176 or 420)
+    frame.area:SetShown(model.text ~= nil)
+    frame.area:SetPoint("BOTTOMRIGHT", -16, small and 56 or 54 + (model.import and 40 or 0) + ((conflicts or model.options) and 30 or 0))
     frame.load:SetShown(model.import == true and not model.preview)
-    frame.scroll:SetPoint("BOTTOMRIGHT", -34, 48 + (model.import and 40 or 0) + ((conflicts or model.options) and 28 or 0))
+    frame.deleteTeams:SetShown(model.deleteTeams ~= nil)
     for key, check in pairs(frame.options) do
         check:SetShown(model.options ~= nil)
         check:SetChecked(model.options ~= nil and model.options[key])
@@ -24,138 +28,107 @@ local function Layout(frame)
     end
 end
 
-local function Choice(frame, template, x, text, callback)
-    local button = CreateFrame("CheckButton", nil, frame, template)
-    button:SetSize(24, 24)
-    button:SetPoint("BOTTOMLEFT", x, 42)
-    button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    button.label:SetPoint("LEFT", button, "RIGHT", 2, 0)
-    button.label:SetText(text)
-    button:SetScript("OnClick", callback)
-    return button
+local function Act(frame, name)
+    local current = frame.model
+    current.attempts = (current.attempts or 0) + 1
+    return current, current[name](current, frame.edit:GetText())
+end
+
+local function Accept(frame)
+    local current, ok, reason = Act(frame, "Submit")
+    frame.error:SetText("")
+    if not ok then
+        local feedback = current.import and frame.error or frame.message
+        feedback:SetText(reason and T.Explain(reason) or "Unable to complete this action")
+    elseif current.done then frame:Hide()
+    else
+        frame.message:SetText(current.message or "")
+        frame.accept:SetText(current.acceptLabel or "Save")
+        frame.edit:SetText(current.text or "")
+        Layout(frame)
+    end
+end
+
+local function Build()
+    local frame = Theme.Window("BattleBuddyTeamText", 500, 420, "BattleBuddy")
+    frame:SetPoint("CENTER")
+    frame:SetFrameStrata("DIALOG")
+    frame:SetClampedToScreen(true)
+    frame.message = Theme.Text(frame, "GameFontHighlightSmall", nil, 468)
+    frame.message:SetPoint("TOPLEFT", 16, -36)
+    frame.message:SetHeight(48)
+    frame.message:SetJustifyV("TOP")
+    frame.message:SetWordWrap(true)
+    frame.deleteTeams = Theme.Check(frame, "Also delete the teams in this group")
+    frame.deleteTeams:SetPoint("TOPLEFT", 14, -88)
+    frame.deleteTeams:SetScript("OnClick", function(self) frame.model.deleteTeams = self:GetChecked() == true end)
+    frame.area = Theme.TextArea(frame, 468, 200)
+    frame.area:SetPoint("TOPLEFT", 16, -88)
+    frame.edit = frame.area.edit
+    frame.edit:SetScript("OnTextChanged", function(self)
+        local current = frame.model
+        if not current or not current.Describe or current.preview then return end
+        local text, attempts = self:GetText(), current.attempts
+        C_Timer.After(0.2, function()
+            if frame.model == current and not current.preview and current.attempts == attempts and self:GetText() == text then
+                frame.error:SetText(current:Describe(text))
+            end
+        end)
+    end)
+    frame.edit:SetScript("OnEscapePressed", function() frame:Hide() end)
+    frame.error = Theme.Text(frame, "GameFontHighlightSmall", "accent", 468)
+    frame.error:SetPoint("TOPLEFT", frame.area, "BOTTOMLEFT", 0, -6)
+    frame.error:SetHeight(30)
+    frame.error:SetJustifyV("TOP")
+    frame.error:SetWordWrap(true)
+    frame.accept = Theme.Button(frame, "Save", 130)
+    frame.accept:SetPoint("BOTTOMRIGHT", -16, 14)
+    frame.accept:SetPrimary(true)
+    frame.accept:SetScript("OnClick", function() Accept(frame) end)
+    frame.cancel = Theme.Button(frame, "Cancel", 130)
+    frame.cancel:SetPoint("RIGHT", frame.accept, "LEFT", -6, 0)
+    frame.cancel:SetScript("OnClick", function() frame:Hide() end)
+    frame.load = Theme.Button(frame, "Load", 130)
+    frame.load:SetPoint("RIGHT", frame.cancel, "LEFT", -6, 0)
+    frame.load:SetScript("OnClick", function()
+        local _, ok, reason = Act(frame, "Load")
+        frame.error:SetText(not ok and reason or "")
+        if ok then frame:Hide() end
+    end)
+    frame.options, frame.conflicts = {}, {}
+    for index, option in ipairs({ { "notes", "Include notes" }, { "preferences", "Include leveling rules" } }) do
+        local check = Theme.Check(frame, option[2])
+        check:SetPoint("BOTTOMLEFT", 14 + (index - 1) * 190, 48)
+        check:SetScript("OnClick", function()
+            frame.model:SetOption(option[1], not frame.model.options[option[1]])
+            frame.message:SetText(frame.model.message)
+            frame.edit:SetText(frame.model.text)
+            frame.edit:SetFocus()
+            frame.edit:HighlightText()
+            Layout(frame)
+        end)
+        frame.options[option[1]] = check
+    end
+    for index, choice in ipairs({ { "copy", "Create copies" }, { "replace", "Replace existing teams" } }) do
+        local radio = Theme.Check(frame, choice[2], true)
+        radio:SetPoint("BOTTOMLEFT", 18 + (index - 1) * 190, 52)
+        radio:SetScript("OnClick", function()
+            frame.model.conflicts = choice[1]
+            Layout(frame)
+        end)
+        frame.conflicts[choice[1]] = radio
+    end
+    return frame
 end
 
 local function Present(model, callbacks)
     if callbacks.dialog then callbacks.dialog(model); return model end
-    if not dialogFrame then
-        local frame = CreateFrame("Frame", "BattleBuddyTeamText", UIParent, "BasicFrameTemplateWithInset")
-        if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = "BattleBuddyTeamText" end
-        frame:SetSize(460, 350)
-        frame:SetPoint("CENTER")
-        frame:SetFrameStrata("DIALOG")
-        frame.TitleText:SetText("BattleBuddy")
-        frame.message = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        frame.message:SetPoint("TOPLEFT", 16, -34)
-        frame.message:SetSize(424, 64)
-        frame.message:SetJustifyH("LEFT")
-        frame.deleteTeams = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
-        frame.deleteTeams:SetPoint("TOPLEFT", 16, -98)
-        frame.deleteTeams.label = frame.deleteTeams:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        frame.deleteTeams.label:SetPoint("LEFT", frame.deleteTeams, "RIGHT", 4, 0)
-        frame.deleteTeams.label:SetText("Also delete the teams in this group")
-        frame.deleteTeams:SetScript("OnClick", function(self)
-            frame.model.deleteTeams = self:GetChecked() == true
-        end)
-        local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
-        frame.scroll = scroll
-        scroll:SetPoint("TOPLEFT", 16, -104)
-        scroll:SetPoint("BOTTOMRIGHT", -34, 88)
-        frame.edit = CreateFrame("EditBox", nil, scroll)
-        frame.edit:SetSize(404, 180)
-        frame.edit:SetMultiLine(true)
-        frame.edit:SetAutoFocus(false)
-        frame.edit:SetFontObject("ChatFontNormal")
-        scroll:SetScrollChild(frame.edit)
-        frame.edit:SetScript("OnCursorChanged", function(_, _, y, _, height)
-            if not frame.model.import then return end
-            local public = BattleBuddyCompatibility.PublicValueOfType
-            y, height = public(y, "number"), public(height, "number")
-            local offset = public(scroll:GetVerticalScroll(), "number")
-            local visible = public(scroll:GetHeight(), "number")
-            local range = public(scroll:GetVerticalScrollRange(), "number")
-            if not y or not height or not offset or not visible or not range then return end
-            local top = -y
-            if top < offset then scroll:SetVerticalScroll(math.max(0, top))
-            elseif top + height > offset + visible then
-                scroll:SetVerticalScroll(math.min(range, top + height - visible))
-            end
-        end)
-        frame.edit:SetScript("OnTextChanged", function(self)
-            local current = frame.model
-            if not current or not current.Describe or current.preview then return end
-            local text, attempts = self:GetText(), current.attempts
-            C_Timer.After(0.2, function()
-                if frame.model == current and not current.preview and current.attempts == attempts and self:GetText() == text then
-                    frame.error:SetText(current:Describe(text))
-                end
-            end)
-        end)
-        frame.error = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        frame.error:SetPoint("TOPLEFT", scroll, "BOTTOMLEFT", 0, -6)
-        frame.error:SetSize(424, 36)
-        frame.error:SetJustifyH("LEFT")
-        frame.edit:SetScript("OnEscapePressed", function() frame:Hide() end)
-        frame.accept = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        frame.accept:SetSize(120, 24)
-        frame.accept:SetPoint("BOTTOMRIGHT", -16, 12)
-        frame.accept:SetScript("OnClick", function()
-            local current = frame.model
-            current.attempts = (current.attempts or 0) + 1
-            local ok, reason = current:Submit(frame.edit:GetText())
-            frame.error:SetText("")
-            if not ok then
-                local feedback = current.import and frame.error or frame.message
-                feedback:SetText(reason and T.Explain(reason) or "Unable to complete this action")
-            elseif current.done then frame:Hide()
-            else
-                frame.message:SetText(current.message or "")
-                frame.accept:SetText(current.acceptLabel or "Save")
-                frame.edit:SetText(current.text or "")
-                Layout(frame)
-            end
-        end)
-        local cancel = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        cancel:SetSize(100, 24)
-        cancel:SetText("Cancel")
-        cancel:SetPoint("RIGHT", frame.accept, "LEFT", -8, 0)
-        cancel:SetScript("OnClick", function() frame:Hide() end)
-        frame.load = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        frame.load:SetSize(100, 24)
-        frame.load:SetText("Load")
-        frame.load:SetPoint("RIGHT", cancel, "LEFT", -8, 0)
-        frame.load:SetScript("OnClick", function()
-            local current = frame.model
-            current.attempts = (current.attempts or 0) + 1
-            local ok, reason = current:Load(frame.edit:GetText())
-            frame.error:SetText(not ok and reason or "")
-            if ok then frame:Hide() end
-        end)
-        frame.options, frame.conflicts = {}, {}
-        for index, option in ipairs({ { "preferences", "Include preferences" }, { "notes", "Include notes" } }) do
-            frame.options[option[1]] = Choice(frame, "UICheckButtonTemplate", 16 + (index - 1) * 190, option[2], function()
-                frame.model:SetOption(option[1], not frame.model.options[option[1]])
-                frame.message:SetText(frame.model.message)
-                frame.edit:SetText(frame.model.text)
-                frame.edit:SetFocus()
-                frame.edit:HighlightText()
-                Layout(frame)
-            end)
-        end
-        for index, choice in ipairs({ { "copy", "Create copies" }, { "replace", "Replace existing teams" } }) do
-            frame.conflicts[choice[1]] = Choice(frame, "UIRadioButtonTemplate", 16 + (index - 1) * 190, choice[2], function()
-                frame.model.conflicts = choice[1]
-                Layout(frame)
-            end)
-        end
-        dialogFrame = frame
-    end
+    dialogFrame = dialogFrame or Build()
     local frame = dialogFrame
     frame.model = model
     Layout(frame)
-    frame.scroll:SetVerticalScroll(0)
-    frame.deleteTeams:SetShown(model.deleteTeams ~= nil)
+    frame.area.scroll:SetVerticalScroll(0)
     frame.deleteTeams:SetChecked(model.deleteTeams == true)
-    frame.edit:SetShown(model.deleteTeams == nil)
     frame.edit:SetMultiLine(not model.line)
     frame.edit:SetScript("OnEnterPressed", model.line and function() frame.accept:Click() end or nil)
     frame.TitleText:SetText(model.title)

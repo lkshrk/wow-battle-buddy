@@ -74,8 +74,9 @@ function Compatibility.ReadPetCollection()
         local name = public(customName, "string")
         speciesName = public(speciesName, "string")
         if not name or name == "" then name = speciesName end
-        local _, health, power, speed, quality
-        if petID then _, health, power, speed, quality = ReadCall(C_PetJournal, "GetPetStats", petID) end
+        local current, health, power, speed, quality, wrapped
+        if petID then current, health, power, speed, quality = ReadCall(C_PetJournal, "GetPetStats", petID) end
+        if petID then wrapped = ReadCall(C_PetJournal, "PetNeedsFanfare", petID) == true end
         if not abilities[speciesID] then
             local list = {}
             local source = ReadCall(C_PetJournal, "GetPetAbilityListTable", speciesID)
@@ -94,7 +95,7 @@ function Compatibility.ReadPetCollection()
         end
         rows[#rows + 1] = { petID = petID, speciesID = speciesID, name = name,
             speciesName = speciesName, icon = Identifier(icon), petType = Identifier(petType, 10),
-            level = Number(level), health = Number(health), power = Number(power),
+            level = Number(level), currentHealth = Number(current), health = Number(health), wrapped = wrapped == true, power = Number(power),
             speed = Number(speed), quality = Number(quality),
             owned = public(owned, "boolean"), favorite = public(favorite, "boolean"),
             summoned = petID ~= nil and petID == summoned, abilities = abilities[speciesID] }

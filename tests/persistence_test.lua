@@ -26,5 +26,24 @@ local malformed = { schemaVersion = -1 }
 BattleBuddyDB = malformed
 classification = BattleBuddyPersistence.Load()
 AssertEqual(classification, "malformed")
-AssertEqual(BattleBuddyDB == malformed, true)
 AssertEqual(BattleBuddyPersistence.Status, "malformed")
+AssertEqual(BattleBuddyDB == malformed, false)
+AssertEqual(type(BattleBuddyDB.teamsByID), "table")
+BattleBuddyPersistence.PutBack()
+AssertEqual(BattleBuddyDB == malformed, true)
+
+local newer = BattleBuddyStore.New()
+newer.schemaVersion = BattleBuddyStore.SchemaVersion + 1
+BattleBuddyDB = newer
+AssertEqual(BattleBuddyPersistence.Load(), "newer")
+AssertEqual(BattleBuddyDB == newer, false)
+BattleBuddyDB.storeRevision = 99
+BattleBuddyPersistence.PutBack()
+AssertEqual(BattleBuddyDB == newer, true)
+AssertEqual(newer.storeRevision, 0)
+
+BattleBuddyDB = BattleBuddyStore.New()
+BattleBuddyPersistence.Load()
+local readable = BattleBuddyDB
+BattleBuddyPersistence.PutBack()
+AssertEqual(BattleBuddyDB == readable, true)

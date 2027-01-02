@@ -223,16 +223,19 @@ assert(not rejected and problem == "malformed")
 BattleBuddyDB = damaged
 local malformedSnapshot = Encode(damaged)
 Equal(BattleBuddyPersistence.Load(), "malformed")
+BattleBuddyPersistence.PutBack()
 assert(BattleBuddyDB == damaged)
 Equal(Encode(damaged), malformedSnapshot)
 
 BattleBuddyDB = { schemaVersion = S.SchemaVersion + 1 }
 local untouched = BattleBuddyDB
 Equal(BattleBuddyPersistence.Load(), "newer")
+BattleBuddyPersistence.PutBack()
 assert(BattleBuddyDB == untouched)
 BattleBuddyDB = { schemaVersion = S.SchemaVersion }
 untouched = BattleBuddyDB
 Equal(BattleBuddyPersistence.Load(), "malformed")
+BattleBuddyPersistence.PutBack()
 assert(BattleBuddyDB == untouched)
 local specialDB = assert(T.Initialize(nil))
 local special = assert(T.CreateTeam(specialDB, {

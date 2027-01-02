@@ -43,7 +43,8 @@ Settings = {
         return { GetID = function() return "101" end }
     end,
     RegisterAddOnCategory = function() end,
-    RegisterAddOnSetting = function(_, key, label, _, _, default)
+    RegisterAddOnSetting = function(_, variable, key, values, kind, label, default)
+        assert(type(variable) == "string" and type(values) == "table" and kind == "boolean" and type(label) == "string")
         registeredSettings[#registeredSettings + 1] = { key = key, label = label, default = default }
         return key
     end,
@@ -60,6 +61,8 @@ AssertEqual(detectionCatalog, BattleBuddyEncounterCatalog.Current)
 AssertEqual(#registeredSettings, 2)
 AssertEqual(registeredSettings[1].key, "showPetJournalPanel")
 AssertEqual(registeredSettings[2].key, "showRevisionDetails")
+AssertEqual(registeredSettings[1].default, true)
+AssertEqual(registeredSettings[2].default, false)
 
 SlashCmdList.BATTLEBUDDY("")
 AssertEqual(openCalls, 1)

@@ -5,6 +5,8 @@ local P, T, C = BattleBuddyTeamsPanel, BattleBuddyTeams, BattleBuddyCompatibilit
 local query, loadedID, loadedStore = "", nil, nil
 local drag, previewStore
 
+local refreshing = false
+
 local function Read(callback, ...)
     if type(callback) ~= "function" then return end
     local function Results(ok, ...)
@@ -292,6 +294,7 @@ local function Callbacks()
 end
 
 local function CloseMenus()
+    if refreshing then return end
     if Menu and Menu.GetManager then Menu.GetManager():CloseMenus() end
 end
 
@@ -570,9 +573,12 @@ function P.Refresh()
         loadedStore, loadedID = nil, nil
         BattleBuddyScript.SetLoadedTeam(nil, nil)
     end
-    if P.herd and not T.GetGroup(store, P.herd) then P.herd = nil end
     if BattleBuddyLoadout and BattleBuddyLoadout.Refresh then BattleBuddyLoadout.Refresh() end
+    if not frame:IsVisible() then return end
+    if P.herd and not T.GetGroup(store, P.herd) then P.herd = nil end
+    refreshing = true
     frame.scrollBox:SetDataProvider(CreateDataProvider(P.Rows(store, query)), true)
+    refreshing = false
     local groups = store and store.groupsByID and T.ListGroups(store) or {}
     frame.scrollBox.data = #groups > 0 and { kind = "empty", groupID = groups[#groups].groupID } or nil
     if BattleBuddyTeamTabs then BattleBuddyTeamTabs.Refresh(store and store.groupsByID and store) end

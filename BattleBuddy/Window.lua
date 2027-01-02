@@ -184,7 +184,7 @@ end
 
 local function Refresh()
     local frame = Window.frame
-    if not frame then return end
+    if not frame or not frame:IsVisible() then return end
     Window.RefreshSummon()
     local _, total = SafeCall(C_PetJournal and C_PetJournal.GetNumPets)
     frame.toolbar.total:SetText("Total Pets |cffffffff" .. tostring(total or 0))

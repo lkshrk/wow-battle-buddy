@@ -249,6 +249,7 @@ Equal(views["window-loadout"].show(), true)
 Equal(views["window-loadout"].shown(), true)
 views["window-loadout"].hide()
 Equal(views["window-loadout"].shown(), false)
+host:Show()
 petName, health, species = "My Pet", 50, 1
 local header = host.target
 local speciesAsked = {}

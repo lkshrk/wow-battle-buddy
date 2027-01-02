@@ -193,7 +193,7 @@ function List.ApplyFilters(retainScrollPosition)
 end
 
 function List.Refresh()
-    if not List.frame or InCombat() then return end
+    if not List.frame or not List.frame:IsVisible() or InCombat() then return end
     collection = BattleBuddyCompatibility.ReadPetCollection() or {}
     duplicates, inTeams = {}, {}
     for _, pet in ipairs(collection) do

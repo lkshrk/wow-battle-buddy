@@ -439,7 +439,7 @@ local function RefreshTarget()
 end
 
 function Loadout.Refresh()
-    if not host or Read(InCombatLockdown) ~= false then return end
+    if not host or not host:IsVisible() or Read(InCombatLockdown) ~= false then return end
     Loadout.flyout:Hide()
     RefreshTarget()
     local team = loadedStore and BattleBuddyTeams.GetTeam(loadedStore, loadedID)

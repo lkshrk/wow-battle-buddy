@@ -38,7 +38,7 @@ local function Growing()
     return false
 end
 
-function XP.State()
+function XP.State(skip)
     local state = { buffs = {}, passive = {}, values = {}, total = 0, growing = Growing() }
     local function Count(value)
         state.values[#state.values + 1] = value
@@ -60,7 +60,7 @@ function XP.State()
             end
         end
         state.buffs[#state.buffs + 1] = entry
-        if entry.ticked and not entry.aura and entry.stock > 0 and not state.next then state.next = entry end
+        if entry.ticked and not entry.aura and entry.stock > 0 and not state.next and not (skip and skip[entry.source.spell]) then state.next = entry end
     end
     for _, source in ipairs(PASSIVE) do
         local aura = Aura(source.spell)
@@ -103,9 +103,9 @@ local function Held(state)
     return waiting.spell
 end
 
---- The ticked buff to use next, and whether the last one is still on its way.
-function XP.Next()
-    local state = XP.State()
+--- The ticked buff to use next, without the skipped spells, and whether the last one is still on its way.
+function XP.Next(skip)
+    local state = XP.State(skip)
     local held = Held(state)
     return state.next, state.next ~= nil and held == state.next.source.spell
 end

@@ -277,7 +277,7 @@ local function Apply(team, store, teamID, keepDrawn)
             return Report(reason)
         end
     end
-    BattleBuddyLoadout.Flash()
+    if BattleBuddyStage then BattleBuddyStage.Flash() end
     P.Refresh()
     Report(#notes > 0 and table.concat(notes, "; ") or nil)
     return true

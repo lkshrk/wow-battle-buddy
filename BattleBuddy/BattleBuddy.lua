@@ -49,6 +49,7 @@ end
 
 local function RegisterSettings()
     local category = Settings.RegisterVerticalLayoutCategory(addonName)
+    BattleBuddyConfig.OpenSettings = function() return OpenSettings(category) end
     Settings.RegisterAddOnCategory(category)
 
     if type(Settings.RegisterAddOnSetting) == "function" and type(BattleBuddyDB) == "table"

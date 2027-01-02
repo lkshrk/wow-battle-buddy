@@ -29,8 +29,10 @@ EncounterContent.lua
 TargetDetection.lua
 EncounterBrowser.lua
 PetJournalSurface.lua
-Window.lua
 Loadout.lua
+Stage.lua
+TopStrip.lua
+Window.lua
 AlternativesView.lua
 TeamDialogs.lua
 TeamMenus.lua

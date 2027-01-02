@@ -180,6 +180,12 @@ local function Place(state, entry, position)
     table.insert(state.entries, math.max(1, math.min(position, #state.entries + 1)), entry)
 end
 
+local function Changed()
+    if Queue.onChange then Queue.onChange() end
+end
+
+function Queue.Count(store) return #State(store).entries end
+
 function Queue.Add(store, pets, petIDs, position)
     local state, byID, changed = State(store), ReadJournal(pets), false
     petIDs = C.PublicValue(petIDs)
@@ -203,6 +209,7 @@ function Queue.Add(store, pets, petIDs, position)
         Place(state, entry, position and position + index - 1 or #state.entries + 1)
     end
     KeepSorted(store, pets)
+    Changed()
     return changed, reason
 end
 
@@ -211,11 +218,13 @@ function Queue.Remove(store, petID)
     local index = Find(state, C.PublicValueOfType(petID, "string"))
     if not index then return false end
     table.remove(state.entries, index)
+    Changed()
     return true
 end
 
 function Queue.Empty(store)
     State(store).entries = {}
+    Changed()
 end
 
 function Queue.Move(store, petID, position)
@@ -405,8 +414,10 @@ local function Process(store, pets, complete, atLogin, added)
             kept[#kept + 1] = entry
         end
     end
+    local before = #state.entries
     state.entries = kept
     KeepSorted(store, pets)
+    if #kept ~= before then Changed() end
 end
 
 -- added holds the pets queued since login; they say nothing about reassigned IDs.

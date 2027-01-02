@@ -75,8 +75,8 @@ local function PlaceLabel(button)
     button.label:SetPoint("CENTER", button.icon:IsShown() and 10 or 0, 0)
 end
 
-function Theme.Button(parent, text, width, height, icon, template)
-    local button = CreateFrame("Button", nil, parent, template)
+function Theme.Button(parent, text, width, height, icon, template, kind)
+    local button = CreateFrame(kind or "Button", nil, parent, template)
     button:SetSize(width, height or 26)
     button.art = button:CreateTexture(nil, "BACKGROUND")
     button.art:SetAllPoints()
@@ -104,15 +104,44 @@ function Theme.Button(parent, text, width, height, icon, template)
     return button
 end
 
---- A button that only holds a sign from the game's atlas.
-function Theme.SignButton(parent, atlas, size, width, height, down)
-    local button = Theme.Button(parent, "", width, height)
+--- A button that only holds a sign from the game's atlas. With a menu, a second click closes it again.
+function Theme.SignButton(parent, atlas, size, width, height, down, menu)
+    local button = Theme.Button(parent, "", width, height, nil, nil, menu and "DropdownButton")
+    if menu then button:SetupMenu(menu) end
     button.sign = button.face:CreateTexture(nil, "ARTWORK")
     button.sign:SetSize(size, size)
     button.sign:SetPoint("CENTER")
     button.sign:SetAtlas(atlas)
     if down then button.sign:SetRotation(-math.pi / 2) end
     return button
+end
+
+--- A heading that switches what a shelf shows.
+function Theme.Tab(parent, text)
+    local tab = CreateFrame("Button", nil, parent)
+    tab.label = Theme.Text(tab, "GameFontNormalLarge")
+    tab.label:SetPoint("TOP", 0, -3)
+    tab.line = tab:CreateTexture(nil, "ARTWORK")
+    tab.line:SetHeight(3)
+    tab.line:SetPoint("BOTTOMLEFT")
+    tab.line:SetPoint("BOTTOMRIGHT")
+    Theme.Paint(tab.line, "accent")
+    local function Paint() Theme.Paint(tab.label, tab.selected and "accent" or tab.hovered and "text" or "dim") end
+    tab.GetText = function() return tab.label:GetText() end
+    tab.SetText = function(_, value)
+        tab.label:SetText(value)
+        tab:SetSize(math.ceil(tab.label:GetStringWidth()) + 20, 26)
+    end
+    tab.SetSelected = function(_, selected)
+        tab.selected = selected
+        tab.line:SetShown(selected)
+        Paint()
+    end
+    tab:SetScript("OnEnter", function() tab.hovered = true; Paint() end)
+    tab:SetScript("OnLeave", function() tab.hovered = false; Paint() end)
+    tab:SetText(text)
+    tab:SetSelected(false)
+    return tab
 end
 
 function Theme.HealthBar(parent, width)

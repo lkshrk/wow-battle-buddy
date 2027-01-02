@@ -442,7 +442,7 @@ function M.TeamEntries(store, id, callbacks)
         Action(callbacks, function() return T.SetFavorite(store, id, not team.favorite) end))
     if team.targets and #team.targets > 0 then
         entries[#entries + 1] = TargetEntry(team, "Load Target", function(target, name)
-            BattleBuddyLoadout.SetTarget({ key = target, npcID = type(target) == "number" and target or nil, name = name })
+            BattleBuddyTopStrip.SetTarget({ key = target, npcID = type(target) == "number" and target or nil, name = name })
         end)
         entries[#entries + 1] = TargetEntry(team, "Edit Target", function(target, name)
             BattleBuddyTeamDialogs.EditTarget(store, target, name, callbacks.refresh)

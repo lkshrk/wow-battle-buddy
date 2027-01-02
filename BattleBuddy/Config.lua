@@ -9,7 +9,6 @@ BattleBuddyConfig = {
         enemyAbilities = true,
         battleAutobattleKey = "A",
         journalWindow = true,
-        healOrder = { "revive", "bandage" },
         devTools = false,
         enemyAbilityScale = 100,
         enemyAbilityMoved = false,

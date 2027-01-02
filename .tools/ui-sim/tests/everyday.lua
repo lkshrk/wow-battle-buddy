@@ -169,7 +169,7 @@ K.Test("the loaded team's name follows a rename on the other tabs", function()
     dialog.edit:SetText("New strip")
     dialog.edit:GetScript("OnEnterPressed")(dialog.edit)
     K.Pump()
-    K.Sees(BattleBuddyWindow.frame.team, "New strip", "the team strip")
+    K.Sees(BattleBuddyWindow.frame.stage, "New strip", "the stage")
 end)
 
 K.Test("other filters work while a stat box holds half a number", function()

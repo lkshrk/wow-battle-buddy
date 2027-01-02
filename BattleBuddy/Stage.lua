@@ -258,6 +258,7 @@ local function PaintCard(card, slot)
     local pet, mark = Loadout.Pet(slot), Loadout.Mark(slot)
     local filled = pet.id ~= nil and not pet.locked
     card.petID = filled and pet.id or nil
+    BattleBuddyPetCard.Update(card.pet, card.petID and BattleBuddyPetList.Find(card.petID))
     card.filled:SetShown(filled)
     card.vacant:SetShown(not filled)
     PaintMark(card, filled and mark or nil)
@@ -348,11 +349,11 @@ function Stage.Mount(parent)
     frame.pve:SetPoint("TOPLEFT", 560, -9)
     frame.pvp = Theme.Text(frame, "GameFontHighlightSmall", nil, 200)
     frame.pvp:SetPoint("TOPLEFT", 560, -25)
-    frame.save = Theme.Button(frame, "Save", 88)
-    frame.save:SetPoint("TOPLEFT", 772, -10)
+    frame.save = Theme.Button(frame, "Save", 112)
+    frame.save:SetPoint("TOPLEFT", 750, -10)
     frame.save:SetScript("OnClick", function() Loadout.OpenSaveTeam("save") end)
     frame.saveAs = Theme.Button(frame, "Save as new", 112)
-    frame.saveAs:SetPoint("TOPLEFT", 866, -10)
+    frame.saveAs:SetPoint("TOPLEFT", 868, -10)
     frame.saveAs:SetScript("OnClick", function() Loadout.OpenSaveTeam("saveAs") end)
     Stage.cards = {}
     for slot = 1, 3 do Stage.cards[slot] = Card(frame, slot) end

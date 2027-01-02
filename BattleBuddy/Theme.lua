@@ -156,17 +156,6 @@ local function Framed(button)
 end
 
 --- One of several options next to each other.
-function Theme.Choice(parent, text, width)
-    local button = CreateFrame("Button", nil, parent)
-    button:SetSize(width, 22)
-    Framed(button)
-    button.label = Theme.Text(button, "GameFontHighlightSmall", nil, nil, "CENTER")
-    button.label:SetPoint("CENTER")
-    button.label:SetText(text)
-    button:SetPicked(false)
-    return button
-end
-
 function Theme.FamilyPick(parent, family)
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(24, 24)

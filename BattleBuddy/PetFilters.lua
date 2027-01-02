@@ -2,14 +2,14 @@ BattleBuddyPetFilters = {}
 
 local Filters = BattleBuddyPetFilters
 local Theme = BattleBuddyTheme
-local GROUPS = {
-    { "families", "Family" }, { "strong", "Has a strong ability against" }, { "tough", "Takes little damage from" },
-}
-local LEVELS = { { "any", "Any", 40 }, { "growing", "1-24", 42 }, { "max", "25", 34 } }
-local QUALITIES = { 42, 62, 74, 58 }
+local LEVELS = { { "growing", "1-24" }, { "max", "25" } }
 local SORTS = { { "name", "Name" }, { "level", "Level" }, { "quality", "Quality" }, { "health", "Health" },
     { "power", "Power" }, { "speed", "Speed" } }
-local CHIPS_LEFT, CHIPS_RIGHT = 10, 400
+local SHOWN = { { "Owned", "owned", true }, { "Not owned", "owned", false }, { "In a team", "team", true },
+    { "In no team", "team", false }, { "Favorites", "favorite", true }, { "More than one", "spare", true },
+    { "Hurt or dead", "hurt", true } }
+local LEFT, WIDTH, STEP = 10, 112, 118
+local CHIPS_RIGHT = LEFT + 3 * STEP - 6
 local frame
 
 local function List() return BattleBuddyPetList end
@@ -42,7 +42,7 @@ local function Active()
 end
 
 local function PaintChips(active)
-    local x, hidden = CHIPS_LEFT, 0
+    local x, hidden = LEFT, 0
     for index, filter in ipairs(active) do
         local chip = frame.chips[index] or Theme.Chip(frame.line)
         frame.chips[index] = chip
@@ -59,36 +59,51 @@ local function PaintChips(active)
     frame.rest:SetPoint("TOPLEFT", frame.line, x + 2, -6)
 end
 
-local function Place(button, x, y)
-    button:ClearAllPoints()
-    button:SetPoint("TOPLEFT", x, y)
+local function Chosen(key)
+    local filters = List().filters
+    if key == "sort" then
+        for _, sort in ipairs(SORTS) do if sort[1] == List().sort then return sort[2] end end
+    elseif key == "level" then
+        for _, level in ipairs(LEVELS) do if level[1] == filters.level then return level[2] end end
+    elseif key == "quality" then return filters.quality and Theme.qualities[filters.quality][1]
+    elseif key == "show" then
+        local count, text = 0, nil
+        for _, entry in ipairs(SHOWN) do
+            if filters[entry[2]] == entry[3] then count, text = count + 1, entry[1] end
+        end
+        return count > 1 and count .. " choices" or text
+    else
+        local count, text = 0, nil
+        for value in pairs(filters[key]) do count, text = count + 1, key == "breeds" and value or Theme.families[value] end
+        return count > 1 and count .. (key == "breeds" and " breeds" or " families") or text
+    end
 end
 
 --- Returns how far down the filters reach.
 function Filters.Refresh(searching)
-    local filters, active = List().filters, Active()
+    local families, active = List().filters.families, Active()
     frame.toggle:SetText(#active > 0 and ("Filters (%d)"):format(#active) or "Filters")
     frame.toggle:SetPrimary(#active > 0)
     frame.toggle.sign:SetRotation(frame.open and -math.pi / 2 or 0)
-    for key, buttons in pairs(frame.groups) do
-        for family, button in ipairs(buttons) do button:SetPick(filters[key][family] == true, next(filters[key]) ~= nil) end
-    end
-    for index, button in ipairs(frame.groups.families) do
-        Place(button, (frame.open and 208 or 9) + (index - 1) * 27, frame.open and -69 or -67)
-    end
-    for key, button in pairs(frame.levels) do button:SetPicked((filters.level or "any") == key) end
-    for quality, button in ipairs(frame.qualities) do button:SetPicked(filters.quality == quality) end
-    for _, sort in ipairs(SORTS) do
-        if sort[1] == List().sort then frame.sort:SetText("Sort: " .. sort[2]) end
+    for family, button in ipairs(frame.families) do button:SetPick(families[family] == true, next(families) ~= nil) end
+    for key, pick in pairs(frame.picks) do
+        local chosen = Chosen(key)
+        pick:SetText(chosen or key == "show" and "All pets" or "Any")
+        pick:SetPrimary(chosen ~= nil and key ~= "sort")
     end
     frame.panel:SetShown(frame.open)
-    local line = not frame.open and #active > 0
+    local chips = { unpack(active) }
+    if List().sort ~= "name" then
+        chips[#chips + 1] = { text = "Sorted by " .. Chosen("sort"):lower(), remove = function() List().SetSort("name") end }
+    end
+    local line = not frame.open and #chips > 0
     frame.line:SetShown(line)
-    if line then PaintChips(active) end
+    if line then PaintChips(chips) end
     frame.reset:SetShown(frame.open or line)
-    frame.reset:SetEnabled(#active > 0 or searching or List().sort ~= "name")
-    Place(frame.reset, 396, frame.open and -179 or -94)
-    return frame.open and 212 or line and 123 or 96
+    frame.reset:SetEnabled(#chips > 0 or searching == true)
+    frame.reset:ClearAllPoints()
+    frame.reset:SetPoint("TOPLEFT", LEFT + 3 * STEP, frame.open and -158 or -94)
+    return frame.open and 192 or line and 125 or 96
 end
 
 function Filters.SetOpen(open)
@@ -96,8 +111,8 @@ function Filters.SetOpen(open)
     List().ApplyFilters(true)
 end
 
-local function PickFamily(key, family)
-    local group = List().filters[key]
+local function PickFamily(family)
+    local group = List().filters.families
     if IsAltKeyDown() then
         for other = 1, 10 do group[other] = other == family or nil end
     elseif IsShiftKeyDown() then
@@ -107,31 +122,38 @@ local function PickFamily(key, family)
     end
     local count = 0
     for _ in pairs(group) do count = count + 1 end
-    List().SetFilter(key, count < 10 and group or {})
+    List().SetFilter("families", count < 10 and group or {})
 end
 
-local function MoreMenu(_, root)
-    local function Toggle(text, key, value)
+--- Several may be ticked; "Any" clears them.
+local function SetMenu(key, entries)
+    return function(_, root)
+        root:CreateRadio("Any", function() return next(List().filters[key]) == nil end, function() List().SetFilter(key, {}) end)
+        for _, entry in ipairs(entries) do
+            root:CreateCheckbox(entry[2], function() return List().filters[key][entry[1]] == true end, function()
+                List().filters[key][entry[1]] = not List().filters[key][entry[1]] or nil
+                List().ApplyFilters()
+            end)
+        end
+    end
+end
+
+local function OneMenu(key, entries)
+    return function(_, root)
+        root:CreateRadio("Any", function() return List().filters[key] == nil end, function() List().SetFilter(key, nil) end)
+        for _, entry in ipairs(entries) do
+            root:CreateRadio(entry[2], function() return List().filters[key] == entry[1] end, function()
+                List().SetFilter(key, entry[1])
+            end)
+        end
+    end
+end
+
+local function ShowMenu(_, root)
+    for _, entry in ipairs(SHOWN) do
+        local text, key, value = unpack(entry)
         root:CreateCheckbox(text, function() return List().filters[key] == value end, function()
-            List().SetFilter(key, List().filters[key] ~= value and value or nil)
-        end)
-    end
-    Toggle("Owned", "owned", true)
-    -- "a and false or nil" would never set false.
-    for _, no in ipairs({ { "Not owned", "owned" }, { "In no team", "team" } }) do
-        root:CreateCheckbox(no[1], function() return List().filters[no[2]] == false end, function()
-            if List().filters[no[2]] == false then List().SetFilter(no[2], nil) else List().SetFilter(no[2], false) end
-        end)
-    end
-    Toggle("In a team", "team", true)
-    Toggle("Favorites", "favorite", true)
-    Toggle("More than one", "spare", true)
-    Toggle("Hurt or dead", "hurt", true)
-    local breeds = root:CreateButton("Breed")
-    for _, breed in ipairs(BattleBuddyBreeds.names) do
-        breeds:CreateCheckbox(breed, function() return List().filters.breeds[breed] == true end, function()
-            List().filters.breeds[breed] = not List().filters.breeds[breed] or nil
-            List().ApplyFilters()
+            if List().filters[key] == value then List().SetFilter(key, nil) else List().SetFilter(key, value) end
         end)
     end
 end
@@ -142,10 +164,18 @@ local function SortMenu(_, root)
     end
 end
 
-local function Label(text, x, y)
-    local label = Theme.Text(frame.panel, "GameFontHighlightSmall")
-    label:SetPoint("TOPLEFT", x, y)
-    label:SetText(text)
+local function Picks()
+    local families, qualities, breeds = {}, {}, {}
+    for family, name in ipairs(Theme.families) do
+        families[family] = { family, ("|T%s:16:16|t %s"):format(Theme.FamilyIcon(family), name) }
+    end
+    for quality = 1, 4 do qualities[quality] = { quality, Theme.qualities[quality][1] } end
+    for index, breed in ipairs(BattleBuddyBreeds.names) do breeds[index] = { breed, breed } end
+    return {
+        { "strong", "Strong against", SetMenu("strong", families) }, { "tough", "Little damage from", SetMenu("tough", families) },
+        { "level", "Level", OneMenu("level", LEVELS) }, { "quality", "Quality", OneMenu("quality", qualities) },
+        { "breeds", "Breed", SetMenu("breeds", breeds) }, { "show", "Show", ShowMenu }, { "sort", "Sort by", SortMenu },
+    }
 end
 
 function Filters.Mount(parent)
@@ -153,54 +183,35 @@ function Filters.Mount(parent)
     Filters.frame = frame
     frame:SetAllPoints()
     frame.open = false
-    frame.toggle = Theme.ArrowButton(frame, "Filters", 108, 26)
-    frame.toggle:SetPoint("TOPLEFT", 368, -36)
+    frame.toggle = Theme.ArrowButton(frame, "Filters", WIDTH)
+    frame.toggle:SetPoint("TOPLEFT", LEFT + 3 * STEP, -36)
     frame.toggle:SetScript("OnClick", function() Filters.SetOpen(not frame.open) end)
     frame.panel = CreateFrame("Frame", nil, frame)
     frame.panel:SetAllPoints()
-    frame.groups, frame.levels, frame.qualities, frame.chips = {}, {}, {}, {}
-    for row, group in ipairs(GROUPS) do
-        local key, buttons = group[1], {}
-        frame.groups[key] = buttons
-        Label(group[2], 12, -75 - (row - 1) * 27)
-        for family = 1, 10 do
-            local button = Theme.FamilyPick(key == "families" and frame or frame.panel, family)
-            button:SetScript("OnClick", function() PickFamily(key, family) end)
-            Theme.Tooltip(button, function()
-                return (key == "families" and "%s pets" or key == "strong" and "Strong against %s" or "Little damage from %s")
-                    :format(Theme.families[family]), "Shift-click picks all others, Alt-click only this one."
-            end)
-            Place(button, 208 + (family - 1) * 27, -69 - (row - 1) * 27)
-            buttons[family] = button
-        end
-    end
-    Label("Level", 12, -158)
-    local x = 48
-    for _, level in ipairs(LEVELS) do
-        local button = Theme.Choice(frame.panel, level[2], level[3])
-        button:SetPoint("TOPLEFT", x, -152)
-        button:SetScript("OnClick", function() List().SetFilter("level", level[1] ~= "any" and level[1] or nil) end)
-        frame.levels[level[1]], x = button, x + level[3] + 2
-    end
-    Label("Quality", 184, -158)
-    x = 232
-    for quality, width in ipairs(QUALITIES) do
-        local button = Theme.Choice(frame.panel, Theme.qualities[quality][1], width)
-        button:SetPoint("TOPLEFT", x, -152)
-        button:SetScript("OnClick", function()
-            List().SetFilter("quality", List().filters.quality ~= quality and quality or nil)
+    frame.families, frame.picks, frame.chips = {}, {}, {}
+    for family = 1, 10 do
+        local button = Theme.FamilyPick(frame, family)
+        button:SetPoint("TOPLEFT", 9 + (family - 1) * 27, -67)
+        button:SetScript("OnClick", function() PickFamily(family) end)
+        Theme.Tooltip(button, function()
+            return Theme.families[family] .. " pets", "Shift-click picks all others, Alt-click only this one."
         end)
-        frame.qualities[quality], x = button, x + width + 2
+        frame.families[family] = button
     end
-    frame.sort = Theme.ArrowButton(frame.panel, "Sort: Name", 140, 24, SortMenu)
-    frame.sort:SetPoint("TOPLEFT", 10, -179)
-    frame.more = Theme.ArrowButton(frame.panel, "More", 110, 24, MoreMenu)
-    frame.more:SetPoint("TOPLEFT", 156, -179)
+    for index, pick in ipairs(Picks()) do
+        local x, y = LEFT + (index - 1) % 4 * STEP, index > 4 and -144 or -100
+        local label = Theme.Text(frame.panel, "GameFontHighlightSmall", "muted", WIDTH)
+        label:SetPoint("TOPLEFT", x + 2, y)
+        label:SetText(pick[2])
+        local button = Theme.ArrowButton(frame.panel, "", WIDTH, 24, pick[3])
+        button:SetPoint("TOPLEFT", x, y - 14)
+        frame.picks[pick[1]] = button
+    end
     frame.line = CreateFrame("Frame", nil, frame)
     frame.line:SetPoint("TOPLEFT", 0, -95)
     frame.line:SetSize(CHIPS_RIGHT, 22)
     frame.rest = Theme.Text(frame.line, "GameFontHighlightSmall", "accent")
-    frame.reset = Theme.Button(frame, "Reset", 80, 24)
+    frame.reset = Theme.Button(frame, "Reset", WIDTH, 24)
     frame.reset:SetScript("OnClick", function() List().Reset() end)
     return frame
 end

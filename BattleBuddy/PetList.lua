@@ -3,8 +3,9 @@ BattleBuddyPetList = {}
 local List = BattleBuddyPetList
 local Theme, Card = BattleBuddyTheme, BattleBuddyPetCard
 local ROW_WIDTH, ROW_HEIGHT = 232, 37
+local REFRESH_DELAY = 0.1
 local collection, byID = {}, {}
-local registeredDev
+local registeredDev, shown, waiting
 
 local function NoFilters() return { families = {}, strong = {}, tough = {}, breeds = {} } end
 List.filters, List.sort = NoFilters(), "name"
@@ -222,6 +223,12 @@ local function Count(value)
     return BreakUpLargeNumbers and BreakUpLargeNumbers(value) or tostring(value)
 end
 
+local function SamePets(before, now)
+    if not before or #before ~= #now then return false end
+    for index, pet in ipairs(now) do if before[index] ~= pet then return false end end
+    return true
+end
+
 function List.ApplyFilters(retainScrollPosition)
     local frame = List.frame
     if not frame or InCombat() then return end
@@ -234,9 +241,12 @@ function List.ApplyFilters(retainScrollPosition)
     frame.scrollBox:SetPoint("TOPLEFT", 8, -top)
     local owned = 0
     for _, pet in ipairs(collection) do if pet.owned == true then owned = owned + 1 end end
-    frame.total:SetText(#List.results < #collection and ("Showing %s of %s"):format(Count(#List.results), Count(#collection))
+    frame.total:SetText(#List.results < #collection and ("Showing %s, total pets: %s"):format(Count(#List.results), Count(owned))
         or "Total pets: " .. Count(owned))
     frame.empty:SetShown(#List.results == 0)
+    -- A new data provider releases every row, which would take the card from the mouse.
+    if SamePets(shown, List.results) then return frame.scrollBox:ForEachFrame(List.BindRow) end
+    shown = List.results
     frame.scrollBox:SetDataProvider(CreateDataProvider(List.results), retainScrollPosition == true)
 end
 
@@ -256,9 +266,35 @@ function List.Reset()
     List.ApplyFilters()
 end
 
+--- Puts new facts into the pets already known, so that rows and card keep theirs.
+local function KeepKnown(rows)
+    local known = {}
+    for _, pet in ipairs(collection) do known[pet.petID or pet.speciesID or pet] = pet end
+    for index, row in ipairs(rows) do
+        local pet = known[row.petID or row.speciesID]
+        if pet and pet ~= row then
+            for key in pairs(pet) do pet[key] = nil end
+            for key, value in pairs(row) do pet[key] = value end
+            rows[index] = pet
+        end
+    end
+    return rows
+end
+
+local function Ready()
+    return List.frame ~= nil and List.frame:IsVisible() and not InCombat()
+end
+
+function List.MarkSummoned()
+    if not Ready() then return end
+    local summoned = Journal("GetSummonedPetGUID")
+    for _, pet in ipairs(collection) do pet.summoned = pet.petID ~= nil and pet.petID == summoned end
+    List.frame.scrollBox:ForEachFrame(List.BindRow)
+end
+
 function List.Refresh()
-    if not List.frame or not List.frame:IsVisible() or InCombat() then return end
-    collection, byID = BattleBuddyCompatibility.ReadPetCollection() or {}, {}
+    if not Ready() then return end
+    collection, byID = KeepKnown(BattleBuddyCompatibility.ReadPetCollection() or {}), {}
     local copies, used = {}, PetsInTeams()
     for _, pet in ipairs(collection) do
         if pet.owned == true and pet.speciesID then copies[pet.speciesID] = (copies[pet.speciesID] or 0) + 1 end
@@ -282,7 +318,7 @@ function List.Mount(parent)
     frame.title:SetText("Pets")
     frame.total = Theme.Text(frame, "GameFontHighlightSmall", "muted", 260, "RIGHT")
     frame.total:SetPoint("TOPRIGHT", -10, -14)
-    frame.search = Theme.Search(frame, 346, "Search pets and abilities")
+    frame.search = Theme.Search(frame, 340, "Search pets and abilities")
     frame.search:SetPoint("TOPLEFT", 16, -38)
     frame.search:HookScript("OnTextChanged", function() List.ApplyFilters() end)
     Theme.Tooltip(frame.search, function()
@@ -322,9 +358,15 @@ if CreateFrame then
         "PET_JOURNAL_PET_DELETED", "PET_JOURNAL_PETS_HEALED", "PET_BATTLE_LEVEL_CHANGED", "COMPANION_UPDATE" }) do
         List.events:RegisterEvent(event)
     end
-    List.events:SetScript("OnEvent", function()
+    List.events:SetScript("OnEvent", function(_, event)
         RegisterDev()
-        List.Refresh()
+        if event == "COMPANION_UPDATE" then return List.MarkSummoned() end
+        if waiting or not Ready() then return end
+        waiting = true
+        C_Timer.After(REFRESH_DELAY, function()
+            waiting = false
+            List.Refresh()
+        end)
     end)
 end
 RegisterDev()

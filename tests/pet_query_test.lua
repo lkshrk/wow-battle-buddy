@@ -69,6 +69,8 @@ assert(#Q.Filter(mixed, Q.Parse(""), {level = "max", quality = 4}) == 1)
 local unusual = {{petType = 6, abilities = {{petType = 8}}}}
 assert(#Q.Filter(unusual, Q.Parse(""), {strong = {[5] = true}}) == 1)
 assert(#Q.Filter(unusual, Q.Parse(""), {strong = {[3] = true}}) == 0)
+unusual[1].abilities[1].noHints = true
+assert(#Q.Filter(unusual, Q.Parse(""), {strong = {[5] = true}}) == 0)
 assert(#Q.Filter(unusual, Q.Parse(""), {tough = {[9] = true}}) == 1)
 assert(#Q.Filter(unusual, Q.Parse(""), {tough = {[1] = true}}) == 0)
 Count("damage", { power = ">=250" }, { families = {[8] = true}, level = "max", quality = 4 }, 1)

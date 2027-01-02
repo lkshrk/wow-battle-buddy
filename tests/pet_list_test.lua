@@ -25,7 +25,7 @@ local combat, reads, pickups, applies, summons = false, 0, 0, 0, 0
 InCombatLockdown = function() return combat end
 issecretvalue = function() return false end
 canaccessvalue = function() return true end
-C_Timer = { After = function() error("timer forbidden") end, NewTimer = function() error("timer forbidden") end }
+C_Timer = { After = function(_, callback) callback() end, NewTimer = function() error("timer forbidden") end }
 C_PetJournal = {
     SetPetLoadOutInfo = function() applies = applies + 1 end,
     SummonPetByGUID = function() summons = summons + 1 end,
@@ -82,7 +82,7 @@ eq(Search("health>1400"), 1)
 eq(Search("health>nonsense"), 3); eq(List.query.valid, false)
 eq(Search(""), 3); eq(List.query.valid, true)
 
-local families = BattleBuddyPetFilters.frame.groups.families
+local families = BattleBuddyPetFilters.frame.families
 IsAltKeyDown, IsShiftKeyDown = function() return false end, function() return false end
 Frames.Fire(families[2], "OnClick"); eq(#List.results, 2)
 Frames.Fire(families[2], "OnClick"); eq(#List.results, 3)
@@ -96,10 +96,16 @@ eq(next(List.filters.families), nil); eq(#List.results, 3)
 
 local events = assert(List.events)
 assert(events.events.PET_JOURNAL_LIST_UPDATE)
-local before = reads
+local before, built = reads, frame.scrollBox.provider
 Frames.Fire(events, "OnEvent", "PET_JOURNAL_LIST_UPDATE")
 assert(reads > before)
+eq(frame.scrollBox.provider, built)
+pets[4] = { speciesID = 3, name = "New", owned = false, petType = 5, abilities = {}, breeds = {} }
+Frames.Fire(events, "OnEvent", "PET_JOURNAL_LIST_UPDATE")
+assert(frame.scrollBox.provider ~= built, "a new pet did not reach the list")
 eq(frame.scrollBox.retain, true)
+pets[4] = nil
+Frames.Fire(events, "OnEvent", "PET_JOURNAL_LIST_UPDATE")
 combat, before = true, reads
 Frames.Fire(events, "OnEvent", "PET_JOURNAL_LIST_UPDATE")
 eq(reads, before)

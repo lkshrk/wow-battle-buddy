@@ -159,10 +159,9 @@ end
 
 -- The open filters with a pet's card, as in the approved picture.
 Scenes["pet-filters"] = function()
-    local filters = BattleBuddyPetFilters.frame
     BattleBuddyPetFilters.SetOpen(true)
-    filters.levels.max:Click()
-    filters.groups.strong[8]:Click()
+    BattleBuddyPetList.SetFilter("level", "max")
+    BattleBuddyPetList.SetFilter("strong", { [8] = true })
     K.FillSlots("Iron Starlette", "Anubisath Idol", "Cat")
     for _, row in ipairs(K.Rows(BattleBuddyPetList.frame.scrollBox)) do
         if row.pet.name == "Iron Starlette" then row:GetScript("OnEnter")(row) end
@@ -172,9 +171,9 @@ end
 
 Scenes["pet-chips"] = function()
     local filters = BattleBuddyPetFilters.frame
-    filters.groups.families[8]:Click()
-    filters.groups.families[10]:Click()
-    filters.groups.strong[5]:Click()
+    filters.families[8]:Click()
+    filters.families[10]:Click()
+    BattleBuddyPetList.SetFilter("strong", { [5] = true })
     BattleBuddyPetList.SetFilter("owned", true)
     BattleBuddyPetList.SetFilter("level", "max")
 end

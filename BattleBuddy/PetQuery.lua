@@ -101,7 +101,7 @@ local function Matches(pet, query, filters, isSecret)
     if Restricted(filters.strong) then
         local found = false
         for _, ability in ipairs(pet.abilities or {}) do
-            if Number(ability.petType, isSecret) and filters.strong[strong[ability.petType]] then found = true; break end
+            if not ability.noHints and Number(ability.petType, isSecret) and filters.strong[strong[ability.petType]] then found = true; break end
         end
         if not found then return false end
     end

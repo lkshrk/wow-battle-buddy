@@ -2,7 +2,7 @@ BattleBuddyPetCard = {}
 
 local Card = BattleBuddyPetCard
 local Theme, Query, C = BattleBuddyTheme, BattleBuddyPetQuery, BattleBuddyCompatibility
-local OPEN_DELAY, CLOSE_DELAY, WIDTH, HEIGHT = 0.3, 0.05, 486, 370
+local OPEN_DELAY, CLOSE_DELAY, WIDTH, INNER = 0.3, 0.05, 300, 276
 local STATS = { "health", "power", "speed" }
 local hovering = 0
 local shownFor
@@ -19,44 +19,38 @@ local function Call(api, name, ...)
     return Public(pcall(method, ...))
 end
 
-local abilityInfo
-local function Describe(pet, abilityID, text)
-    if type(text) ~= "string" then return "" end
-    if not SharedPetAbilityTooltip_ParseText or not SharedPetBattleAbilityTooltip_GetInfoTable then return text end
-    abilityInfo = abilityInfo or SharedPetBattleAbilityTooltip_GetInfoTable()
-    local function Own(value) return function(_, target) return (target == "self" or target == "default") and value or 0 end end
-    abilityInfo.GetAbilityID = function() return abilityID end
-    abilityInfo.IsInBattle = function() return false end
-    abilityInfo.GetHealth, abilityInfo.GetMaxHealth = Own(pet.currentHealth), Own(pet.health)
-    abilityInfo.GetAttackStat, abilityInfo.GetSpeedStat = Own(pet.power), Own(pet.speed)
-    abilityInfo.GetPetType = function(_, target) return (target == "self" or target == "default") and pet.petType or nil end
-    local ok, parsed = pcall(SharedPetAbilityTooltip_ParseText, abilityInfo, text)
-    parsed = (ok and parsed or text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("\r", "")
-    -- Only a chance to miss is worth the room.
-    parsed = parsed:gsub("^%s*100%%[^\n]*\n", ""):gsub("^%s+", "")
-    return (parsed:gsub("([%w%%])%s*\n+%s*", "%1. "):gsub("%s*\n+%s*", " "))
-end
-
 local function Abilities(speciesID)
     local list = {}
     local source = Call(C_PetJournal, "GetPetAbilityListTable", speciesID)
     for index = 1, type(source) == "table" and math.min(#source, 6) or 0 do
         local entry = C.ReadField(source, index)
         local id = C.PublicValueOfType(C.ReadField(entry, "abilityID"), "number")
-        local _, name, icon, cooldown, text, _, family, noHints = Call(C_PetBattles, "GetAbilityInfoByID", id)
-        list[index] = { id = id, level = C.PublicValueOfType(C.ReadField(entry, "level"), "number"), name = name, icon = icon,
-            cooldown = cooldown, text = text, family = family, against = not noHints and Query.StrongAgainst(family) or nil }
+        local _, name, icon, _, _, _, family, noHints = Call(C_PetBattles, "GetAbilityInfoByID", id)
+        list[index] = { level = C.PublicValueOfType(C.ReadField(entry, "level"), "number"), name = name, icon = icon,
+            against = not noHints and Query.StrongAgainst(family) or nil }
     end
     return list
 end
 
-local function Versus(parent, x, y, label)
-    local versus = { label = Theme.Text(parent, "GameFontHighlightSmall", "muted") }
-    versus.label:SetPoint("TOPLEFT", x, y - 3)
+local function Small(parent, color, x, y, width, align)
+    local text = Theme.Text(parent, "GameFontHighlightSmall", color, width, align)
+    text:SetPoint("TOPLEFT", x, y)
+    return text
+end
+
+local function Picture(parent, size, x, y)
+    local texture = parent:CreateTexture(nil, "ARTWORK")
+    texture:SetSize(size, size)
+    texture:SetPoint("TOPLEFT", x, y)
+    return texture
+end
+
+local function Versus(parent, x, label)
+    local versus = { label = Small(parent, "muted", x, -122) }
     versus.label:SetText(label)
     versus.icon = parent:CreateTexture(nil, "ARTWORK")
-    versus.icon:SetSize(16, 16)
-    versus.icon:SetPoint("LEFT", versus.label, "RIGHT", 6, 0)
+    versus.icon:SetSize(14, 14)
+    versus.icon:SetPoint("LEFT", versus.label, "RIGHT", 5, 0)
     versus.family = Theme.Text(parent, "GameFontHighlightSmall")
     versus.family:SetPoint("LEFT", versus.icon, "RIGHT", 4, 0)
     function versus:SetFamily(family)
@@ -69,69 +63,51 @@ end
 
 local function AbilityCell(frame, index)
     local cell = CreateFrame("Frame", nil, frame)
-    cell:SetSize(229, 66)
+    cell:SetSize(137, 22)
     -- The list holds the first ability of each tier, then the second.
-    cell:SetPoint("TOPLEFT", index > 3 and 245 or 12, -110 - ((index - 1) % 3) * 69)
+    cell:SetPoint("TOPLEFT", index > 3 and 151 or 12, -145 - ((index - 1) % 3) * 24)
     cell.fill = Theme.Fill(cell, "row")
-    cell.icon = Theme.Icon(cell, 32, 1)
-    cell.icon:SetPoint("TOPLEFT", 6, -6)
-    cell.family = cell:CreateTexture(nil, "ARTWORK")
-    cell.family:SetSize(15, 15)
-    cell.family:SetPoint("TOPLEFT", 14, -45)
-    cell.name = Theme.Text(cell, "GameFontNormal", "text", 112)
-    cell.name:SetPoint("TOPLEFT", 46, -6)
-    cell.cooldown = Theme.Text(cell, "GameFontHighlightSmall", "muted", 66, "RIGHT")
-    cell.cooldown:SetPoint("TOPRIGHT", -5, -8)
-    cell.text = Theme.Text(cell, "GameFontHighlightSmall", "muted", 178)
-    cell.text:SetPoint("TOPLEFT", 46, -22)
-    cell.text:SetHeight(23)
-    cell.text:SetJustifyV("TOP")
-    cell.text:SetWordWrap(true)
-    cell.text:SetMaxLines(2)
-    cell.strong = Versus(cell, 46, -45, "Strong against")
+    cell.icon = Picture(cell, 18, 2, -2)
+    cell.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    cell.name = Small(cell, "text", 25, -6, 74)
+    cell.hint = Small(cell, "muted", 99, -6, 34, "RIGHT")
+    cell.strong = Picture(cell, 14, 119, -4)
     return cell
 end
 
 local function Create()
-    local frame = Theme.Card(BattleBuddyWindow.frame, WIDTH, HEIGHT)
+    local frame = Theme.Card(BattleBuddyWindow.frame, WIDTH, 232)
     Card.frame = frame
-    frame.face = Theme.Icon(frame, 52, 2)
-    frame.face:SetPoint("TOPLEFT", 14, -12)
-    frame.name = Theme.Text(frame, "GameFontNormalLarge", nil, 244)
-    frame.name:SetPoint("TOPLEFT", 76, -12)
-    frame.family = frame:CreateTexture(nil, "ARTWORK")
-    frame.family:SetSize(16, 16)
-    frame.family:SetPoint("TOPLEFT", 76, -31)
-    frame.kind = Theme.Text(frame, "GameFontHighlightSmall", "text", 226)
-    frame.kind:SetPoint("TOPLEFT", 96, -33)
-    frame.copies = Theme.Text(frame, "GameFontHighlightSmall", "muted", 244)
-    frame.copies:SetPoint("TOPLEFT", 76, -51)
+    frame.face = Theme.Icon(frame, 34, 2)
+    frame.face:SetPoint("TOPLEFT", 12, -12)
+    frame.name = Theme.Text(frame, "GameFontNormal", nil, 232)
+    frame.name:SetPoint("TOPLEFT", 56, -13)
+    frame.family = Picture(frame, 14, 56, -30)
+    frame.kind = Small(frame, "text", 74, -32, 214)
     frame.stats = {}
     for index, stat in ipairs(STATS) do
         local line = CreateFrame("Frame", nil, frame)
-        line:SetSize(142, 16)
-        line:SetPoint("TOPLEFT", 330, -12 - (index - 1) * 18)
-        line.icon = line:CreateTexture(nil, "ARTWORK")
-        line.icon:SetSize(16, 16)
-        line.icon:SetPoint("LEFT")
+        line:SetSize(88, 16)
+        line:SetPoint("TOPLEFT", 12 + (index == 1 and 0 or index == 2 and 116 or 200), -54)
+        line.icon = Picture(line, 16, 0, 0)
         Theme.StatIcon(line.icon, stat)
-        line.label = Theme.Text(line, "GameFontHighlightSmall", "text")
-        line.label:SetPoint("LEFT", 20, 0)
-        line.label:SetText(({ health = "Health", power = "Power", speed = "Speed" })[stat])
-        line.value = Theme.Text(line, "GameFontHighlightSmall", "text", 86, "RIGHT")
-        line.value:SetPoint("RIGHT")
+        line.value = Small(line, "text", 20, -3)
         frame.stats[stat] = line
     end
-    Theme.Rule(frame, 458, -73)
-    frame.weak, frame.tough = Versus(frame, 14, -81, "Takes more damage from"), Versus(frame, 250, -81, "Takes less damage from")
-    Theme.Rule(frame, 458, -104)
+    frame.breed = Small(frame, "text", 12, -74, 186)
+    frame.trade = Small(frame, nil, 198, -74, 90, "RIGHT")
+    frame.source = Small(frame, "text", 12, -89, INNER)
+    frame.source:SetHeight(24)
+    frame.source:SetJustifyV("TOP")
+    frame.source:SetWordWrap(true)
+    frame.source:SetMaxLines(2)
+    Theme.Rule(frame, INNER, -116)
+    frame.weak, frame.tough = Versus(frame, 12, "Weak to"), Versus(frame, 151, "Resists")
+    Theme.Rule(frame, INNER, -140)
     frame.abilities = {}
     for index = 1, 6 do frame.abilities[index] = AbilityCell(frame, index) end
     frame.lines = {}
-    for index = 1, 3 do
-        frame.lines[index] = Theme.Text(frame, "GameFontHighlightSmall", index == 3 and "good" or "muted", 458)
-        frame.lines[index]:SetPoint("TOPLEFT", 14, -319 - (index - 1) * 15)
-    end
+    for index = 1, 3 do frame.lines[index] = Small(frame, "muted", 12, -221 - (index - 1) * 14, INNER) end
     return frame
 end
 
@@ -142,27 +118,25 @@ local function PaintAbility(cell, pet, ability, wanted)
     local locked = pet.level and ability.level and ability.level > pet.level
     cell.matches = ability.against ~= nil and wanted[ability.against] == true
     Theme.Paint(cell.fill, cell.matches and "picked" or "row")
-    Theme.Paint(cell.icon.rim, cell.matches and "accent" or "line")
-    cell.icon.texture:SetTexture(ability.icon)
-    cell.icon.texture:SetDesaturated(locked == true)
-    cell.family:SetTexture(Theme.FamilyIcon(ability.family))
+    cell.icon:SetTexture(ability.icon)
+    cell.icon:SetDesaturated(locked == true)
     cell.name:SetText(ability.name or "Unknown ability")
-    Theme.Paint(cell.name, locked and "dim" or "text")
-    local cooldown = type(ability.cooldown) == "number" and ability.cooldown or 0
-    cell.cooldown:SetText(locked and "From level " .. ability.level or cooldown > 0 and "Cooldown " .. cooldown or "")
-    cell.text:SetText(Describe(pet, ability.id, ability.text))
-    cell.strong:SetFamily(ability.against)
+    Theme.Paint(cell.name, locked and "dim" or cell.matches and "accent" or "text")
+    cell.hint:SetWidth(locked and 34 or 18)
+    cell.hint:SetText(locked and "Lv " .. ability.level or ability.against and "vs" or "")
+    cell.strong:SetTexture(Theme.FamilyIcon(ability.against))
+    cell.strong:SetShown(not locked and ability.against ~= nil)
 end
 
 local function Copies(pet)
-    if pet.owned ~= true then return "You don't own this pet." end
+    if pet.owned ~= true then return end
     local others = {}
     for _, other in ipairs(BattleBuddyPetList.Copies(pet.speciesID)) do
         if other.petID ~= pet.petID then
             others[#others + 1] = "level " .. (other.level or "?") .. (#other.breeds > 0 and " " .. BattleBuddyBreeds.Text(other.breeds) or "")
         end
     end
-    return #others > 0 and "You also own: " .. table.concat(others, ", ") or "Your only one of this species."
+    if #others > 0 then return "You also own: " .. table.concat(others, ", ") end
 end
 
 local function Teams(pet)
@@ -173,21 +147,24 @@ local function Teams(pet)
         end
     end
     table.sort(names)
-    if #names == 0 then return "In no team" end
-    return ("Used in %d %s: |cffffffff%s|r"):format(#names, #names == 1 and "team" or "teams", table.concat(names, ", "))
+    if #names == 0 then return end
+    return ("%s: |cffffffff%s|r"):format(#names == 1 and "Team" or "Teams", table.concat(names, ", "))
 end
 
 local function Breeds(pet)
     local possible = BattleBuddyBreeds.Possible(pet.speciesID)
-    if #possible == 0 then return "Its possible breeds are unknown" end
-    if #possible == #BattleBuddyBreeds.names then return "This species comes as |cffffffffevery breed|r" end
-    return "This species comes as |cffffffff" .. BattleBuddyBreeds.Text(possible) .. "|r"
+    if #possible == 0 then return end
+    if #possible == #BattleBuddyBreeds.names then return "Comes as |cffffffffevery breed|r" end
+    return "Comes as |cffffffff" .. BattleBuddyBreeds.Text(possible) .. "|r"
 end
 
-local function Source(pet)
-    local _, _, _, _, source = Call(C_PetJournal, "GetPetInfoBySpeciesID", pet.speciesID)
+--- Where the species comes from and whether this pet can be traded.
+local function Origin(pet)
+    local _, _, _, _, source, _, _, _, tradeable = Call(C_PetJournal, "GetPetInfoBySpeciesID", pet.speciesID)
     source = type(source) == "string" and source:gsub("|n", "\n"):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s*[\r\n]+%s*", "   ") or ""
-    return source
+    local own = pet.owned == true and Call(C_PetJournal, "PetIsTradable", pet.petID)
+    if type(own) == "boolean" and pet.owned == true then tradeable = own end
+    return source ~= "" and source or "Source unknown", tradeable
 end
 
 local function Paint(frame, pet)
@@ -202,9 +179,8 @@ local function Paint(frame, pet)
     frame.family:SetTexture(Theme.FamilyIcon(pet.petType))
     local breed = pet.breeds and BattleBuddyBreeds.Text(pet.breeds)
     frame.kind:SetText(pet.owned ~= true and family .. ", not owned"
-        or ("Level %s, %s%s, %s"):format(pet.level or "?", quality and quality[1]:lower() .. " " or "", family:lower(),
-            breed and "breed " .. breed or "breed unknown"))
-    frame.copies:SetText(Copies(pet))
+        or ("Level %s, %s%s"):format(pet.level or "?", quality and quality[1]:lower() .. " " or "", family:lower()))
+    frame.breed:SetText(pet.owned ~= true and "" or breed and "Breed " .. breed or "Breed unknown")
     for _, stat in ipairs(STATS) do
         local line, value = frame.stats[stat], pet[stat]
         line:SetShown(value ~= nil)
@@ -216,22 +192,41 @@ local function Paint(frame, pet)
     frame.tough:SetFamily(Query.TakesLessFrom(pet.petType))
     local abilities, wanted = Abilities(pet.speciesID), BattleBuddyPetList.filters.strong
     for index, cell in ipairs(frame.abilities) do PaintAbility(cell, pet, abilities[index], wanted) end
-    frame.lines[1]:SetText(Teams(pet))
-    frame.lines[2]:SetText(Breeds(pet))
-    frame.lines[3]:SetText(pet.owned == true and "Drag to a slot or the queue. Right-click for more." or Source(pet))
+    local source, tradeable = Origin(pet)
+    frame.source:SetText(source)
+    frame.trade:SetText(tradeable == true and "Tradeable" or tradeable == false and "Not tradeable" or "")
+    Theme.Paint(frame.trade, tradeable == true and "good" or "bad")
+    local texts = {}
+    for _, describe in ipairs({ Teams, Copies, Breeds }) do texts[#texts + 1] = describe(pet) end
+    for index, line in ipairs(frame.lines) do line:SetText(texts[index] or "") end
+    frame:SetHeight(226 + #texts * 14)
+end
+
+--- Beside the hovered row, but never beyond the shelf it lies on.
+local function Place(frame, owner)
+    local left = owner.cardSide == "left"
+    local shelf = left and BattleBuddyWindow.frame.pets or BattleBuddyWindow.frame.shelf
+    local top, bottom, own = shelf:GetTop(), shelf:GetBottom(), owner:GetTop()
+    local down = top and bottom and own and math.max(0, math.min(top - own, top - bottom - frame:GetHeight())) or 0
+    local corner = left and "TOPRIGHT" or "TOPLEFT"
+    frame:ClearAllPoints()
+    frame:SetPoint(corner, shelf, corner, 0, -down)
 end
 
 local function CursorBusy()
     return C.PublicValue((Call(_G, "GetCursorInfo"))) ~= nil
 end
 
+local function MenuOpen()
+    return Menu and Menu.GetManager and Menu.GetManager():GetOpenMenu() ~= nil
+end
+
 local function Show(owner, pet)
-    if not BattleBuddyWindow.frame or InCombatLockdown() or CursorBusy() then return Card.Hide() end
+    if not BattleBuddyWindow.frame or InCombatLockdown() or CursorBusy() or MenuOpen() then return Card.Hide() end
     local frame = Card.frame or Create()
     shownFor = owner
-    frame:ClearAllPoints()
-    frame:SetPoint("TOPLEFT", owner.cardSide == "left" and BattleBuddyWindow.frame.pets or BattleBuddyWindow.frame.shelf, 0, 0)
     Paint(frame, pet)
+    Place(frame, owner)
     frame:Show()
 end
 
@@ -258,9 +253,10 @@ function Card.Leave()
     C_Timer.After(CLOSE_DELAY, function() if mine == hovering then Card.Hide() end end)
 end
 
---- Scrolling puts another pet under the mouse without leaving the row.
+--- Scrolling or a new team puts another pet under the mouse without leaving the row or slot.
 function Card.Update(owner, pet)
-    if shownFor == owner and Card.frame:IsShown() then Show(owner, pet) end
+    if shownFor ~= owner or not Card.frame or not Card.frame:IsShown() then return end
+    if pet then Show(owner, pet) else Card.Hide() end
 end
 
 function Card.Attach(owner, pet)
@@ -268,7 +264,12 @@ function Card.Attach(owner, pet)
         if pet() then Card.Enter(owner, pet) end
     end)
     owner:HookScript("OnLeave", Card.Leave)
-    owner:HookScript("OnHide", function() if shownFor == owner then Card.Hide() end end)
+    -- A rebuilt list hides its rows for a moment; the one under the mouse then takes the card over.
+    owner:HookScript("OnHide", function()
+        if shownFor ~= owner then return end
+        shownFor = nil
+        Card.Leave()
+    end)
     owner:HookScript("OnDragStart", Card.Hide)
     owner:HookScript("OnMouseDown", function(_, button) if button == "RightButton" then Card.Hide() end end)
 end

@@ -97,6 +97,12 @@ for i, slot in ipairs(slots) do
     Equal(slot.border.layer, "OVERLAY")
     Equal(slot.border.texture, "Interface\\Common\\WhiteIconFrame")
     Frames.AssertSize(slot.border, 46, 46)
+    Equal(table.concat(slot.family.texCoord, ","), "0.05,0.9,0,0.425")
+    Equal(slot.levelBack.atlas, "PetJournal-LevelBubble")
+    for _, button in ipairs(slot.abilities) do
+        Equal(button.frame.layer, "OVERLAY")
+        Equal(table.concat(button.frame.texCoord, ","), "0.18,0.81,0.18,0.81")
+    end
     Frames.AssertSize(slot.model, 88, 100)
     Frames.AssertAnchor(slot.model, 1, { "BOTTOMRIGHT", slot, "BOTTOMRIGHT", -1, 1 })
     Frames.AssertSize(slot.family, 77, 77)

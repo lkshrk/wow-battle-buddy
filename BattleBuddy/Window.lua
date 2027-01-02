@@ -87,11 +87,12 @@ end
 local function RestoreArt()
     for region, alpha in pairs(hiddenArt) do region:SetAlpha(alpha) end
     hiddenArt = {}
+    if CollectionsJournal and CollectionsJournal.CloseButton then CollectionsJournal.CloseButton:EnableMouse(true) end
 end
 
 local function HideArt()
     local regions = { CollectionsJournal:GetRegions() }
-    for _, key in ipairs({ "NineSlice", "BorderFrame" }) do
+    for _, key in ipairs({ "NineSlice", "BorderFrame", "TitleContainer", "PortraitContainer", "CloseButton" }) do
         if CollectionsJournal[key] then regions[#regions + 1] = CollectionsJournal[key] end
     end
     for _, region in ipairs(regions) do
@@ -100,6 +101,7 @@ local function HideArt()
             region:SetAlpha(0)
         end
     end
+    if CollectionsJournal.CloseButton then CollectionsJournal.CloseButton:EnableMouse(false) end
 end
 
 local function ItemCount(itemID)
@@ -446,6 +448,8 @@ local function CreateWindow()
     shield:SetSize(24, 24)
     shield:SetPoint("LEFT", toolbar.achievement.text, "RIGHT", 4, 0)
     shield:SetTexture("Interface\\AchievementFrame\\UI-Achievement-Shields-NoPoints")
+    shield:SetTexCoord(0, 0.5, 0, 0.5)
+    toolbar.achievement.shield = shield
     toolbar.achievement:SetScript("OnClick", function()
         if not InCombat() then SafeCall(ToggleAchievementFrame) end
     end)

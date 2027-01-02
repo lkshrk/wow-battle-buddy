@@ -112,6 +112,27 @@ assert(assert(X.Encode(decoded)):find("Changed:", 1, true))
 local plain = assert(X.PlainText(team))
 assert(plain:find("Changed", 1, true) and plain:find("13", 1, true) and plain:find("first\nsecond", 1, true))
 assert(not X.Decode(plain))
+assert(not X.PlainText(team, { includeNotes = false }):find("first\nsecond", 1, true))
+do
+    local readable = assert(X.PlainText({ name = "Names", pets = { 13, "random:8", "random:0" },
+        tags = { { speciesID = 13, abilities = { 1, 2, 0 } }, {}, {} }, targets = { 77, 78 }, targetNames = { [77] = "Trainer" } },
+        { petName = function(species) return species == 13 and "Clockwork Gnome" end, familyName = function(family) return family == 8 and "Beast" end }))
+    assert(readable:find("1. Clockwork Gnome (1/2/0)", 1, true), readable)
+    assert(readable:find("2. Random Beast pet", 1, true) and readable:find("3. Random pet", 1, true), readable)
+    assert(readable:find("Targets: Trainer, 78", 1, true), readable)
+
+    local flat = assert(BattleBuddyTeams.Initialize(BattleBuddyStore.New()))
+    local home = assert(BattleBuddyTeams.CreateGroup(flat, { name = "Home" }))
+    local old = assert(BattleBuddyTeams.CreateTeam(flat, { name = "Same", groupID = home.groupID, notes = "old", pets = { 5 }, tags = { { speciesID = 5 } } }))
+    local two = assert(X.Import(flat, "Same::00005:::N:one\nSame::00006:::N:two"))
+    local done = assert(X.ApplyImport(flat, two, { conflicts = "replace" }))
+    Equal(#BattleBuddyTeams.ListTeams(flat), 2)
+    Equal(done.teams[1].teamID, old.teamID)
+    Equal(done.teams[1].notes, "one")
+    Equal(done.teams[1].groupID, home.groupID)
+    Equal(done.teams[2].name, "Same (2)")
+    Equal(done.teams[2].notes, "two")
+end
 for _, bad in ipairs({ "", "garbage", "Name::ZL:ZI:", "Name::1110!:::", "Name::9990D:::",
     "Name::ZRZ:::", "Name:!:ZL:ZI::", "Name:::::P:1:0:", "Name:::::V:9:",
     "Name:::::P:1:2:0:0:0:0:", "Name:::::P:-1:0:0:0:0:0:",
@@ -135,4 +156,39 @@ assert(not X.ApplyImport(db, scripted, { groupID = "group:999" }))
 Equal(Dump(db), before)
 assert(not X.ApplyImport(db, scripted, { conflicts = "oops" }))
 Equal(Dump(db), before)
+do
+    local store = assert(T.Initialize(BattleBuddyStore.New()))
+    local dungeon = assert(T.CreateGroup(store, { name = "Dungeon", showTab = true }))
+    assert(T.CreateTeam(store, { name = "Kept", groupID = dungeon.groupID, pets = { 1 }, tags = { { speciesID = 1 } } }))
+    local backup = assert(X.ExportBackup(store))
+    for _ = 1, 2 do
+        assert(X.ApplyImport(store, assert(X.Import(store, backup)), { conflicts = "replace" }))
+    end
+    local named = 0
+    for _, entry in ipairs(T.ListGroups(store)) do if entry.name == "Dungeon" then named = named + 1 end end
+    Equal(named, 1)
+    Equal(T.FindByName(store, "Kept").groupID, dungeon.groupID)
+
+    local other = assert(T.CreateGroup(store, { name = "Other" }))
+    local star = assert(T.CreateTeam(store, { name = "Star", pets = { 1 }, tags = { { speciesID = 1 } } }))
+    local bare = assert(T.CreateTeam(store, { name = "Plain", pets = { 1 }, tags = { { speciesID = 1 } } }))
+    local text = assert(X.ExportTeam(store, star.teamID)) .. "\n" .. assert(X.ExportTeam(store, bare.teamID))
+    assert(T.SetFavorite(store, star.teamID, true))
+    assert(X.ApplyImport(store, assert(X.Import(store, text)), { conflicts = "replace", groupID = other.groupID }))
+    Equal(T.GetTeam(store, star.teamID).favorite, true)
+    Equal(T.GetTeam(store, star.teamID).homeID, other.groupID)
+    Equal(T.GetTeam(store, bare.teamID).groupID, other.groupID)
+
+    assert(T.EditTeam(store, star.teamID, { winrecord = { wins = 3, losses = 1, draws = 0 } }))
+    assert(X.ApplyImport(store, assert(X.Import(store, text)), { conflicts = "replace" }))
+    Equal(T.GetTeam(store, star.teamID).winrecord, nil)
+
+    assert(T.CreateTeam(store, { name = "Secret foe", pets = { 1 }, tags = { { speciesID = 1 } },
+        targets = { { name = "Aki" }, { npcID = 7 } } }))
+    local whole = assert(X.ExportBackup(store))
+    local reread = assert(X.Import(assert(T.Initialize(BattleBuddyStore.New())), whole))
+    for _, entry in ipairs(reread.teams) do
+        if entry.name == "Secret foe" then Equal(#entry.targets, 1); Equal(entry.targets[1], 7) end
+    end
+end
 print("team_strings_test: ok")

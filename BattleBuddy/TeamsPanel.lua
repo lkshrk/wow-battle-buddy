@@ -121,13 +121,12 @@ local function StandIns(team, pets, wanted)
     return picks
 end
 
-function P.Load(teamID)
-    if Combat() then return Report("Teams cannot be loaded in combat.") end
-    if Read(C_PetBattles and C_PetBattles.IsInBattle) ~= false then return Report("Teams cannot be loaded during a pet battle.") end
-    if P.preview then return Report("Preview teams cannot be loaded.") end
-    local store = Store()
-    local team = store and T.GetTeam(store, teamID)
-    if not team then return Report("This team no longer exists.") end
+local function LockReason()
+    if Combat() then return "Teams cannot be loaded in combat." end
+    if Read(C_PetBattles and C_PetBattles.IsInBattle) ~= false then return "Teams cannot be loaded during a pet battle." end
+end
+
+local function Apply(team, store, teamID)
     local missing, lacking, failures, changedSlots = {}, {}, {}, 0
     local pets, wanted, unfilled = {}, {}, {}
     for index = 1, 3 do
@@ -186,6 +185,7 @@ function P.Load(teamID)
     if #unfilled > 0 then
         notes[#notes + 1] = "BattleBuddy does not fill these slots yet: " .. table.concat(unfilled, ", ")
     end
+    if not teamID and team.script then notes[#notes + 1] = "Paste it again and press Continue to save its script" end
     if #failures > 0 then
         for _, note in ipairs(notes) do failures[#failures + 1] = note end
         if changedSlots > 0 then
@@ -209,6 +209,31 @@ function P.Load(teamID)
     P.Refresh()
     Report(#notes > 0 and table.concat(notes, "; ") or nil)
     return true
+end
+
+function P.Load(teamID)
+    local reason = LockReason() or P.preview and "Preview teams cannot be loaded."
+    if reason then return Report(reason) end
+    local store = Store()
+    local team = store and T.GetTeam(store, teamID)
+    if not team then return Report("This team no longer exists.") end
+    return Apply(team, store, teamID)
+end
+
+function P.LoadUnsaved(team)
+    local reason = LockReason()
+    if reason then return Report(reason) end
+    return Apply(team)
+end
+
+function P.UnloadReplaced(store, teams)
+    for _, team in ipairs(teams) do
+        if loadedStore == store and loadedID == team.teamID then
+            BattleBuddyScript.SetLoadedTeam(nil, nil)
+            loadedStore, loadedID = nil, nil
+            return
+        end
+    end
 end
 
 function P.Toggle(groupID)

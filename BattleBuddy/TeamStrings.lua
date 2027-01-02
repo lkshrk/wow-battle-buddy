@@ -353,8 +353,11 @@ local function WriteTeam(team, options, descriptors)
     assert(type(team.name) == "string" and Trim(team.name) ~= "" and not team.name:find("[\r\n]"), "Invalid team name")
     local targets, fields = {}, { team.name }
     for _, id in ipairs(team.targets or {}) do
-        assert(id > 0, "Invalid target")
-        targets[#targets + 1] = Base32(id)
+        -- The format only carries NPC IDs, so targets known by name stay behind.
+        if type(id) == "number" then
+            assert(id > 0, "Invalid target")
+            targets[#targets + 1] = Base32(id)
+        end
     end
     fields[2] = table.concat(targets, ",")
     for index = 1, 3 do
@@ -462,31 +465,38 @@ function X.Import(store, text, resolver)
     end)
 end
 
-local function SystemGroup(store, name)
+local function FindGroup(store, name, meta, used)
     for _, group in ipairs(BattleBuddyTeams.ListGroups(store)) do
-        if group.meta and group.name == name then return group end
+        if (group.meta == true) == meta and group.name == name and not (used and used[group.groupID]) then return group end
     end
 end
 
 local function Apply(store, preview, choices)
     local T, result, groups = BattleBuddyTeams, { teams = {}, groups = {} }, {}
+    local replaceable, used = {}, {}
+    if choices.conflicts == "replace" then
+        for _, team in ipairs(T.ListTeams(store)) do replaceable[team.teamID] = true end
+    end
     for index, source in ipairs(preview.groups) do
-        local system = SystemGroup(store, source.name)
+        local system = FindGroup(store, source.name, true)
+        local existing = not system and choices.conflicts == "replace" and FindGroup(store, source.name, false, used)
         if system then
             if source.sortMode == "custom" and #system.teams == 0 then store.groupsByID[system.groupID].sortMode = "custom" end
             groups[index] = system.groupID
+        elseif existing then
+            groups[index], used[existing.groupID] = existing.groupID, true
         else
             local group = Copy(source)
             group.teams = {}
             local saved, reason = T.CreateGroup(store, group)
             assert(saved, reason)
-            groups[index] = saved.groupID
+            groups[index], used[saved.groupID] = saved.groupID, true
         end
     end
     for _, entry in ipairs(preview.entries) do
         if entry.team then
             local team = Copy(preview.teams[entry.team])
-            team.groupID = groups[entry.group] or choices.groupID or "group:none"
+            team.groupID = groups[entry.group] or choices.groupID
             for slot, pet in ipairs(preview.pets[entry.team]) do
                 if pet.resolvedPetID and type(team.pets[slot]) == "number" and team.pets[slot] > 0 then
                     team.pets[slot] = pet.resolvedPetID
@@ -494,10 +504,13 @@ local function Apply(store, preview, choices)
             end
             local owner = T.FindByName(store, team.name)
             local saved, reason
-            if owner and choices.conflicts == "replace" then
+            if owner and replaceable[owner.teamID] then
+                replaceable[owner.teamID] = nil
                 team.notes, team.script = team.notes or "", team.script or ""
                 team.targets, team.preferences = team.targets or {}, team.preferences or {}
-                team.winrecord, team.favorite = { wins = 0, losses = 0, draws = 0 }, false
+                team.winrecord = { wins = 0, losses = 0, draws = 0 }
+                if entry.group then team.favorite = false
+                elseif owner.favorite then team.groupID, team.homeID = nil, choices.groupID or owner.homeID end
                 saved, reason = T.EditTeam(store, owner.teamID, team)
             else saved, reason = T.CreateTeam(store, team) end
             assert(saved, reason)
@@ -560,13 +573,20 @@ function X.PlainText(team, options)
         local lines = { team.name }
         for slot = 1, 3 do
             local tag, pet = team.tags[slot] or {}, team.pets[slot]
+            local species = tag.speciesID or type(pet) == "number" and pet > 0 and pet
+            local random = type(pet) == "string" and tonumber(pet:match("^random:(%d+)$"))
+            local family = random and random > 0 and options.familyName and options.familyName(random)
             local name = pet == 0 and "Leveling pet" or pet == "ignored" and "Ignored slot"
-                or (pet == nil or pet == "empty") and "Empty slot" or "Species " .. tostring(tag.speciesID or pet)
-            if options.petName then name = options.petName(pet, Copy(tag)) or name end
-            local abilities = tag.abilities or { 0, 0, 0 }
-            lines[#lines + 1] = slot .. ". " .. name .. " (" .. table.concat(abilities, "/") .. ")"
+                or (pet == nil or pet == "empty") and "Empty slot"
+                or random and ("Random " .. (family and family .. " " or "") .. "pet")
+                or species and (options.petName and options.petName(species) or "Species " .. species) or "Unknown pet"
+            lines[#lines + 1] = slot .. ". " .. name .. (tag.abilities and " (" .. table.concat(tag.abilities, "/") .. ")" or "")
         end
-        if team.targets then lines[#lines + 1] = "Targets: " .. table.concat(team.targets, ", ") end
+        if team.targets then
+            local targets = {}
+            for index, id in ipairs(team.targets) do targets[index] = tostring((team.targetNames or {})[id] or id) end
+            lines[#lines + 1] = "Targets: " .. table.concat(targets, ", ")
+        end
         if options.includePreferences ~= false and team.preferences then
             for _, key in ipairs(preferenceKeys) do
                 if team.preferences[key] ~= nil then lines[#lines + 1] = key .. ": " .. tostring(team.preferences[key]) end

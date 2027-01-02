@@ -72,6 +72,42 @@ local function Sample()
     K.Pump(1)
 end
 
+local function TextDialog()
+    for _, child in ipairs({ UIParent:GetChildren() }) do
+        if child.accept and child.edit and child:IsShown() then return child end
+    end
+end
+
+local function Menu(list, label, child)
+    for _, entry in ipairs(list) do
+        if entry.label == label then
+            if child then return Menu(entry.children, child) end
+            return entry.action()
+        end
+    end
+    error("no menu entry " .. label)
+end
+
+local function Entries(name)
+    for _, team in ipairs(BattleBuddyTeams.ListTeams(BattleBuddyDB)) do
+        if team.name == name then return BattleBuddyTeamMenus.TeamEntries(BattleBuddyDB, team.teamID, {}) end
+    end
+end
+
+-- Pictures of dialogs that need the sample teams behind them.
+local Scenes = {
+    ["team-plain-text"] = function() Menu(Entries("Dragon breaker"), "Share", "Plain Text") end,
+    ["team-import"] = function()
+        Menu(BattleBuddyTeamMenus.TeamsEntries(BattleBuddyDB, {}), "Import Teams")
+        TextDialog().load:Click()
+    end,
+    ["team-import-conflicts"] = function()
+        Menu(BattleBuddyTeamMenus.TeamsEntries(BattleBuddyDB, {}), "Import Teams")
+        TextDialog().edit:SetText(BattleBuddyTeamStrings.ExportBackup(BattleBuddyDB))
+        TextDialog().accept:Click()
+    end,
+}
+
 local function Windows()
     local found = {}
     local function Take(frame)
@@ -79,6 +115,7 @@ local function Windows()
     end
     Take(CollectionsJournal)
     Take(BattleBuddySaveTeamDialog.frame)
+    Take(TextDialog())
     Take(BattleBuddyAutoLoad.frame)
     Take(BattleBuddyBattlePanel.preview)
     Take(BattleBuddyBattleStats.preview)
@@ -102,8 +139,10 @@ local function Alone(windows)
 end
 
 function K.Shot(view)
-    if view == "journal" then
+    if view == "journal" or Scenes[view] then
         Sample()
+        if Scenes[view] then Scenes[view]() end
+        K.Pump()
     else
         SlashCmdList.BATTLEBUDDY("dev on")
         local known = false
@@ -118,6 +157,12 @@ function K.Shot(view)
     K.Pump()
     -- BattleBuddy's window is larger than the journal holding it, so its parts are the bounds the lint checks.
     local window = BattleBuddyWindow.IsActive() and BattleBuddyWindow.frame
-    if window then windows = { window.title, window.toolbar, window.canvas, window.bottom, window.tabs } end
+    if window then
+        local dialogs = windows
+        windows = { window.title, window.toolbar, window.canvas, window.bottom, window.tabs }
+        for _, dialog in ipairs(dialogs) do
+            if dialog ~= CollectionsJournal then windows[#windows + 1] = dialog end
+        end
+    end
     Dump(windows)
 end

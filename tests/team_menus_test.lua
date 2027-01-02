@@ -3,6 +3,7 @@ local combat = false
 InCombatLockdown = function() return combat end
 issecretvalue = function() return false end
 canaccessvalue = function() return true end
+dofile(root .. "/BattleBuddy/Config.lua")
 dofile(root .. "/BattleBuddy/Compatibility.lua")
 dofile(root .. "/BattleBuddy/Store.lua")
 dofile(root .. "/BattleBuddy/Persistence.lua")
@@ -16,6 +17,7 @@ local T, M = BattleBuddyTeams, BattleBuddyTeamMenus
 local opened
 BattleBuddySaveTeamDialog = { Open = function(mode, opts) opened = { mode = mode, opts = opts }; return true end }
 local db = assert(T.Initialize(BattleBuddyStore.New()))
+BattleBuddyDB = db
 local team = assert(T.CreateTeam(db, { name = "Test", pets = { "empty", "empty", "empty" }, tags = {{}, {}, {}} }))
 local dialog, refreshes = nil, 0
 local callbacks = { dialog = function(value) dialog = value end, refresh = function() refreshes = refreshes + 1 end }
@@ -51,6 +53,48 @@ assert(not T.FindByName(db, "Imported"), "Preview must not save teams")
 assert(importing.preview and importing.acceptLabel == "Import 2 teams")
 assert(importing:Submit())
 assert(T.FindByName(db, "Imported"))
+do
+    local function Paste(conflicts)
+        Find(M.TeamsEntries(db, callbacks), "Import Teams").action()
+        assert(dialog:Submit("Imported:::::N:new\nThird:::::"))
+        assert(dialog.conflicts == "copy", "A name conflict makes copies unless the player chooses otherwise")
+        dialog.conflicts = conflicts
+        return dialog:Submit()
+    end
+    local old = T.FindByName(db, "Imported")
+    assert(Paste("replace"))
+    assert(T.FindByName(db, "Imported").teamID == old.teamID and T.FindByName(db, "Imported").notes == "new")
+    assert(not T.FindByName(db, "Imported (2)"))
+    assert(Paste("copy"))
+    assert(T.FindByName(db, "Imported (2)") and T.FindByName(db, "Third (2)"))
+    for _, name in ipairs({ "Imported (2)", "Third", "Third (2)" }) do T.DeleteTeam(db, T.FindByName(db, name).teamID, true) end
+    Find(M.TeamsEntries(db, callbacks), "Import Teams").action()
+    assert(dialog:Submit("Fresh:::::\nFresher:::::") and dialog.conflicts == nil)
+
+    local noted = assert(T.CreateTeam(db, { name = "Noted", pets = { 13 }, tags = { { speciesID = 13, abilities = { 1, 1, 1 } } },
+        notes = "private words", preferences = { minXP = 7 } }))
+    C_PetJournal = { GetPetInfoBySpeciesID = function(species) return species == 13 and "Clockwork Gnome" or nil end }
+    local share = Find(M.TeamEntries(db, noted.teamID, callbacks), "Share").children
+    Find(share, "Plain Text").action()
+    assert(dialog.text:find("Clockwork Gnome", 1, true) and not dialog.text:find("Species", 1, true))
+    Find(share, "Export Team").action()
+    assert(dialog.text:find("private words", 1, true) and dialog.text:find("P:", 1, true))
+    dialog:SetOption("notes", false)
+    assert(not dialog.text:find("private words", 1, true) and dialog.text:find("P:", 1, true))
+    dialog:SetOption("preferences", false)
+    assert(not dialog.text:find("P:", 1, true))
+    for _, open in ipairs({ function() Find(M.TeamsEntries(db, callbacks), "Backup All Teams").action() end,
+        function() Find(M.GroupEntries(db, "group:none", callbacks), "Export Group").action() end,
+        function() Find(share, "Plain Text").action() end }) do
+        open()
+        assert(dialog.options.notes == false and dialog.options.preferences == false, "The choice is remembered")
+        assert(not dialog.text:find("private words", 1, true))
+    end
+    dialog:SetOption("notes", true)
+    dialog:SetOption("preferences", true)
+    assert(dialog.text:find("private words", 1, true))
+    T.DeleteTeam(db, noted.teamID, true)
+end
 local imported = T.FindByName(db, "Imported")
 Find(M.TeamEntries(db, imported.teamID, callbacks), "Set Favorite").action()
 assert(T.GetTeam(db, imported.teamID).favorite)

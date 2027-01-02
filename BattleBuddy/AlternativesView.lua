@@ -78,9 +78,11 @@ local function Replace()
         return
     end
     frame:Hide()
-    BattleBuddyTeamsPanel.Refresh()
-    if unsaved then BattleBuddyLoadout.DropPet(frame.slot, frame.choice.pet.petID)
-    else BattleBuddyTeamsPanel.ReloadIfLoaded(BattleBuddyDB, frame.teamID) end
+    BattleBuddyLoadout.Once(function()
+        BattleBuddyTeamsPanel.Refresh()
+        if unsaved then BattleBuddyLoadout.DropPet(frame.slot, frame.choice.pet.petID)
+        else BattleBuddyTeamsPanel.ReloadIfLoaded(BattleBuddyDB, frame.teamID) end
+    end)
 end
 
 local function Build()
